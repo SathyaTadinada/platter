@@ -213,6 +213,14 @@ describe('groupItems', () => {
     expect(groupItems(sortItems(list, 'year', {}, true), 'year').map((g) => g.label)).toEqual(['1970s', '2010s'])
     expect(facets(list, q({}), folders, fields).decade.map((o) => o.label)).toEqual(['2010s', '1970s'])
   })
+
+  it('orders records from the same year by date, undated ones last either way', () => {
+    const at = (title: string, originalDate?: string) => ({ ...items[0], title, artist: 'A', year: 0, originalYear: 2026, originalDate })
+    const list = [at('Year only'), at('February', '2026-02'), at('November', '2026-11-20'), at('Early February', '2026-02-03')]
+    const titles = (reversed: boolean) => sortItems(list, 'year', {}, reversed).map((i) => i.title)
+    expect(titles(false)).toEqual(['November', 'Early February', 'February', 'Year only'])
+    expect(titles(true)).toEqual(['Early February', 'February', 'November', 'Year only'])
+  })
 })
 
 describe('facets', () => {
@@ -292,15 +300,15 @@ describe('toCsv', () => {
     const csv = toCsv(items.slice(0, 2), folders, fields)
     const [head, first] = csv.split('\n')
     expect(head).toBe(
-      'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes,Collection Location,master_id,Original Year',
+      'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes,Collection Location,master_id,Original Year,Original Date',
     )
     expect(first).toContain(String(items[0].releaseId))
     expect(toCsv([{ ...items[0], title: 'Say "Hi", ok' }], folders, [])).toContain('"Say ""Hi"", ok"')
   })
 
-  it("adds the album's original year after Discogs' columns", () => {
-    const row = toCsv([{ ...items[0], masterId: 10362, originalYear: 1973 }], folders, []).split('\n')[1]
-    expect(row.endsWith(',10362,1973')).toBe(true)
+  it("adds the album's original year and date after Discogs' columns", () => {
+    const row = toCsv([{ ...items[0], masterId: 10362, originalYear: 1973, originalDate: '1973-03-24' }], folders, []).split('\n')[1]
+    expect(row.endsWith(',10362,1973,1973-03-24')).toBe(true)
   })
 })
 

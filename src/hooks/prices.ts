@@ -63,9 +63,9 @@ export async function checkPrices(client: DiscogsClient, releaseIds: number[], c
         for (const [i, { id, upkeep }] of masters.entries()) {
           if (!(await wait())) break
           await ahead(i, (m) => [{ path: `/masters/${m}` }], ids)
-          await fetchMasterYear(bg, id)
+          const { requests } = await fetchMasterYear(bg, id)
           set({ done: state.done + 1 })
-          await sleep(backgroundGapMs(client, upkeep))
+          await sleep(backgroundGapMs(client, upkeep) * requests)
         }
       } catch {
         // try again next time

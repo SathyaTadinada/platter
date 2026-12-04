@@ -50,6 +50,7 @@ export type ImportRow = {
   fields: Record<string, string> // field name (from "Collection <name>") -> value
   masterId?: number
   originalYear?: number // from Platter's own export, so years don't need looking up again
+  originalDate?: string
 }
 
 export type ParsedImport = {
@@ -79,6 +80,7 @@ export function parseDiscogsExport(text: string): ParsedImport {
     rating: col('rating'),
     master: col('master_id', 'master id', 'masterid'),
     original: col('original year'),
+    originalDate: col('original date'),
   }
   const fieldCols = head
     .map((h, i) => ({
@@ -108,6 +110,7 @@ export function parseDiscogsExport(text: string): ParsedImport {
     const year = get(r, c.year)
     const masterId = Number(get(r, c.master))
     const originalYear = Number(get(r, c.original))
+    const originalDate = get(r, c.originalDate)
     rows.push({
       line,
       releaseId,
@@ -122,6 +125,7 @@ export function parseDiscogsExport(text: string): ParsedImport {
       fields,
       masterId: Number.isInteger(masterId) && masterId > 0 ? masterId : undefined,
       originalYear: Number.isInteger(originalYear) && originalYear > 0 ? originalYear : undefined,
+      originalDate: /^\d{4}-\d{2}(-\d{2})?$/.test(originalDate) && originalDate.startsWith(String(originalYear)) ? originalDate : undefined,
     })
   })
   return { rows, fieldColumns: fieldCols.map((f) => f.name), skipped }

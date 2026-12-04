@@ -42,6 +42,7 @@ export type LibraryItem = OwnedItem & {
   originalCover?: string // set when the user picked a different cover
   originalThumb?: string
   originalYear?: number // when the album first came out, from its master; merged in when read (see masters.ts)
+  originalDate?: string // the same, to the month or day where Discogs knows it
 }
 export type WantItem = {
   releaseId: number
@@ -116,8 +117,9 @@ export type QueueItem = {
   seq?: number // where the server had it when this device last heard; claims check it hasn't moved
 }
 
-// The year an album first came out, from its Discogs master (0 when Discogs doesn't say)
-export type MasterYear = { masterId: number; year: number; at: number }
+// The year an album first came out, from its Discogs master (0 when Discogs doesn't say), and the
+// date, "1973-03-24" or "1973-03", from the master's main release when Discogs has one
+export type MasterYear = { masterId: number; year: number; date?: string; main?: number; at: number }
 
 export class PlatterDB extends Dexie {
   session!: EntityTable<Session, 'id'>

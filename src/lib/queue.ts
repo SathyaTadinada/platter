@@ -1,7 +1,7 @@
 import { OfflineError } from '../api/discogs/client'
 import type { InstanceTarget } from '../api/discogs/endpoints'
 import type { SearchResult } from '../api/discogs/types'
-import { db, type LibraryItem, type QueueItem, type ReleaseSummary } from '../db/db'
+import { db, type LibraryItem, type MasterYear, type QueueItem, type ReleaseSummary } from '../db/db'
 import { digitsOnly } from './barcode'
 import { deviceId } from './device'
 import { rememberBarcode } from './barcodes'
@@ -187,9 +187,12 @@ export async function waitingInBatch(): Promise<{ releases: Set<number>; copies:
 // Years that came with the file, for albums Platter doesn't have one for yet
 async function seedMasterYears(rows: ImportRow[], now: number) {
   const known = new Set((await db.masters.toArray()).map((m) => m.masterId))
-  const seeds = new Map<number, number>()
-  for (const r of rows) if (r.masterId && r.originalYear && !known.has(r.masterId)) seeds.set(r.masterId, r.originalYear)
-  await db.masters.bulkPut([...seeds].map(([masterId, year]) => ({ masterId, year, at: now })))
+  const seeds = new Map<number, MasterYear>()
+  for (const r of rows) {
+    if (!r.masterId || !r.originalYear || known.has(r.masterId)) continue
+    seeds.set(r.masterId, { masterId: r.masterId, year: r.originalYear, ...(r.originalDate && { date: r.originalDate }), at: now })
+  }
+  await db.masters.bulkPut([...seeds.values()])
 }
 
 export async function chooseRelease(id: number, r: SearchResult) {

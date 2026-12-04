@@ -353,7 +353,25 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
   }
   const dir = DESCENDING[sort] !== reversed ? -1 : 1
   const gone = missing[sort]
-  return [...items].sort((a, b) => (gone ? Number(gone(a)) - Number(gone(b)) : 0) || dir * ascending[sort](a, b) || tie(a, b))
+  const within = sort === 'year' ? (a: LibraryItem, b: LibraryItem) => byDate(a, b, dir) : () => 0
+  return [...items].sort(
+    (a, b) => (gone ? Number(gone(a)) - Number(gone(b)) : 0) || dir * ascending[sort](a, b) || within(a, b) || tie(a, b),
+  )
+}
+
+// Records from the same year, by month and then day where Discogs knows them. A record without
+// one goes after those with it, whichever way the sort runs.
+function byDate(a: LibraryItem, b: LibraryItem, dir: number) {
+  const [, am = 0, ad = 0] = (a.originalDate ?? '').split('-').map(Number)
+  const [, bm = 0, bd = 0] = (b.originalDate ?? '').split('-').map(Number)
+  for (const [x, y] of [
+    [am, bm],
+    [ad, bd],
+  ]) {
+    if (!x || !y) return Number(!x) - Number(!y)
+    if (x !== y) return dir * (x - y)
+  }
+  return 0
 }
 
 export type Group = { key: string; label: string; items: LibraryItem[] }
@@ -545,6 +563,7 @@ export function toCsv(items: LibraryItem[], folders: Folder[], fields: Collectio
     // one with "Collection ", which marks a custom field.
     'master_id',
     'Original Year',
+    'Original Date',
   ]
   const rows = items.map((i) => [
     i.catno ?? '',
@@ -560,6 +579,7 @@ export function toCsv(items: LibraryItem[], folders: Folder[], fields: Collectio
     ...fields.map((f) => i.fields[f.id] ?? ''),
     i.masterId || '',
     i.originalYear || '',
+    i.originalDate ?? '',
   ])
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n'
 }

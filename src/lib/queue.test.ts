@@ -223,7 +223,9 @@ describe('enqueueCsv', () => {
   it("keeps album years from Platter's own export, without replacing ones it has", async () => {
     await db.masters.clear()
     await db.masters.put({ masterId: 20, year: 1999, at: 1 })
-    const parsed = parseDiscogsExport('release_id,Artist,Title,master_id,Original Year\n1,A,One,10,1973\n2,B,Two,20,2001\n3,C,Three,,\n')
+    const parsed = parseDiscogsExport(
+      'release_id,Artist,Title,master_id,Original Year,Original Date\n1,A,One,10,1973,1973-03-24\n2,B,Two,20,2001,\n3,C,Three,,,\n',
+    )
     expect(parsed.rows.map((r) => [r.masterId, r.originalYear])).toEqual([
       [10, 1973],
       [20, 2001],
@@ -231,7 +233,7 @@ describe('enqueueCsv', () => {
     ])
     await enqueueCsv(parsed.rows, planImport(parsed, [], []), 5)
     expect(await db.masters.orderBy('masterId').toArray()).toEqual([
-      { masterId: 10, year: 1973, at: 5 },
+      { masterId: 10, year: 1973, date: '1973-03-24', at: 5 },
       { masterId: 20, year: 1999, at: 1 },
     ])
   })
