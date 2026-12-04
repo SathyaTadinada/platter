@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { DiscogsClient, RateLimiter } from '../api/discogs/client'
+import { DiscogsClient } from '../api/discogs/client'
 import { getDemoFetch, isDemoLocal } from '../demo/registry'
 import { authFromSession } from '../auth/auth'
 import type { Auth } from '../auth/types'
@@ -39,11 +39,10 @@ export function SessionProvider({ initial, children }: { initial: Session | null
   useLayoutEffect(() => setAccentScope(!session ? 'none' : session.kind === 'demo' ? 'demo' : 'user'), [session])
   const value = useMemo(() => {
     const auth = session ? authFromSession(session) : null
-    // signed-out requests get a lower Discogs rate limit (25 a minute)
     const demoFetch = session?.kind === 'demo' ? getDemoFetch() : null
     const client = auth
       ? demoFetch
-        ? new DiscogsClient(auth, demoFetch, new RateLimiter(22), undefined, undefined, isDemoLocal)
+        ? new DiscogsClient(auth, demoFetch, undefined, undefined, undefined, isDemoLocal)
         : session?.expired
           ? new DiscogsClient(auth, refused, undefined, undefined, undefined, () => true)
           : new DiscogsClient(

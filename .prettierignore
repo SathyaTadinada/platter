@@ -4,3 +4,4 @@ tests/fixtures
 package-lock.json
 .github
 *.md
+src/demo/catalog.json

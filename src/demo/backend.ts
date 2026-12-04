@@ -1,7 +1,8 @@
 // The demo account. Anything about "your" collection is answered from a sample
-// collection kept in this browser; catalog lookups (search, releases, prices)
-// go to Discogs for real, without signing in.
+// collection kept in this browser, and catalog lookups (search, releases, prices)
+// from a small catalog that comes with it (Discogs only answers people signed in).
 import demo from '../../tests/fixtures/collection-demo.json'
+import { catalogMaster, catalogRelease, catalogReleaseOrDate, demoPrice, demoStats, searchCatalog } from './catalog'
 import type { CollectionField, CollectionItem, Release, WantItem } from '../api/discogs/types'
 import { getSetting, setSetting } from '../db/db'
 import { formatLoan } from '../lib/loans'
@@ -126,7 +127,6 @@ function basicInfo(r: Release) {
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-// A made-up but stable estimate, so the sample collection has a value
 // Made-up plays: most records a few times over the past year or so, some never
 function demoPlays(items: CollectionItem[], now = Date.now()) {
   const day = 24 * 60 * 60 * 1000
@@ -144,7 +144,8 @@ function demoPlays(items: CollectionItem[], now = Date.now()) {
   })
 }
 
-const demoValue = (releaseIds: number[]) => releaseIds.reduce((n, id) => n + 6 + ((id * 7919) % 4500) / 100, 0)
+// A made-up but stable estimate, so the sample collection has a value
+const demoValue = (releaseIds: number[]) => releaseIds.reduce((n, id) => n + demoPrice(id), 0)
 export const currentDemoValue = async () => demoValue((await load()).items.map((i) => i.id))
 export const currentDemoPlays = async () => demoPlays((await load()).items)
 export const currentDemoCollection = async () => {
@@ -152,7 +153,7 @@ export const currentDemoCollection = async () => {
   return { items: s.items, wants: s.wants }
 }
 
-async function handle(realFetch: typeof fetch, url: URL, method: string, body: unknown): Promise<Response> {
+async function handle(url: URL, method: string, body: unknown): Promise<Response> {
   const path = url.pathname
   const s = await load()
   const mine = `/users/${DEMO_USER}`
@@ -204,15 +205,15 @@ async function handle(realFetch: typeof fetch, url: URL, method: string, body: u
   m = path.match(/^\/users\/demo\/collection\/folders\/(\d+)\/releases\/(\d+)$/)
   if (m && method === 'POST') {
     const releaseId = Number(m[2])
-    const res = await realFetch(`${API}/releases/${releaseId}`)
-    if (!res.ok) return json({ message: `Couldn't load release ${releaseId}` }, res.status)
+    const release = catalogRelease(releaseId)
+    if (!release) return json({ message: `Couldn't load release ${releaseId}` }, 404)
     const item: CollectionItem = {
       id: releaseId,
       instance_id: s.nextId++,
       folder_id: Number(m[1]),
       date_added: new Date().toISOString(),
       rating: 0,
-      basic_information: basicInfo((await res.json()) as Release),
+      basic_information: basicInfo(release),
       notes: [],
     }
     s.items.unshift(item)
@@ -250,18 +251,36 @@ async function handle(realFetch: typeof fetch, url: URL, method: string, body: u
     return json(null, 204)
   }
   if (m && method === 'PUT') {
-    const r = await realFetch(`https://api.discogs.com/releases/${m[1]}`)
-    if (!r.ok) return json({ message: `Couldn't load release ${m[1]}` }, 502)
-    const want = { id: Number(m[1]), basic_information: basicInfo((await r.json()) as Release) } as unknown as WantItem
+    const release = catalogRelease(Number(m[1]))
+    if (!release) return json({ message: `Couldn't load release ${m[1]}` }, 404)
+    const want = { id: Number(m[1]), basic_information: basicInfo(release) } as unknown as WantItem
     s.wants = [...s.wants.filter((w) => w.id !== want.id), want]
     await save(s)
     return json(want, 201)
   }
 
   if (path.startsWith(mine)) return notFound()
-  // anything else is a public catalog request: ask Discogs, signed out
-  return realFetch(url.toString())
+
+  // the catalog
+  m = path.match(/^\/releases\/(\d+)$/)
+  if (m) return found(catalogReleaseOrDate(Number(m[1])))
+  m = path.match(/^\/masters\/(\d+)$/)
+  if (m) return found(catalogMaster(Number(m[1])))
+  m = path.match(/^\/marketplace\/stats\/(\d+)$/)
+  if (m) return json(demoStats(Number(m[1])))
+  if (path === '/database/search') {
+    const q = (k: string) => url.searchParams.get(k) ?? undefined
+    // one page has everything
+    const results =
+      Number(q('page') ?? 1) > 1
+        ? []
+        : searchCatalog({ barcode: q('barcode'), catno: q('catno'), artist: q('artist'), release_title: q('release_title'), q: q('q') })
+    return json({ pagination: { page: 1, pages: 1, per_page: results.length, items: results.length, urls: {} }, results })
+  }
+  return notFound()
 }
+
+const found = (x: unknown) => (x ? json(x) : notFound())
 
 export function createDemoFetch(realFetch: typeof fetch = (...a) => fetch(...a)): typeof fetch {
   return async (input, init) => {
@@ -269,7 +288,7 @@ export function createDemoFetch(realFetch: typeof fetch = (...a) => fetch(...a))
     if (url.origin !== API) return realFetch(input, init)
     const method = (init?.method ?? 'GET').toUpperCase()
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    return handle(realFetch, url, method, body)
+    return handle(url, method, body)
   }
 }
 

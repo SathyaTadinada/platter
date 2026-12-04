@@ -20,8 +20,9 @@ async function suggestionsWorth(now: number) {
 // devices on the same connection fit, and so does everything for a while after Discogs turns one down.
 const BACKGROUND_SHARE = 0.6
 const UPKEEP_PER_MINUTE = 10
+// the demo asks no one, so it doesn't wait
 export const backgroundGapMs = (client: DiscogsClient, upkeep = false) =>
-  60_000 / (upkeep || client.slowed ? UPKEEP_PER_MINUTE : client.requestsPerMinute * BACKGROUND_SHARE)
+  client.auth.kind === 'demo' ? 0 : 60_000 / (upkeep || client.slowed ? UPKEEP_PER_MINUTE : client.requestsPerMinute * BACKGROUND_SHARE)
 
 export async function fetchPrice(
   client: DiscogsClient,

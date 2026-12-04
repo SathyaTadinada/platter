@@ -18,6 +18,7 @@ import { deviceKind, deviceName, type DeviceKind } from './deviceName'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
 import { applyTheme } from './theme'
+import { noteRecords } from './seenRecords'
 
 export type { About, Pinned, SetupSlot } from '../../worker/profile'
 export type { Badge } from '../../worker/badges'
@@ -185,11 +186,17 @@ const thisDevice = () => ({ deviceName: deviceName(), deviceKind: deviceKind() }
 
 type Call = <T>(path: string, body: object) => Promise<T>
 
+// what a profile shows, kept for a visitor's record pages
+const noted = <T>(data: T) => {
+  noteRecords(data)
+  return data
+}
+
 // A profile is read by anyone with the link, so signed out it goes through the same door as signing in
 const readerFor = (c: Call): ProfileReader => ({
-  profile: (username) => c('profile', { username }),
-  profileRows: (username, section, after) => c('profile-rows', { username, section, after }),
-  profileItem: (username, key) => c('profile-item', { username, key }),
+  profile: (username) => c<ProfileHead>('profile', { username }).then(noted),
+  profileRows: (username, section, after) => c<Page>('profile-rows', { username, section, after }).then(noted),
+  profileItem: (username, key) => c<{ key: string; value: string }>('profile-item', { username, key }).then(noted),
   searchProfiles: (q) => c('profile-search', { q }),
   profilePeople: (username, list) => c('profile-people', { username, list }),
 })

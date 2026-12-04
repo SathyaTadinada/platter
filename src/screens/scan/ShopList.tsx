@@ -9,7 +9,6 @@ import { db } from '../../db/db'
 import { useCurrency, usePrice } from '../../hooks/prices'
 import { useSignedIn } from '../../hooks/session'
 import { useAsync } from '../../hooks/useAsync'
-import { useSearchCovers } from '../../hooks/useSearchCovers'
 import { formatBarcodeInput } from '../../lib/barcode'
 import { toCard } from '../../lib/format'
 import { lookupBarcode } from '../../lib/lookup'
@@ -56,7 +55,7 @@ const row =
 const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
 
 function ShopRow({ barcode }: { barcode: string }) {
-  const { client, session } = useSignedIn()
+  const { client } = useSignedIn()
   const currency = useCurrency()
   const lookup = useAsync(
     () =>
@@ -77,8 +76,6 @@ function ShopRow({ barcode }: { barcode: string }) {
   const card = shown && toCard(shown)
   const single = exact.length === 1 ? card : undefined
   const { price, loading: pricing } = usePrice(single?.id, currency)
-  // the demo searches signed out, and those results come without images
-  const covers = useSearchCovers(card && !card.thumb ? [card.id] : [], session.kind === 'demo')
   const code = formatBarcodeInput(barcode)
 
   if (lookup.loading) {
@@ -128,7 +125,7 @@ function ShopRow({ barcode }: { barcode: string }) {
   return (
     <li>
       <Link href={single ? `/release/${single.id}` : `/results?barcode=${barcode}`} className={row}>
-        <Cover src={card.thumb ?? covers.get(card.id)} size="size-14" />
+        <Cover src={card.thumb} size="size-14" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{card.title}</span>
           <span className="block truncate text-sm text-stone-600 dark:text-stone-400">{card.artist}</span>

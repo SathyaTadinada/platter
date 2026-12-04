@@ -17,7 +17,6 @@ import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useLogPlay } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
-import { useSearchCovers } from '../hooks/useSearchCovers'
 import { useAsync } from '../hooks/useAsync'
 import { formatBarcodeInput } from '../lib/barcode'
 import { rememberBarcode, rememberRelease, releasesWithBarcode } from '../lib/barcodes'
@@ -64,7 +63,7 @@ export function NowPlaying() {
 }
 
 function Playing({ barcode }: { barcode: string }) {
-  const { client, session, username } = useSignedIn()
+  const { client, username } = useSignedIn()
   const { log } = useLogPlay()
   const meta = useCollectionMeta()
   const [chosen, setChosen] = useState<number | null>(null)
@@ -101,16 +100,8 @@ function Playing({ barcode }: { barcode: string }) {
     return { results, copies, pressings }
   }, [barcode, client])
 
-  // the demo searches signed out, which leaves out images; look those up
   const results = found.data?.results ?? []
-  const covers = useSearchCovers(
-    results.filter((r) => !r.thumb).map((r) => r.id),
-    session.kind === 'demo',
-  )
-  const cards = results.map((r) => {
-    const c = toCard(r)
-    return c.thumb || !covers.has(c.id) ? c : { ...c, thumb: covers.get(c.id), cover: covers.get(c.id) }
-  })
+  const cards = results.map(toCard)
 
   // the crate an addition goes to: the last one used, as on a release page
   const folders = meta.data?.folders ?? []

@@ -9,9 +9,9 @@ import type { CopyDetails, ProfileItem } from '../../lib/profile'
 
 const LONG = 32
 
-// Someone's copy of this release, when the page was opened from their profile: who it's from (in the
-// address, so a reload or a shared link keeps it) and what they show about it
-export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDetails } | null {
+// The record as someone's profile published it, when the page was opened from their profile: who it's
+// from and which copy (in the address, so a reload or a shared link keeps it)
+export function useProfileRecord(releaseId: number): { owner: string; item: ProfileItem } | null | undefined {
   const params = new URLSearchParams(useSearch())
   const owner = params.get('from')
   const key = params.get('copy')
@@ -23,9 +23,16 @@ export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDeta
     const row = await reader.profileItem(owner, key)
     const item = JSON.parse(row.value) as ProfileItem
     // only for this release, so an old link can't put one record's details on another
-    return item.id === releaseId && item.copy ? { owner, copy: item.copy } : null
+    return item.id === releaseId ? { owner, item } : null
   }, [owner, key, releaseId, me])
-  return found.data ?? null
+  // undefined while it's on its way
+  return found.loading ? undefined : (found.data ?? null)
+}
+
+// What they show about their copy of this release
+export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDetails } | null {
+  const found = useProfileRecord(releaseId)
+  return found?.item.copy ? { owner: found.owner, copy: found.item.copy } : null
 }
 
 // Their copy in the same rows as your own copy's details, so the two read as one kind of thing. Long

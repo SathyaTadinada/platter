@@ -36,6 +36,7 @@ export function RecordLayout({
   url,
   children,
   after,
+  tracklist: showTracklist = true,
 }: {
   releaseId: number
   release?: Release
@@ -52,6 +53,7 @@ export function RecordLayout({
   url: string
   children: ReactNode
   after?: ReactNode // under the credit, for something final like removing it
+  tracklist?: boolean // false where there's no way to get one (a visitor, who Discogs won't answer)
 }) {
   const stickyColumn = useStickyColumn()
   const [viewing, setViewing] = useState(false)
@@ -59,7 +61,7 @@ export function RecordLayout({
   const shownTags = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
   const photos = release?.images?.length ?? release?.imageCount ?? 0
 
-  const tracklist = (
+  const tracklist = showTracklist && (
     <Section title="Tracklist">
       {release ? (
         <Tracklist release={release} />

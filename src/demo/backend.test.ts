@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import release from '../../tests/fixtures/release-vinyl.json'
-import { json, routeFetch } from '../../tests/helpers'
+import { routeFetch } from '../../tests/helpers'
 import { db } from '../db/db'
 import { createDemoFetch, resetDemo } from './backend'
+import { catalogRelease, searchCatalog } from './catalog'
 
 const API = 'https://api.discogs.com'
 const call = async (f: typeof fetch, method: string, path: string, body?: unknown) => {
@@ -16,12 +16,12 @@ let f: typeof fetch
 beforeEach(async () => {
   await db.settings.clear()
   resetDemo()
-  real = routeFetch([
-    ['/releases/249504', () => json(release)],
-    ['/database/search', () => json({ pagination: {}, results: [] })],
-  ])
+  real = routeFetch([])
   f = createDemoFetch(real.fn)
 })
+
+// a record in the demo's catalog that isn't in the sample collection
+const other = () => searchCatalog({ artist: 'Kate Bush', release_title: 'Hounds Of Love' })[0].id
 
 describe('demo backend', () => {
   it('starts with the sample collection', async () => {
@@ -56,24 +56,25 @@ describe('demo backend', () => {
   it('has a collection value that follows the records', async () => {
     const before = (await call(f, 'GET', '/users/demo/collection/value')).data
     expect(before.median).toMatch(/^\$[\d,]+\.\d\d$/)
-    await call(f, 'POST', '/users/demo/collection/folders/1/releases/249504')
+    await call(f, 'POST', `/users/demo/collection/folders/1/releases/${other()}`)
     const after = (await call(f, 'GET', '/users/demo/collection/value')).data
     expect(after.median).not.toBe(before.median)
   })
 
-  it('adds a record using real release details, then edits and removes it', async () => {
-    const add = await call(f, 'POST', '/users/demo/collection/folders/1/releases/249504')
+  it("adds a record from the catalog's details, then edits and removes it", async () => {
+    const r = other()
+    const add = await call(f, 'POST', `/users/demo/collection/folders/1/releases/${r}`)
     expect(add.status).toBe(201)
     const id = add.data.instance_id
-    await call(f, 'POST', `/users/demo/collection/folders/1/releases/249504/instances/${id}/fields/5`, { value: '$12.00' })
-    await call(f, 'POST', `/users/demo/collection/folders/1/releases/249504/instances/${id}`, { rating: 4, folder_id: 2 })
+    await call(f, 'POST', `/users/demo/collection/folders/1/releases/${r}/instances/${id}/fields/5`, { value: '$12.00' })
+    await call(f, 'POST', `/users/demo/collection/folders/1/releases/${r}/instances/${id}`, { rating: 4, folder_id: 2 })
 
-    const owned = (await call(f, 'GET', '/users/demo/collection/releases/249504')).data.releases
+    const owned = (await call(f, 'GET', `/users/demo/collection/releases/${r}`)).data.releases
     expect(owned[0]).toMatchObject({ rating: 4, folder_id: 2, notes: [{ field_id: 5, value: '$12.00' }] })
-    expect(owned[0].basic_information.title).toBe('Never Gonna Give You Up')
+    expect(owned[0].basic_information.title).toBe('Hounds Of Love')
 
-    await call(f, 'DELETE', `/users/demo/collection/folders/2/releases/249504/instances/${id}`)
-    expect((await call(f, 'GET', '/users/demo/collection/releases/249504')).data.releases).toHaveLength(0)
+    await call(f, 'DELETE', `/users/demo/collection/folders/2/releases/${r}/instances/${id}`)
+    expect((await call(f, 'GET', `/users/demo/collection/releases/${r}`)).data.releases).toHaveLength(0)
   })
 
   it('creates and renames crates, and only deletes empty ones', async () => {
@@ -90,10 +91,18 @@ describe('demo backend', () => {
     expect(folders.some((x: { name: string }) => x.name === 'Kept')).toBe(true)
   })
 
-  it('sends catalog requests to Discogs, signed out', async () => {
-    await call(f, 'GET', '/database/search?barcode=123&type=release')
-    expect(real.calls.at(-1)!.url).toContain('/database/search?barcode=123')
-    expect(real.calls.at(-1)!.init).toBeUndefined()
+  it('answers catalog requests itself, never asking Discogs', async () => {
+    const r = catalogRelease(other())!
+    const barcode = r.identifiers.find((i) => i.type === 'Barcode')?.value
+    expect((await call(f, 'GET', `/releases/${r.id}`)).data.tracklist.length).toBeGreaterThan(0)
+    expect((await call(f, 'GET', `/masters/${r.master_id}`)).data.year).toBeGreaterThan(1900)
+    expect((await call(f, 'GET', `/marketplace/stats/${r.id}?curr_abbr=USD`)).data).toHaveProperty('num_for_sale')
+    const byTitle = (await call(f, 'GET', '/database/search?artist=kate+bush&q=hounds&type=release&per_page=50&page=1')).data.results
+    expect(byTitle[0]).toMatchObject({ id: r.id, title: 'Kate Bush - Hounds Of Love' })
+    expect(byTitle[0].thumb).toBeTruthy()
+    if (barcode) expect((await call(f, 'GET', `/database/search?barcode=${encodeURIComponent(barcode)}`)).data.results[0].id).toBe(r.id)
+    expect((await call(f, 'GET', '/releases/1')).status).toBe(404)
+    expect(real.calls).toHaveLength(0)
   })
 
   it('removes wantlist entries', async () => {

@@ -6,5 +6,5 @@ export const setDemoFetch = (f: typeof fetch) => {
 }
 export const getDemoFetch = () => demoFetch
 
-// Requests the demo answers itself, so they don't count against the rate limit
-export const isDemoLocal = (url: string) => /^https:\/\/api\.discogs\.com\/(users\/demo([/?]|$)|oauth\/identity)/.test(url)
+// The demo answers every Discogs request itself, so none count against the rate limit
+export const isDemoLocal = (url: string) => url.startsWith('https://api.discogs.com/')

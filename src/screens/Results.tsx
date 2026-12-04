@@ -11,7 +11,6 @@ import { DiscogsCredit, ReleaseCardView } from '../components/ReleaseCardView'
 import { Button, buttonClass, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSignedIn } from '../hooks/session'
-import { useSearchCovers } from '../hooks/useSearchCovers'
 import { useAsync } from '../hooks/useAsync'
 import { formatBarcodeInput } from '../lib/barcode'
 import { toCard, type ReleaseCard } from '../lib/format'
@@ -40,6 +39,7 @@ const hasRunout = (c: ReleaseCard) => (c.raw.formats?.map((f) => f.name) ?? c.ra
 
 export function Results() {
   const { client, session } = useSignedIn()
+  const demo = session.kind === 'demo'
   const qs = useSearch()
   const params = new URLSearchParams(qs)
   const [, navigate] = useLocation()
@@ -134,11 +134,6 @@ export function Results() {
   const matchOf = useMemo(() => new Map(ranked?.map((r) => [r.item.id, r.result])), [ranked])
   // in runout order once something has been typed
   // digital releases are rarely the one in your hands, so they go last
-  // the demo searches signed out, and Discogs leaves the images out of those results
-  const covers = useSearchCovers(
-    cards.filter((c) => !c.thumb).map((c) => c.id),
-    session.kind === 'demo',
-  )
   const ordered = (ranked ? ranked.map((r) => cards.find((c) => c.id === r.item.id)!) : cards)
     .map((c, i) => ({ c, i, file: isDigital(c) }))
     .sort((a, b) => Number(a.file) - Number(b.file) || a.i - b.i)
@@ -162,8 +157,17 @@ export function Results() {
 
       {state.data?.kind === 'musicbrainz' && <MbNotice mb={state.data.mb} />}
 
-      {state.data?.kind === 'none' && <NothingFound barcode={state.data.barcode} mb={state.data.mb} />}
-      {state.data?.kind === 'search' && !cards.length && <Notice tone="info">No results. Try fewer words or check the spelling.</Notice>}
+      {/* the demo can't ask Discogs, only its own few records */}
+      {demo && (state.data?.kind === 'none' || (state.data?.kind === 'search' && !loaded.length)) ? (
+        <Notice tone="info">The demo searches a small sample catalog, and this isn't in it.</Notice>
+      ) : (
+        <>
+          {state.data?.kind === 'none' && <NothingFound barcode={state.data.barcode} mb={state.data.mb} />}
+          {state.data?.kind === 'search' && !cards.length && (
+            <Notice tone="info">No results. Try fewer words or check the spelling.</Notice>
+          )}
+        </>
+      )}
 
       {loaded.length > 0 && (
         <>
@@ -205,7 +209,7 @@ export function Results() {
               .map((c) => (
                 <ReleaseCardView
                   key={c.id}
-                  card={c.thumb || !covers.has(c.id) ? c : { ...c, thumb: covers.get(c.id) }}
+                  card={c}
                   own={own?.get(c.id)}
                   onPick={() => navigate(`/release/${c.id}${params.has('scan') ? '?scan=1' : ''}`)}
                   extra={matchOf.get(c.id) && <RunoutMatch result={matchOf.get(c.id)!} />}
