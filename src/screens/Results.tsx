@@ -11,6 +11,7 @@ import { DiscogsCredit, ReleaseCardView } from '../components/ReleaseCardView'
 import { Button, buttonClass, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSignedIn } from '../hooks/session'
+import { useSignOut } from '../hooks/signOut'
 import { useAsync } from '../hooks/useAsync'
 import { formatBarcodeInput } from '../lib/barcode'
 import { toCard, type ReleaseCard } from '../lib/format'
@@ -40,6 +41,7 @@ const hasRunout = (c: ReleaseCard) => (c.raw.formats?.map((f) => f.name) ?? c.ra
 export function Results() {
   const { client, session } = useSignedIn()
   const demo = session.kind === 'demo'
+  const leave = useSignOut()
   const qs = useSearch()
   const params = new URLSearchParams(qs)
   const [, navigate] = useLocation()
@@ -157,9 +159,15 @@ export function Results() {
 
       {state.data?.kind === 'musicbrainz' && <MbNotice mb={state.data.mb} />}
 
-      {/* the demo can't ask Discogs, only its own few records */}
+      {/* the demo only has its own few records */}
       {demo && (state.data?.kind === 'none' || (state.data?.kind === 'search' && !loaded.length)) ? (
-        <Notice tone="info">The demo searches a small sample catalog, and this isn't in it.</Notice>
+        <Notice tone="info">
+          The demo searches a small sample catalog.{' '}
+          <button type="button" onClick={() => leave()} className="font-semibold underline underline-offset-2">
+            Log in
+          </button>{' '}
+          to see more.
+        </Notice>
       ) : (
         <>
           {state.data?.kind === 'none' && <NothingFound barcode={state.data.barcode} mb={state.data.mb} />}

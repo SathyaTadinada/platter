@@ -1,6 +1,5 @@
-// The demo account. Anything about "your" collection is answered from a sample
-// collection kept in this browser, and catalog lookups (search, releases, prices)
-// from a small catalog that comes with it (Discogs only answers people signed in).
+// The demo account. "Your" collection is a sample kept in this browser, and catalog lookups
+// (search, releases, prices) come from the demo's own catalog.
 import demo from '../../tests/fixtures/collection-demo.json'
 import { catalogMaster, catalogRelease, catalogReleaseOrDate, demoPrice, demoStats, searchCatalog } from './catalog'
 import type { CollectionField, CollectionItem, Release, WantItem } from '../api/discogs/types'

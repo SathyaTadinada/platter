@@ -12,15 +12,14 @@ import { dueOf, type Due } from './due'
 // album's year hardly ever changes, so these are checked monthly rather than every six
 // hours, outlast signing out, and travel in Platter's CSV export.
 // Masters in the collection without a year checked in the last month. Ones saved before dates
-// were kept (no main release, no date) count as missing, so they catch up once.
+// were kept count as missing, so they catch up once.
 export async function staleMasters(now = Date.now()): Promise<Due[]> {
   const at = new Map((await db.masters.toArray()).filter((m) => m.main !== undefined || m.date).map((m) => [m.masterId, m.at]))
   const ids = (await db.collection.toArray()).map((i) => i.masterId).filter(Boolean)
   return dueOf(ids, at, CATALOG_MAX_AGE, now)
 }
 
-// "1973-03-24" or "1973-03" from a release's date, when its year is the album's. Discogs writes
-// unknown parts as 00, and a year alone adds nothing to what the master says.
+// "1973-03-24" or "1973-03", when the release's year is the album's. Discogs writes unknown parts as 00.
 export function originalDate(released: string | undefined, year: number): string | undefined {
   const [y, m, d] = (released ?? '').split('-').map(Number)
   if (!year || y !== year || !m) return undefined
@@ -28,8 +27,8 @@ export function originalDate(released: string | undefined, year: number): string
   return d ? `${y}-${pad(m)}-${pad(d)}` : `${y}-${pad(m)}`
 }
 
-// The master only has a year. Its main release (usually the first pressing) has the date, which
-// is looked up once and kept until Discogs picks a different main release.
+// The master only has a year. The date comes from its main release, looked up once and again only
+// if Discogs picks a different one.
 export async function fetchMasterYear(client: DiscogsClient, masterId: number, now = Date.now) {
   const before = await db.masters.get(masterId)
   let year = 0

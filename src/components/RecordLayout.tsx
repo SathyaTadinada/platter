@@ -53,7 +53,7 @@ export function RecordLayout({
   url: string
   children: ReactNode
   after?: ReactNode // under the credit, for something final like removing it
-  tracklist?: boolean // false where there's no way to get one (a visitor, who Discogs won't answer)
+  tracklist?: boolean // false for visitors, who can't get one
 }) {
   const stickyColumn = useStickyColumn()
   const [viewing, setViewing] = useState(false)

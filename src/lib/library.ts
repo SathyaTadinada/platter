@@ -359,8 +359,7 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
   )
 }
 
-// Records from the same year, by month and then day where Discogs knows them. A record without
-// one goes after those with it, whichever way the sort runs.
+// Within a year, by month and then day. Undated records go last either way.
 function byDate(a: LibraryItem, b: LibraryItem, dir: number) {
   const [, am = 0, ad = 0] = (a.originalDate ?? '').split('-').map(Number)
   const [, bm = 0, bd = 0] = (b.originalDate ?? '').split('-').map(Number)

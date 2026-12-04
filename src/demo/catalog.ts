@@ -1,6 +1,5 @@
-// The demo's own small Discogs catalog. Discogs stopped answering signed-out requests on 2026-12-01,
-// so the demo looks up records, album years, and searches here instead (built by
-// scripts/record-demo-catalog.mjs). Prices are made up, like the collection's value.
+// The demo's own small catalog, since Discogs won't answer signed-out requests. Built by
+// scripts/record-demo-catalog.mjs. Prices are made up.
 import data from './catalog.json'
 import type { MarketplaceStats, Release, SearchParams, SearchResult } from '../api/discogs/types'
 import { fold, joinArtists } from '../lib/library'
@@ -14,7 +13,7 @@ const catalog = data as unknown as Catalog
 
 export const catalogRelease = (id: number): Release | undefined => catalog.releases[id]
 
-// A main release the catalog doesn't have is only ever asked for its date
+// main releases outside the catalog, only asked for their date
 export function catalogReleaseOrDate(id: number): Release | undefined {
   if (catalog.releases[id]) return catalog.releases[id]
   if (id in catalog.dates)
@@ -23,7 +22,7 @@ export function catalogReleaseOrDate(id: number): Release | undefined {
 
 export const catalogMaster = (id: number) => catalog.masters[id]
 
-// A made-up but stable price, the same one each record adds to the collection's value
+// stable, and the same amount each record adds to the collection's value
 export const demoPrice = (id: number) => 6 + ((id * 7919) % 4500) / 100
 
 export function demoStats(id: number): MarketplaceStats {
@@ -61,9 +60,7 @@ function asResult(r: Release): SearchResult {
   }
 }
 
-// Discogs' database search, roughly: every word of q somewhere in the record, the artist and title
-// where they belong, a catalog number among the labels', and a barcode among any identifier (runouts
-// included, as Discogs does)
+// Roughly Discogs' search. A barcode matches any identifier, runouts included, as on Discogs.
 export function searchCatalog(p: SearchParams): SearchResult[] {
   const found = Object.values(catalog.releases).filter((r) => {
     const artist = fold(artistOf(r))
@@ -80,7 +77,7 @@ export function searchCatalog(p: SearchParams): SearchResult[] {
     }
     return Boolean(p.artist || p.release_title || p.q || p.catno || p.barcode)
   })
-  // the album itself before other records that only mention it
+  // exact titles first
   const title = p.q ?? p.release_title
   const exact = (r: Release) => Number(Boolean(title) && fold(r.title) !== fold(title!))
   return found.sort((a, b) => exact(a) - exact(b) || (a.year ?? 0) - (b.year ?? 0)).map(asResult)

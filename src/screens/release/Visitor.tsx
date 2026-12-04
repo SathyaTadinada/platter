@@ -5,9 +5,8 @@ import { discogsUrl } from '../../lib/format'
 import { seenRecord } from '../../lib/seenRecords'
 import { TheirCopy, useProfileRecord } from './TheirCopy'
 
-// A record from someone's profile, for a visitor without Platter: what the profile published about it
-// and their copy, read-only, with Back to the profile it came from. Discogs only answers people who are
-// signed in, so the tracklist and the rest are a Discogs link away.
+// A record from someone's profile, for a visitor without Platter. Discogs won't answer visitors, so it
+// shows what the profile published, and the tracklist is on Discogs.
 export function VisitorRelease({ id }: { id: string }) {
   const releaseId = Number(id)
   const found = useProfileRecord(releaseId)

@@ -1,8 +1,6 @@
-// Builds src/demo/catalog.json: the catalog the demo searches and opens records from. Discogs stopped
-// answering signed-out requests on 2026-12-01, so the demo can't ask it. Only CC0 catalog data is kept
-// (no prices), plus each release's main image link, as the sample collection already has.
-// The sample collection's releases, its wantlist record, two other pressings of a few of its albums,
-// and some albums it doesn't have, so there's something to find and add.
+// Builds src/demo/catalog.json, since Discogs won't answer the demo. CC0 data only, plus each release's
+// main image link. Has the sample collection, its wantlist record, other pressings of a few albums,
+// and some albums to find and add.
 // Usage: node --env-file=.env scripts/record-demo-catalog.mjs
 import { readFile, writeFile } from 'node:fs/promises'
 

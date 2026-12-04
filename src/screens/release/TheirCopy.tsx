@@ -9,8 +9,8 @@ import type { CopyDetails, ProfileItem } from '../../lib/profile'
 
 const LONG = 32
 
-// The record as someone's profile published it, when the page was opened from their profile: who it's
-// from and which copy (in the address, so a reload or a shared link keeps it)
+// The record as someone's profile published it. Who and which copy are in the address, so a reload or
+// shared link keeps them.
 export function useProfileRecord(releaseId: number): { owner: string; item: ProfileItem } | null | undefined {
   const params = new URLSearchParams(useSearch())
   const owner = params.get('from')
@@ -29,7 +29,7 @@ export function useProfileRecord(releaseId: number): { owner: string; item: Prof
   return found.loading ? undefined : (found.data ?? null)
 }
 
-// What they show about their copy of this release
+// What they show about their copy
 export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDetails } | null {
   const found = useProfileRecord(releaseId)
   return found?.item.copy ? { owner: found.owner, copy: found.item.copy } : null
