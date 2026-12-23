@@ -25,7 +25,7 @@ No Discogs account? [The demo](https://platter.tadinada.com/?demo) has a sample 
 - **Pressings:** warns about duplicates and wantlist matches, and narrows down pressings by reading the runout or the spine.
 - **Collection:** grid or list, search, filters, sort, crates, and custom fields like condition, price, and location.
 - **Value:** Discogs prices per record, value over time, paid vs. now, and charts you can rearrange.
-- **Listening:** log plays, see what you play most and what you haven't touched in a year, and optionally scrobble to ListenBrainz.
+- **Listening:** log plays, see what you play most and what you haven't touched in a year, and optionally scrobble to ListenBrainz and Last.fm.
 - **Import and export:** Discogs CSVs in and out, plus a backup of everything Platter keeps locally.
 - **Platter account:** optional. Syncs your plays and settings between devices, and gives you a profile you can share and people to follow.
 
@@ -38,18 +38,18 @@ Without a Platter account, everything stays in your browser and the app calls `a
 The account lives in a Cloudflare D1 database:
 
 - **Sign-in:** your Discogs username and user ID, a hash of your password's proof (the password is stretched in the browser and never sent), passkeys' public keys, and each device's name, type, and when it was last seen. Device keys and pairing codes are stored as hashes.
-- **Synced data:** plays, value history, covers you picked, the Batch queue, settings, and album years, record lengths, and barcodes. ListenBrainz tokens are encrypted. Switching a category off deletes it from the server.
+- **Synced data:** plays, value history, covers you picked, the Batch queue, settings, and album years, record lengths, and barcodes. ListenBrainz and Last.fm sign-ins are encrypted. Switching a category off deletes it from the server.
 - **Profile:** private until you change it. It holds what you choose to show (collection, wantlist, stats, bio, setup, links, location, pronouns), plus who you follow and block. Ratings and other fields of your copies only show if you pick them.
 
 To confirm a new account or device belongs to your Discogs account, the Worker asks Discogs who you are through [Browser Run](https://developers.cloudflare.com/browser-rendering/), since Discogs blocks Cloudflare's own servers. That's the only time a personal access token reaches the server, and nothing from the check is kept but your username and user ID.
 
 Deleting your account removes all of it. Cloudflare keeps point-in-time restores of the database for 7 days on the free plan (30 on paid), so deleted data is gone for good after that.
 
-Whoever runs a copy can read its database (apart from the encrypted tokens). In the app, admins see each member's name, sign-in methods, devices, and last visit, and can hide a profile, reset someone's sign-in, or delete an account.
+Whoever runs a copy can read its database (apart from the encrypted sign-ins). In the app, admins see each member's name, sign-in methods, devices, and last visit, and can hide a profile, reset someone's sign-in, or delete an account.
 
 ### Other services
 
-Platter also uses [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for barcodes Discogs doesn't know, Apple's search to find albums for the streaming links, and [ListenBrainz](https://listenbrainz.org) if you connect it. Photos of barcodes, runouts, and spines are read on the device with [ZXing](https://github.com/zxing-cpp/zxing-cpp) and [Tesseract](https://github.com/naptha/tesseract.js), and never uploaded.
+Platter also uses [MusicBrainz](https://musicbrainz.org) and the [Cover Art Archive](https://coverartarchive.org) for barcodes Discogs doesn't know, Apple's search to find albums for the streaming links, and [ListenBrainz](https://listenbrainz.org) and [Last.fm](https://www.last.fm) if you connect them. Last.fm needs its requests signed with the app's secret, so the Worker does that, and your browser sends them. Photos of barcodes, runouts, and spines are read on the device with [ZXing](https://github.com/zxing-cpp/zxing-cpp) and [Tesseract](https://github.com/naptha/tesseract.js), and never uploaded.
 
 ## Development
 
@@ -59,7 +59,7 @@ npm run dev    # http://localhost:5173
 npm test
 ```
 
-Locally, sign in with a personal access token or open `/?demo`. To re-record test fixtures, put a token in `.env` (see `.env.example`) and run `npm run fixtures`.
+Locally, sign in with a personal access token or open `/?demo`, which works without Discogs. To re-record test fixtures, put a token in `.env` (see `.env.example`) and run `npm run fixtures`.
 
 For Platter accounts, put a `SYNC_KEY` in `.dev.vars`, run `npx wrangler d1 migrations apply platter --local`, then `npx wrangler dev --port 8787` next to `npm run dev`. Vite sends `/api` to it.
 
@@ -79,13 +79,15 @@ Your collection, prices, plays, and stats, kept in your browser. No database.
 
 Skip 3 and 4 if you only sign in with a personal access token.
 
+The `LASTFM_KEY` under `vars` is this site's. To scrobble to Last.fm from your copy, [get your own](https://www.last.fm/api/account/create), put its key there, and run `npx wrangler secret put LASTFM_SECRET`. Otherwise remove `LASTFM_KEY`, and the app leaves Last.fm out.
+
 ### With Platter accounts
 
 Sync between devices, profiles, and following, for you and anyone using your copy. Accounts live on your server only, so they can't follow people on another copy. Do the steps above, but keep `browser` and set up the database instead of removing it:
 
 1. `npx wrangler d1 create platter`, and put the `database_id` it prints in `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply platter --remote`, and again after updates that add migrations.
-3. `openssl rand -base64 32 | npx wrangler secret put SYNC_KEY`. It encrypts secrets kept on the server, like ListenBrainz tokens, so don't change it later.
+3. `openssl rand -base64 32 | npx wrangler secret put SYNC_KEY`. It encrypts secrets kept on the server, like ListenBrainz and Last.fm sign-ins, so don't change it later.
 4. `npm run deploy`
 
 Discogs turns away requests from Cloudflare's servers, so accounts check Discogs logins through [Browser Run](https://developers.cloudflare.com/browser-rendering/). The free plan's 10 minutes a day is plenty for a small group. To make yourself an admin, sign in once, then run `npx wrangler d1 execute platter --remote --command "UPDATE accounts SET admin = 1 WHERE name = '<your Discogs username in lowercase>'"`.
