@@ -474,7 +474,8 @@ export function Collection() {
       title={selected ? (chosenCount ? `${chosenCount} selected` : 'Select records') : 'Collection'}
       width="full"
       actions={actions}
-      toolbar={items?.length && fresh ? toolbar : undefined}
+      // its space is kept while records load, so they don't jump down when it shows
+      toolbar={(!items || (items.length > 0 && fresh)) && <div className={items ? '' : 'invisible'}>{toolbar}</div>}
     >
       {body}
       {selected && chosenCount > 0 && (
