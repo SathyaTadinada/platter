@@ -27,7 +27,7 @@ export function Record({ id }: { id: string }) {
   const { client, username } = useSignedIn()
   const back = useBack('/')
   const [, navigate] = useLocation()
-  const item = useLiveQuery(() => db.collection.get(instanceId), [instanceId])
+  const item = useLiveQuery(async () => (await db.collection.get(instanceId)) ?? null, [instanceId])
   const original = useLiveQuery(async () => (item?.masterId ? (await db.masters.get(item.masterId))?.year : 0), [item?.masterId])
   const meta = useCollectionMeta()
   const matches = useFieldMatches()
@@ -63,7 +63,7 @@ export function Record({ id }: { id: string }) {
       </Screen>
     )
   }
-  if (item === null || !item) {
+  if (!item) {
     return (
       <Screen title="Not found" back={back}>
         <Notice tone="info">This record isn't in your collection anymore.</Notice>

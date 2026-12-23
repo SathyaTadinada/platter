@@ -80,6 +80,9 @@ export function Welcome({ error }: { error?: string }) {
                     Try the demo
                   </button>
                 </p>
+                <p className="text-center text-sm text-stone-500">
+                  New to Discogs? <ExternalLink href="https://www.discogs.com/users/create">Create an account</ExternalLink>
+                </p>
               </>
             )}
           </div>

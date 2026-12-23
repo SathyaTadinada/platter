@@ -71,6 +71,7 @@ export function MonthBars({
           <div
             key={m.month}
             className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-0.5"
+            role="img"
             aria-label={`${m.label}: ${text(m.total)}`}
           >
             {m.total > 0 && <span className="text-[0.625rem] font-semibold whitespace-nowrap tabular-nums">{short(m.total)}</span>}

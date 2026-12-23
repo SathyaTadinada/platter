@@ -21,6 +21,7 @@ export function SortPill({
     <div className="flex min-w-0 items-center rounded-full bg-stone-200 dark:bg-stone-800">
       <Menu
         label="Sort by"
+        current={sorting.label}
         align="left"
         className="min-w-0"
         buttonClassName="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-l-full py-1 pr-2.5 pl-3 text-sm font-medium hover:bg-stone-300 dark:hover:bg-stone-700"

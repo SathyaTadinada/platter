@@ -78,7 +78,7 @@ export function oauthAuth(token: string, secret: string, identity: Identity, fet
   }
 }
 
-// The demo talks to Discogs signed out; its own collection is simulated locally
+// The demo never talks to Discogs, which turns down signed-out requests: src/demo answers instead
 function demoAuth(identity: Identity): Auth {
   return {
     kind: 'demo',

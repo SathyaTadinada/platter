@@ -2,6 +2,7 @@ import { Camera, Cloud, KeyRound, LogOut, Plug, ShieldCheck } from 'lucide-react
 import type { ReactNode } from 'react'
 import { ExternalLink, Screen, Section } from '../components/ui'
 import { useSession } from '../hooks/session'
+import { REPO } from '../lib/repo'
 
 // In pairs of about the same length, since they sit side by side on wide screens
 const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
@@ -69,9 +70,7 @@ export function About() {
 
       <Section title="Source">
         <p className="text-sm">
-          The code is on GitHub at{' '}
-          <ExternalLink href="https://github.com/SathyaTadinada/platter">github.com/SathyaTadinada/platter</ExternalLink> under the MIT
-          license.
+          The code is on GitHub at <ExternalLink href={REPO}>github.com/SathyaTadinada/platter</ExternalLink> under the MIT license.
         </p>
       </Section>
 

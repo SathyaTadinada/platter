@@ -226,6 +226,7 @@ function SearchBy({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void 
   return (
     <Menu
       label="Search by"
+      current={label}
       align="left"
       className="mb-3"
       buttonClassName="inline-flex min-h-9 items-center gap-2 rounded-full bg-stone-200 py-1 pr-3 pl-3.5 text-sm font-medium hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700"

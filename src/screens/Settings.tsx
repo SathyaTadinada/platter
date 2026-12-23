@@ -15,6 +15,7 @@ import {
   ListChecks,
   LibraryBig,
   LogOut,
+  MessageSquareWarning,
   MonitorDown,
   RefreshCw,
   Tag,
@@ -40,6 +41,7 @@ import { FIELD_SPECS, matchFields, type FieldMap } from '../lib/fields'
 import { ACCENTS, getAccent, setAccent, type AccentId } from '../lib/accent'
 import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { LASTFM_KEY } from '../api/lastfm'
+import { REPORT } from '../lib/repo'
 import { LASTFM_SETTING, LISTENBRAINZ_KEY, type LastfmSettings, type ListenBrainzSettings } from '../lib/plays'
 import { toCsv } from '../lib/library'
 import { libraryItems } from '../lib/masters'
@@ -333,6 +335,7 @@ export function Settings() {
           <Section>
             <List>
               {install && <Row icon={<MonitorDown size={20} />} label="Install Platter" onClick={install} />}
+              <Row icon={<MessageSquareWarning size={20} />} label="Report a problem" href={REPORT} />
               <Row icon={<Info size={20} />} label="About" href="/about" />
             </List>
           </Section>

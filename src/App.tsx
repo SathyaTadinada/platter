@@ -160,46 +160,48 @@ function Routes({ error }: { error?: string }) {
       <CloudProvider>
         <QueueProvider>
           <Shell>
-            <Suspense fallback={<Spinner />}>
-              <Switch>
-                <Route path="/" component={Collection} />
-                <Route path="/collection/:id">{(p) => <Record id={p.id} />}</Route>
-                <Route path="/release/:id">{(p) => <Release id={p.id} />}</Route>
-                <Route path="/scan" component={Scan} />
-                <Route path="/batch" component={Batch} />
-                <Route path="/import" component={Import} />
-                <Route path="/search" component={Search} />
-                <Route path="/results" component={Results} />
-                <Route path="/setup" component={Setup} />
-                <Route path="/settings" component={Settings} />
-                <Route path="/crates" component={Crates} />
-                <Route path="/wantlist" component={Wantlist} />
-                <Route path="/report" component={Report} />
-                <Route path="/stats" component={Stats} />
-                <Route path="/stats/year/:year?">{(p) => <YourYear year={p.year} />}</Route>
-                <Route path="/play" component={NowPlaying} />
-                <Route path="/listenbrainz" component={ListenBrainz} />
-                <Route path="/lastfm" component={Lastfm} />
-                <Route path="/account" component={Account} />
-                <Route path="/account/people" component={Connections} />
-                <Route path="/account/profile">
-                  <Redirect to="/account" replace />
-                </Route>
-                <Route path="/sync">
-                  <Redirect to="/account" replace />
-                </Route>
-                <Route path="/admin" component={Admin} />
-                <Route path="/following" component={Following} />
-                <Route path="/u/:username/people">{(p) => <ProfilePeople username={p.username!} />}</Route>
-                <Route path="/u/:username">{(p) => <Profile key={p.username} username={p.username!} />}</Route>
-                <Route path="/value" component={Stats} />
-                <Route path="/about" component={About} />
-                {/* an address that isn't a page goes home, so the bar doesn't keep saying it */}
-                <Route>
-                  <Redirect to="/" replace />
-                </Route>
-              </Switch>
-            </Suspense>
+            <ErrorBoundary path={path}>
+              <Suspense fallback={<Spinner />}>
+                <Switch>
+                  <Route path="/" component={Collection} />
+                  <Route path="/collection/:id">{(p) => <Record id={p.id} />}</Route>
+                  <Route path="/release/:id">{(p) => <Release id={p.id} />}</Route>
+                  <Route path="/scan" component={Scan} />
+                  <Route path="/batch" component={Batch} />
+                  <Route path="/import" component={Import} />
+                  <Route path="/search" component={Search} />
+                  <Route path="/results" component={Results} />
+                  <Route path="/setup" component={Setup} />
+                  <Route path="/settings" component={Settings} />
+                  <Route path="/crates" component={Crates} />
+                  <Route path="/wantlist" component={Wantlist} />
+                  <Route path="/report" component={Report} />
+                  <Route path="/stats" component={Stats} />
+                  <Route path="/stats/year/:year?">{(p) => <YourYear year={p.year} />}</Route>
+                  <Route path="/play" component={NowPlaying} />
+                  <Route path="/listenbrainz" component={ListenBrainz} />
+                  <Route path="/lastfm" component={Lastfm} />
+                  <Route path="/account" component={Account} />
+                  <Route path="/account/people" component={Connections} />
+                  <Route path="/account/profile">
+                    <Redirect to="/account" replace />
+                  </Route>
+                  <Route path="/sync">
+                    <Redirect to="/account" replace />
+                  </Route>
+                  <Route path="/admin" component={Admin} />
+                  <Route path="/following" component={Following} />
+                  <Route path="/u/:username/people">{(p) => <ProfilePeople username={p.username!} />}</Route>
+                  <Route path="/u/:username">{(p) => <Profile key={p.username} username={p.username!} />}</Route>
+                  <Route path="/value" component={Stats} />
+                  <Route path="/about" component={About} />
+                  {/* an address that isn't a page goes home, so the bar doesn't keep saying it */}
+                  <Route>
+                    <Redirect to="/" replace />
+                  </Route>
+                </Switch>
+              </Suspense>
+            </ErrorBoundary>
           </Shell>
         </QueueProvider>
       </CloudProvider>
@@ -231,7 +233,11 @@ function DemoBar() {
   const leave = useSignOut()
   if (session?.kind !== 'demo') return null
   return (
-    <div className="flex shrink-0 items-center justify-center gap-3 bg-accent px-4 pt-[env(safe-area-inset-top)] text-sm text-accent-fg">
+    <div
+      role="region"
+      aria-label="Demo"
+      className="flex shrink-0 items-center justify-center gap-3 bg-accent px-4 pt-[env(safe-area-inset-top)] text-sm text-accent-fg"
+    >
       <p className="py-1.5">
         <b>Demo</b>
       </p>

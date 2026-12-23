@@ -16,6 +16,7 @@ export type MenuItem = {
 // it closes on Escape, an outside click, or focus moving elsewhere.
 export function Menu({
   label,
+  current,
   items,
   button,
   buttonClassName = 'rounded-full p-2 text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800',
@@ -24,6 +25,7 @@ export function Menu({
   short = false,
 }: {
   label: string
+  current?: string // what the button shows, when that's the choice made: read out after the label
   items: MenuItem[]
   button?: ReactNode
   buttonClassName?: string
@@ -100,7 +102,7 @@ export function Menu({
       <button
         ref={trigger}
         type="button"
-        aria-label={label}
+        aria-label={current ? `${label} ${current}` : label}
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}

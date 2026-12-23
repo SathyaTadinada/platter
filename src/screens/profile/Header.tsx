@@ -71,32 +71,32 @@ export function ProfileHeader({
   ) : null
 
   const countRow = (
-    <dl className="flex gap-6 max-md:justify-around">
+    <ul className="flex gap-6 max-md:justify-around">
       {counts.map((c) => {
         const text = (
           <>
-            {/* label first for the list's sake, shown after the number */}
-            <dt className="text-stone-500 max-md:text-sm">{c.n === 1 ? c.one : c.many}</dt>
-            <dd className="font-semibold tabular-nums max-md:text-xl">{c.n.toLocaleString()}</dd>
+            <span className="font-semibold tabular-nums max-md:text-xl">{c.n.toLocaleString()}</span>{' '}
+            <span className="text-stone-500 max-md:text-sm">{c.n === 1 ? c.one : c.many}</span>
           </>
         )
-        const cls = 'flex flex-col-reverse items-center gap-x-1.5 md:flex-row-reverse md:items-baseline'
+        const cls = 'flex flex-col items-center gap-x-1.5 md:flex-row md:items-baseline'
         // your own open the full lists on your account, someone else's who they show
         return c.list && (mine || !head.locked) ? (
-          <Link
-            key={c.one}
-            href={mine ? peopleLink(c.list) : theirPeople(head.username, c.list)}
-            className={`${cls} -mx-1.5 rounded-lg px-1.5 hover:bg-stone-100 dark:hover:bg-stone-800`}
-          >
-            {text}
-          </Link>
+          <li key={c.one}>
+            <Link
+              href={mine ? peopleLink(c.list) : theirPeople(head.username, c.list)}
+              className={`${cls} -mx-1.5 rounded-lg px-1.5 hover:bg-stone-100 dark:hover:bg-stone-800`}
+            >
+              {text}
+            </Link>
+          </li>
         ) : (
-          <div key={c.one} className={cls}>
+          <li key={c.one} className={cls}>
             {text}
-          </div>
+          </li>
         )
       })}
-    </dl>
+    </ul>
   )
 
   const linkRow = links.length > 0 && (
@@ -129,24 +129,24 @@ export function ProfileHeader({
   // stays with them and no gaps open up. An odd one out at the end takes the whole row.
   const setupCard = setup.length > 0 && (
     <div className={`${card} flex flex-col`}>
-      <h3 className={cardTitle}>Setup</h3>
-      <dl className="grid flex-1 auto-rows-fr grid-cols-2 gap-2">
+      <h2 className={cardTitle}>Setup</h2>
+      <ul className="grid flex-1 auto-rows-fr grid-cols-2 gap-2">
         {setup.map(([slot, label], i) => {
           const Icon = SLOT_ICONS[slot]
           return (
-            <div
+            <li
               key={slot}
               className={`flex min-w-0 items-center gap-3 rounded-xl bg-stone-50 px-3 py-2.5 dark:bg-white/5 ${i === setup.length - 1 && i % 2 === 0 ? 'col-span-2' : ''}`}
             >
               <Icon size={18} aria-hidden className="shrink-0 text-stone-500" />
               <div className="min-w-0">
-                <dt className="text-xs text-stone-500">{label}</dt>
-                <dd className="text-sm font-medium break-words">{head.setup[slot]}</dd>
+                <p className="text-xs text-stone-500">{label}</p>
+                <p className="text-sm font-medium break-words">{head.setup[slot]}</p>
               </div>
-            </div>
+            </li>
           )
         })}
-      </dl>
+      </ul>
     </div>
   )
 

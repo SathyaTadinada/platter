@@ -240,7 +240,11 @@ export function Row({ icon, label, detail, value, trailing, href, onClick, dange
   const interactive = 'hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800'
   return (
     <li>
-      {href ? (
+      {href?.startsWith('https://') ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" draggable={false} className={`${cls} ${interactive}`}>
+          {body}
+        </a>
+      ) : href ? (
         // a row is a place to go, not something to drag out
         <Link href={href} draggable={false} className={`${cls} ${interactive}`}>
           {body}
