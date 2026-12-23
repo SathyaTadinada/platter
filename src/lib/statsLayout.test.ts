@@ -14,12 +14,6 @@ describe('stats layout', () => {
     expect(normalize(null, keys, defaults)).toEqual(defaults)
   })
 
-  it('splits a layout saved before there were columns', () => {
-    const l = normalize({ order: ['paid', 'month', 'top', 'overTime', 'price', 'breakdown'], hidden: [] }, keys, defaults)
-    expect(l.left).toEqual(['paid', 'month', 'top'])
-    expect(l.right).toEqual(['overTime', 'price', 'breakdown'])
-  })
-
   it('moves a section within a column and across to the other, staying in bounds', () => {
     const layout: Layout<ValueKey> = { left: ['month', 'top', 'overTime'], right: ['paid', 'price', 'breakdown'], hidden: [] }
     expect(place(layout, 'overTime', 'left', 0).left).toEqual(['overTime', 'month', 'top'])

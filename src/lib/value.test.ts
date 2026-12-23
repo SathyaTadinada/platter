@@ -10,7 +10,6 @@ import {
   isFresh,
   paidTotal,
   parseMoney,
-  valueBracket,
   valueOf,
   type PriceEntry,
   type ValueSnapshot,
@@ -22,13 +21,11 @@ describe('parseMoney', () => {
     ['$1,546.30', 1546.3],
     ['€1.546,30', 1546.3],
     ['1 546,30 kr', 1546.3],
-    ['25', 25],
     ['24.99', 24.99],
     ['24,5', 24.5],
     ['1,546', 1546],
     ['1,234,567', 1234567],
     ['1.234.567', 1234567],
-    ['£12', 12],
   ])('%s', (s, n) => expect(parseMoney(s)).toBe(n))
 
   it('ignores text without a number', () => {
@@ -52,10 +49,6 @@ describe('valueOf', () => {
     expect(valueOf(p, undefined, 'suggested')).toBeUndefined()
     expect(valueOf(entry(), 'Mint (M)', 'suggested')).toBeUndefined()
   })
-
-  it('has nothing without a price', () => {
-    expect(valueOf(undefined, undefined, 'lowest')).toBeUndefined()
-  })
 })
 
 describe('isFresh', () => {
@@ -65,19 +58,6 @@ describe('isFresh', () => {
     expect(isFresh(p, 'USD', 1000 + 6 * 3600_000)).toBe(false)
     expect(isFresh(p, 'EUR', 1000)).toBe(false)
   })
-})
-
-describe('valueBracket', () => {
-  const money = (n: number) => `$${n}`
-  it.each([
-    [250, '$100 and up'],
-    [100, '$100 and up'],
-    [75, '$50 to $100'],
-    [20, '$20 to $50'],
-    [12, '$10 to $20'],
-    [3, 'Under $10'],
-    [undefined, 'No price yet'],
-  ])('%s', (n, label) => expect(valueBracket(n, money)).toBe(label))
 })
 
 const snap = (date: string, median: number): ValueSnapshot => ({

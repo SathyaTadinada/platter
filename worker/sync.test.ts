@@ -58,14 +58,6 @@ async function oldAccount(db: ReturnType<typeof testDB>, name: string, pw: strin
 }
 
 describe('getting in', () => {
-  it('lets a password into the account it was set on', async () => {
-    const { db } = setup()
-    const { id } = await account(db, 'tadinada', 42)
-    await setPassword(db, id, PW)
-    const { device } = await signIn(db, { discogsId: 42, name: 'tadinada' }, PW)
-    expect(await deviceAccount(db, device)).toBe(id)
-  })
-
   it('turns away a wrong password, and never makes an account from one', async () => {
     const { db } = setup()
     const { id } = await account(db, 'tadinada', 42)

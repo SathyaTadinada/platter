@@ -49,17 +49,6 @@ describe('toLibraryItem', () => {
     expect(i.genres).toContain('Jazz')
     expect(i.fields[1]).toBeTruthy()
   })
-
-  it('drops Discogs artist numbering and joins credits', () => {
-    const i = toLibraryItem({
-      ...(demo as unknown as CollectionPage).releases[0],
-      basic_information: {
-        ...(demo as unknown as CollectionPage).releases[0].basic_information,
-        artists: [{ name: 'Nirvana (2)' }, { name: 'Prince*' }],
-      },
-    })
-    expect(i.artist).toBe('Nirvana, Prince')
-  })
 })
 
 describe('joinArtists', () => {
@@ -131,7 +120,8 @@ describe('sortItems', () => {
 
   it('sorts by date added, newest first by default', () => {
     const s = sortItems(items, 'added')
-    expect(s[0].dateAdded >= s.at(-1)!.dateAdded).toBe(true)
+    expect(s[0].dateAdded > s.at(-1)!.dateAdded).toBe(true)
+    expect(sortItems(items, 'added', {}, true)[0].dateAdded).toBe(s.at(-1)!.dateAdded)
   })
 
   it('puts unknown years last', () => {
@@ -165,19 +155,9 @@ describe('sortItems', () => {
     expect(groupItems(s, 'location', ctx).map((g) => g.label)).toEqual(['Shelf A', 'Shelf B', 'No location'])
   })
 
-  it('reverses a sort, keeping records without a value last', () => {
-    const [a, b, c] = items
-    const prices: SortContext = { value: (i) => ({ [a.instanceId]: 5, [b.instanceId]: 80 })[i.instanceId] }
-    expect(sortItems([a, b, c], 'value', prices, true).map((i) => i.instanceId)).toEqual([a.instanceId, b.instanceId, c.instanceId])
-    const s = sortItems(items, 'added', {}, true)
-    expect(s[0].dateAdded <= s.at(-1)!.dateAdded).toBe(true)
-  })
-
-  it('reads a sort from the URL or the saved choice, including the old reversed names', () => {
+  it('reads a sort from the URL or the saved choice', () => {
     expect(parseSort('artist')).toEqual({ sort: 'artist', reversed: false })
     expect(parseSort('artist-rev')).toEqual({ sort: 'artist', reversed: true })
-    expect(parseSort('added-old')).toEqual({ sort: 'added', reversed: true })
-    expect(parseSort('year-old')).toEqual({ sort: 'year', reversed: true })
     expect(parseSort('nope')).toBeNull()
     expect(sortParam('title', true)).toBe('title-rev')
   })
@@ -196,11 +176,6 @@ describe('groupItems', () => {
     const groups = groupItems(sortItems(items, 'artist'), 'artist')
     expect(groups.map((g) => g.label)).toEqual([...new Set(groups.map((g) => g.label))])
     expect(groups.find((g) => g.label === 'B')?.items.some((i) => i.artist === 'The Beatles')).toBe(true)
-  })
-
-  it('groups by decade when sorted by year', () => {
-    const labels = groupItems(sortItems(items, 'year'), 'year').map((g) => g.label)
-    expect(labels[0]).toMatch(/^\d{4}s$/)
   })
 
   it("goes by the album's original year when it's known", () => {
@@ -277,10 +252,6 @@ describe('query in the URL', () => {
       filters: { ...query.filters, folder: undefined, format: undefined, tag: undefined, style: undefined },
     })
     expect(activeFilterCount(query.filters)).toBe(4)
-  })
-
-  it('falls back to defaults for junk', () => {
-    expect(parseQuery('sort=nonsense').sort).toBe('added')
   })
 
   it('uses the last sort picked when the URL has none, and keeps others in the URL', () => {

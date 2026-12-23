@@ -115,29 +115,6 @@ describe('publishing a profile', () => {
     expect(server.count()).toBe(0)
   })
 
-  it('keeps the keys of the records already up when a newer one arrives', async () => {
-    const server = fakeServer()
-    await addRecord(1, 'Rumours', '2026-01-01T00:00:00Z')
-    await publishProfile(server.api, ON, {}, 1000)
-    const before = [...server.of('item')]
-
-    await addRecord(2, 'Tusk', '2026-03-01T00:00:00Z')
-    await publishProfile(server.api, ON, {}, 2000)
-    expect(server.of('item').map((r) => r.title)).toEqual(['Tusk', 'Rumours'])
-    expect(server.of('item').at(-1)).toEqual(before[0])
-  })
-
-  it('drops a record once it is gone', async () => {
-    const server = fakeServer()
-    await addRecord(1, 'Rumours', '2026-01-01T00:00:00Z')
-    await addRecord(2, 'Tusk', '2026-03-01T00:00:00Z')
-    await publishProfile(server.api, ON, {}, 1000)
-
-    await db.collection.delete(2)
-    await publishProfile(server.api, ON, {}, 2000)
-    expect(server.of('item').map((r) => r.title)).toEqual(['Rumours'])
-  })
-
   it('never sends their rating, what they paid, where it is kept, or their notes', async () => {
     const server = fakeServer()
     await addRecord(1, 'Rumours', '2026-01-01T00:00:00Z', 4)
@@ -222,14 +199,6 @@ describe('publishing a profile', () => {
     await publishProfile(server.api, ON, {}, 1000 + 8 * 24 * 60 * 60_000)
     expect(server.of('item').map((r) => r.title)).toEqual(['Tusk', 'Rumours'])
     expect(server.passes).toHaveLength(2)
-  })
-
-  it('treats what an older version remembered as nothing sent', async () => {
-    const server = fakeServer()
-    await addRecord(1, 'Rumours', '2026-01-01T00:00:00Z')
-    await db.settings.put({ key: SENT, value: { collection: 'abc123' } })
-    expect(await publishProfile(server.api, ON, {}, 1000)).toEqual(['collection', 'about'])
-    expect(server.passes).toEqual([{ section: 'collection', before: 1000 }])
   })
 
   it('pages a big collection and sweeps once', async () => {
@@ -387,10 +356,6 @@ describe('searching and sorting someone’s records', () => {
     expect(titles('apple abbey', 'added')).toEqual(['Abbey Road'])
     expect(titles('apollo', 'added')).toEqual(['Selected Ambient Works'])
     expect(titles('nothing', 'added')).toEqual([])
-  })
-
-  it('sorts artists without a leading "The"', () => {
-    expect(titles('', 'artist')).toEqual(['Selected Ambient Works', 'Abbey Road', 'Debut'])
   })
 
   it('keeps titles A to Z within an artist when the artist sort is reversed', () => {

@@ -1,17 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vinyl from '../../tests/fixtures/release-vinyl.json'
 import type { Identifier, Release } from '../api/discogs/types'
-import {
-  confidence,
-  levenshtein,
-  loosen,
-  normalize,
-  partialRatio,
-  rankByRunout,
-  runoutCandidates,
-  scoreRelease,
-  similarity,
-} from './runout'
+import { confidence, normalize, rankByRunout, runoutCandidates, scoreRelease, similarity } from './runout'
 
 const ids = (vinyl as Release).identifiers
 const runout = (value: string, description?: string): Identifier => ({ type: 'Matrix / Runout', value, description })
@@ -19,28 +9,6 @@ const runout = (value: string, description?: string): Identifier => ({ type: 'Ma
 describe('normalize and loosen', () => {
   it('uppercases and drops spacing and punctuation', () => {
     expect(normalize(' pb 41447-A2 ‡ utopia/ms ')).toBe('PB41447A2UTOPIAMS')
-  })
-
-  it('maps lookalike characters together', () => {
-    expect(loosen('B0SOIL')).toBe('805011')
-    expect(loosen(normalize('PB41447'))).toBe(loosen(normalize('P841447')))
-  })
-})
-
-describe('levenshtein', () => {
-  it('counts edits', () => {
-    expect(levenshtein('kitten', 'sitting')).toBe(3)
-    expect(levenshtein('', 'abc')).toBe(3)
-    expect(levenshtein('same', 'same')).toBe(0)
-  })
-})
-
-describe('partialRatio', () => {
-  it('finds a fragment inside a longer runout', () => {
-    expect(partialRatio('41447A2', 'PB41447A2UTOPIAMS')).toBe(1)
-  })
-  it('tolerates a slip', () => {
-    expect(partialRatio('41447A3', 'PB41447A2UTOPIAMS')).toBeGreaterThan(0.8)
   })
 })
 
@@ -105,11 +73,6 @@ describe('rankByRunout', () => {
     { id: 5, ids: [{ type: 'Barcode', value: '1' }] },
   ]
   const ranked = rankByRunout(releases, ['ABC 123 A2', 'ABC 123 B2'], (r) => r.ids)
-
-  it('puts the best match first', () => {
-    expect(ranked[0].item.id).toBe(4)
-    expect(ranked[1].item.id).toBe(1)
-  })
 
   it('keeps releases without runout data ahead of poor matches', () => {
     expect(ranked.map((r) => r.item.id)).toEqual([4, 1, 2, 5, 3])

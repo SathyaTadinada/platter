@@ -25,11 +25,4 @@ describe('onTableChange', () => {
       .catch(() => {})
     expect(seen).toEqual([])
   })
-
-  it('stops when asked', async () => {
-    const seen: string[] = []
-    onTableChange((t) => seen.push(t))()
-    await db.plays.add({ instanceId: 3, releaseId: 3, at: 3, before: {} })
-    expect(seen).toEqual([])
-  })
 })

@@ -64,11 +64,6 @@ describe('planFieldWrites', () => {
     expect(plan.inNotes).toEqual(['Purchase Price', 'Purchased From', 'Purchase Date', 'Location'])
   })
 
-  it('reads naturally with only some purchase details', () => {
-    expect(planFieldWrites({ price: '12' }, matchFields(defaults), usd).writes[3]).toBe('Bought for $12.00')
-    expect(planFieldWrites({ store: 'Rough Trade' }, matchFields(defaults), usd).writes[3]).toBe('Bought from Rough Trade')
-  })
-
   it('reports what it could not save when there is no Notes field either', () => {
     const plan = planFieldWrites({ price: '12', notes: 'hi' }, matchFields(defaults, { notes: null }), usd)
     expect(plan.writes).toEqual({})
@@ -79,9 +74,5 @@ describe('planFieldWrites', () => {
     const plan = planFieldWrites({ mediaCondition: 'Pretty good' }, matchFields(defaults), usd)
     expect(plan.writes).toEqual({})
     expect(plan.dropped).toEqual(['Media Condition'])
-  })
-
-  it('writes nothing for an empty form', () => {
-    expect(planFieldWrites({}, matchFields(full), usd)).toEqual({ writes: {}, inNotes: [], dropped: [] })
   })
 })

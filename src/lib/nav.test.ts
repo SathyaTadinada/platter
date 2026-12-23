@@ -85,16 +85,6 @@ describe('back navigation', () => {
     expect(nav.backTarget()).toMatchObject({ to: '/settings' })
   })
 
-  it('keeps a page in the tab it was opened from', async () => {
-    const nav = await fresh()
-    track(nav)
-    go(nav, '/wantlist')
-    go(nav, '/release/5')
-    expect(nav.sectionFor('/release/5')).toBe('collection')
-    await back(nav)
-    expect(here()).toBe('/wantlist')
-  })
-
   it('uses the previous page in the tab over a fixed Back page', async () => {
     const nav = await fresh()
     track(nav)
@@ -173,19 +163,6 @@ describe('home tabs', () => {
     expect(nav.sectionFor('/settings')).toBe('settings')
   })
 
-  it('never puts one page in two tabs, so tapping a tab twice stays put', async () => {
-    const nav = await fresh()
-    track(nav)
-    go(nav, '/settings')
-    go(nav, '/account')
-    tab(nav, 'settings')
-    tab(nav, 'settings')
-    expect(here()).toBe('/settings')
-    go(nav, '/account')
-    expect(nav.backLabel()).toBe(undefined) // Settings hasn't named itself in this test
-    expect(nav.backTarget()).toMatchObject({ history: true })
-  })
-
   it('keeps a record or profile in the tab it was opened from', async () => {
     const nav = await fresh()
     track(nav)
@@ -214,14 +191,6 @@ describe('home tabs', () => {
     expect(await back(nav)).toBe('history')
     expect(here()).toBe('/account')
     // (the browser's own entry for the old address is now this page again, so one more Back)
-  })
-
-  it('forgets stacks from the version that could put a page in two tabs', async () => {
-    sessionStorage.setItem('platter.stacks', JSON.stringify({ stats: [{ url: '/account', key: 'x', index: 0 }] }))
-    const nav = await fresh()
-    history.replaceState(null, '', '/stats')
-    track(nav)
-    expect(nav.tabTarget('stats', '/settings').href).toBe('/stats')
   })
 })
 

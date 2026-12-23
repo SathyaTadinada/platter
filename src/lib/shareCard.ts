@@ -94,7 +94,7 @@ const fit = (ctx: CanvasRenderingContext2D, text: string, max: number) => ellips
 
 // Breaks text between words into at most `most` lines, each no wider than width(line number).
 // Only the last line gets cut short, and only if there's still more.
-export function wrapText(text: string, width: (line: number) => number, measure: Measure, most = 2): string[] {
+function wrapText(text: string, width: (line: number) => number, measure: Measure, most = 2): string[] {
   const lines: string[] = []
   let rest = text.split(' ')
   while (rest.length && lines.length < most) {

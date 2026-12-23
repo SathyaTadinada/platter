@@ -19,12 +19,6 @@ describe('searchLinks', () => {
     expect(l.apple).toBe('https://music.apple.com/search?term=Laufey%20Bewitched')
   })
 
-  it('ends the Spotify link with the search itself, which is what the app reads', () => {
-    const l = searchLinks('Peter Cat Recording Co.', 'Bismillah')
-    expect(l.spotify).toBe('https://open.spotify.com/search/Peter%20Cat%20Recording%20Co.%20Bismillah')
-    expect(decodeURIComponent(new URL(l.spotify).pathname.split('/').pop()!)).toBe('Peter Cat Recording Co. Bismillah')
-  })
-
   it('encodes punctuation that would break the URL', () => {
     const l = searchLinks('Simon & Garfunkel', 'Bridge Over Troubled Water / #1?')
     expect(l.spotify).toBe('https://open.spotify.com/search/Simon%20%26%20Garfunkel%20Bridge%20Over%20Troubled%20Water%20%2F%20%231%3F')

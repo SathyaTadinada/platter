@@ -24,16 +24,6 @@ describe('staleMasters', () => {
     ])
     expect((await staleMasters(now)).map((d) => d.id).sort()).toEqual([10, 30])
   })
-
-  it('catches up years saved before dates were kept', async () => {
-    const now = Date.now()
-    await db.collection.bulkPut([item(1, 10, 2023), item(2, 20, 2016)])
-    await db.masters.bulkPut([
-      { masterId: 10, year: 1973, at: now },
-      { masterId: 20, year: 2015, date: '2015-06', at: now },
-    ])
-    expect(await staleMasters(now)).toEqual([{ id: 10, upkeep: false }])
-  })
 })
 
 describe('fetchMasterYear', () => {

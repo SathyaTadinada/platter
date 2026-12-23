@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseString, header, hmacSha1, pct, signParams } from './oauth'
+import { baseString, header, pct, signParams } from './oauth'
 import { allowedOrigin } from './index'
 
 // Known-good example from Twitter's OAuth 1.0a signing docs
@@ -28,10 +28,6 @@ describe('oauth', () => {
   it('matches the reference signature', async () => {
     const h = header(await signParams(example))
     expect(h).toContain('oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"')
-  })
-
-  it('computes HMAC-SHA1', async () => {
-    expect(await hmacSha1('key', 'The quick brown fox jumps over the lazy dog')).toBe('3nybhbi3iqa8ino29wqQcBydtNk=')
   })
 })
 

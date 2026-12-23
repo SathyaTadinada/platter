@@ -55,7 +55,7 @@ export function PasswordInput({
 const MIN_PASSWORD = 8
 
 // 0 too short, 1 weak, 2 good, 3 strong: length counts most, mixing kinds of characters helps
-export function strength(pw: string): 0 | 1 | 2 | 3 {
+function strength(pw: string): 0 | 1 | 2 | 3 {
   if (pw.length < MIN_PASSWORD) return 0
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/].filter((r) => r.test(pw)).length
   const score = (pw.length >= 12 ? 1 : 0) + (pw.length >= 16 ? 1 : 0) + (kinds >= 3 ? 1 : 0)

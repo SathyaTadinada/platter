@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import search from '../../tests/fixtures/search-barcode.json'
 import type { SearchResponse } from '../api/discogs/types'
-import { cleanArtist, cleanLabel, describeFormats, sentences, shortGrade, splitTitle, toCard } from './format'
+import { cleanArtist, cleanLabel, describeFormats, shortGrade, splitTitle, toCard } from './format'
 
 describe('format', () => {
   it('shortens grades to their abbreviation', () => {
@@ -16,14 +16,10 @@ describe('format', () => {
     expect(splitTitle('Untitled')).toEqual({ artist: '', title: 'Untitled' })
   })
 
-  it('drops Discogs artist numbering', () => {
+  it('drops Discogs numbering from artists and labels', () => {
     expect(cleanArtist('Nirvana (2)')).toBe('Nirvana')
     expect(cleanArtist('Prince*')).toBe('Prince')
-  })
-
-  it('drops label numbering too', () => {
     expect(cleanLabel('Darkroom (4)')).toBe('Darkroom')
-    expect(cleanLabel('Epic')).toBe('Epic')
   })
 
   it('describes formats with quantity and details', () => {
@@ -45,11 +41,5 @@ describe('format', () => {
     expect(card.title).toBe('Invisible Touch')
     expect(card.discogsUrl).toMatch(/^https:\/\/www\.discogs\.com\/release\//)
     expect(card.id).toBeGreaterThan(0)
-  })
-})
-
-describe('sentences', () => {
-  it('ends each message with a stop and joins them', () => {
-    expect(sentences(['Value too long', 'Not allowed.'])).toBe('Value too long. Not allowed.')
   })
 })

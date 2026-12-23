@@ -22,7 +22,7 @@ export function baseString(method: string, url: string, params: [string, string]
   return [method.toUpperCase(), pct(base), pct(normalized)].join('&')
 }
 
-export async function hmacSha1(key: string, data: string): Promise<string> {
+async function hmacSha1(key: string, data: string): Promise<string> {
   const enc = new TextEncoder()
   const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(data)))

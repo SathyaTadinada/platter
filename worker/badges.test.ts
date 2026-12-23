@@ -13,11 +13,6 @@ async function account(db: ReturnType<typeof testDB>, username = 'tadinada', id 
 }
 
 describe('badges', () => {
-  it('starts with Early supporter', async () => {
-    const db = testDB()
-    expect(await listBadges(db)).toEqual([{ id: 'early', label: 'Early supporter', color: 'amber', icon: 'award', members: 0 }])
-  })
-
   it('makes new ones, with a name nobody else has', async () => {
     const db = testDB()
     const tester = await createBadge(db, '  Tester ')

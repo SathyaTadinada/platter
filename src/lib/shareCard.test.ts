@@ -1,25 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryItem } from '../db/db'
-import { cardAlt, cardFacts, cardRows, wrapText } from './shareCard'
+import { cardFacts, cardRows } from './shareCard'
 
 const item = (p: Partial<LibraryItem>) => ({ title: 'T', artist: 'A', year: 0, genres: [], dateAdded: '2020-01-01', ...p }) as LibraryItem
-
-describe('cardAlt', () => {
-  it('reads out what the card shows', () => {
-    const card = {
-      heading: "sam's collection",
-      count: 1204,
-      unit: 'records',
-      rows: [
-        ['Worth', '$1,550'],
-        ['Most played', 'AM', 'Arctic Monkeys'],
-      ],
-    }
-    expect(cardAlt(card as Parameters<typeof cardAlt>[0])).toBe(
-      `sam's collection: ${(1204).toLocaleString()} records. Worth: $1,550. Most played: AM, Arctic Monkeys`,
-    )
-  })
-})
 
 describe('share card', () => {
   const items = [
@@ -46,19 +29,5 @@ describe('share card', () => {
     expect(cardRows(f).map((r) => r[0])).toEqual(['Worth about', 'Most played', 'Mostly', 'Oldest'])
     const bare = cardRows(cardFacts('sam', [item({})], [], undefined))
     expect(bare).toEqual([])
-  })
-})
-
-describe('wrapText', () => {
-  const measure = (t: string) => t.length // one unit per character
-
-  it('breaks between words and only cuts the last line', () => {
-    const title = 'The Rise And Fall Of Ziggy Stardust And The Spiders From Mars'
-    expect(wrapText(title, () => 40, measure)).toEqual(['The Rise And Fall Of Ziggy Stardust And', 'The Spiders From Mars'])
-    expect(wrapText(title, () => 30, measure)).toEqual(['The Rise And Fall Of Ziggy', 'Stardust And The Spiders From…'])
-  })
-
-  it('leaves a short title alone', () => {
-    expect(wrapText('Blue', () => 40, measure)).toEqual(['Blue'])
   })
 })

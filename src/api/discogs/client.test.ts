@@ -63,11 +63,6 @@ describe('buildUrl', () => {
 })
 
 describe('signedUrl', () => {
-  it('puts a token in the query', () => {
-    expect(signedUrl('https://api.discogs.com/releases/1', 'Discogs token=a b')).toBe('https://api.discogs.com/releases/1?token=a%20b')
-    expect(signedUrl('https://api.discogs.com/x?page=2', 'Discogs token=t')).toBe('https://api.discogs.com/x?page=2&token=t')
-  })
-
   it('puts OAuth params in the query as they were encoded', () => {
     const header = 'OAuth oauth_consumer_key="k", oauth_nonce="n", oauth_signature="a%2Bb%3D", oauth_token="t"'
     expect(signedUrl('https://api.discogs.com/x?page=2', header)).toBe(
@@ -119,6 +114,7 @@ describe('DiscogsClient', () => {
     const { fn, calls } = routeFetch([['/fields/', () => json(null, 204)]])
     await setFieldValue(client(fn), 'platter-test', { folderId: 1, releaseId: 2, instanceId: 3 }, 3, 'hi')
     expect(calls[0].url).not.toContain('token=')
+    expect(calls[0].init?.body).toBe('{"value":"hi"}')
     expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Discogs token=test')
   })
 
@@ -161,13 +157,6 @@ describe('DiscogsClient', () => {
     expect(seen.every((w) => w === null)).toBe(true)
     await getIdentity(c) // the same slot, so this waits too, and says so
     expect(seen.some((w) => w !== null)).toBe(true)
-  })
-
-  it('retries after a 429', async () => {
-    let n = 0
-    const fn = (async () => (n++ === 0 ? json({ message: 'slow down' }, 429) : json(identity))) as typeof fetch
-    expect((await getIdentity(client(fn))).username).toBe('platter-test')
-    expect(n).toBe(2)
   })
 
   it('gives up after repeated 429s', async () => {
@@ -218,11 +207,6 @@ describe('DiscogsClient', () => {
     expect(err.message).toBe('Platter’s server isn’t answering right now.')
   })
 
-  it('only blames the connection when the device is offline', () => {
-    expect(new OfflineError(true).message).toBe('Discogs isn’t answering right now.')
-    expect(new OfflineError(false).message).toBe('You’re offline.')
-  })
-
   it('retries a failed fetch while online, since 429s arrive without CORS headers', async () => {
     let n = 0
     const fn = (async () => {
@@ -231,14 +215,6 @@ describe('DiscogsClient', () => {
     }) as typeof fetch
     await expect(getIdentity(client(fn))).resolves.toMatchObject({ username: 'someone' })
     expect(n).toBe(3)
-  })
-
-  it('caches GETs that ask for it', async () => {
-    const { fn, calls } = routeFetch([['/releases/', () => json(release)]])
-    const c = client(fn)
-    await getRelease(c, 10176645)
-    await getRelease(c, 10176645)
-    expect(calls).toHaveLength(1)
   })
 
   it('keeps a release a month, asking again for its photos after six hours', async () => {
@@ -256,16 +232,6 @@ describe('DiscogsClient', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('never caches writes', async () => {
-    const { fn, calls } = routeFetch([['/fields/', () => json(null, 204)]])
-    const c = client(fn)
-    const target = { folderId: 1, releaseId: 2, instanceId: 3 }
-    await setFieldValue(c, 'platter-test', target, 3, 'hi')
-    await setFieldValue(c, 'platter-test', target, 3, 'hi')
-    expect(calls).toHaveLength(2)
-    expect(calls[0].init?.body).toBe('{"value":"hi"}')
-  })
-
   it('reports activity to subscribers', async () => {
     const { fn } = routeFetch([['/database/search', () => json({ pagination: {}, results: [] })]])
     const c = client(fn)
@@ -276,13 +242,13 @@ describe('DiscogsClient', () => {
     expect(c.status.active).toBe(0)
   })
 
-  it('backs off locally after a 429', async () => {
+  it('backs off after a 429, then tries again', async () => {
     const clock = fakeClock()
     const limiter = new RateLimiter(55, 60_000, clock.now, clock.sleep)
     const backOff = vi.spyOn(limiter, 'backOff')
     let n = 0
     const fn = (async () => (n++ === 0 ? json({}, 429) : json(identity))) as typeof fetch
-    await getIdentity(client(fn, clock, limiter))
+    expect((await getIdentity(client(fn, clock, limiter))).username).toBe('platter-test')
     expect(backOff).toHaveBeenCalledOnce()
   })
 

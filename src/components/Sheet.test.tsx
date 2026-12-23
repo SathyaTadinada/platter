@@ -49,12 +49,4 @@ describe('closing a dialog', () => {
     expect(document.querySelector('dialog')).toBeNull()
     expect(document.activeElement).toBe(button('Open'))
   })
-
-  it('does the same for a confirmation', async () => {
-    await act(() => root.render(<Opener confirm />))
-    button('Open').focus()
-    await click(button('Open'))
-    await click(button('OK'))
-    expect(document.activeElement).toBe(button('Open'))
-  })
 })

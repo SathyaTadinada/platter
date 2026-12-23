@@ -10,9 +10,9 @@ export const normalize = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, ''
 // Characters that are easy to confuse when etched or photographed. Applied to
 // both sides, so matching letters still match and confusable ones meet in between.
 const LOOKALIKES: Record<string, string> = { O: '0', I: '1', L: '1', S: '5', B: '8' }
-export const loosen = (normalized: string) => normalized.replace(/[OILSB]/g, (c) => LOOKALIKES[c])
+const loosen = (normalized: string) => normalized.replace(/[OILSB]/g, (c) => LOOKALIKES[c])
 
-export function levenshtein(a: string, b: string): number {
+function levenshtein(a: string, b: string): number {
   if (a === b) return 0
   if (!a.length) return b.length
   if (!b.length) return a.length
@@ -31,7 +31,7 @@ const ratio = (a: string, b: string) => (a.length || b.length ? 1 - levenshtein(
 
 // Best similarity between `input` and any stretch of `target` of about the
 // same length. People often type only part of a long runout.
-export function partialRatio(input: string, target: string): number {
+function partialRatio(input: string, target: string): number {
   if (!input || !target) return 0
   if (input.length >= target.length) return ratio(input, target)
   let best = 0

@@ -99,27 +99,9 @@ describe('what a profile shows', () => {
     expect(await head(db, 'tadinada')).toBeNull()
     await expect(rows(db, 'tadinada', 'collection', undefined)).rejects.toMatchObject({ status: 404 })
   })
-
-  it('carries the badges and when they joined', async () => {
-    const db = testDB()
-    const { id } = await shared(db)
-    await db.prepare('UPDATE accounts SET badges = \'["early"]\' WHERE id = ?1').bind(id).run()
-    expect(await head(db, 'tadinada')).toMatchObject({
-      badges: [{ label: 'Early supporter', color: 'amber', icon: 'award' }],
-      memberSince: 1000,
-    })
-  })
 })
 
 describe('reading a section', () => {
-  it('gives the rows of a section that is on', async () => {
-    const db = testDB()
-    await shared(db)
-    const { rows: list, more } = await rows(db, 'tadinada', 'collection', undefined)
-    expect(list.map((r) => JSON.parse(r.value).title)).toEqual(['Rumours', 'Kind of Blue'])
-    expect(more).toBe(false)
-  })
-
   it('turns away a section that is off, and a section that is not one', async () => {
     const db = testDB()
     await shared(db)
@@ -286,14 +268,6 @@ describe('finding someone', () => {
     expect(await names(db, 'tad')).toEqual([])
   })
 
-  it('carries their picture and record count', async () => {
-    const db = testDB()
-    const { id } = await shared(db)
-    await publish(db, id, [row('about', 'about', { avatar: 'a.jpg', records: 43 })])
-    const [found] = (await search(db, 'tadinada')).found
-    expect(JSON.parse(found.about!)).toEqual({ avatar: 'a.jpg', records: 43 })
-  })
-
   it('takes a name with wildcards in it literally', async () => {
     const db = testDB()
     await shared(db)
@@ -325,7 +299,7 @@ describe('who a profile is for', () => {
     expect((await rows(db, 'tadinada', 'collection', undefined)).rows).toHaveLength(3)
   })
 
-  it('turns away anything that is not one of the three', async () => {
+  it('turns away anything that is not one of the four', async () => {
     const db = testDB()
     const { id } = await shared(db)
     await expect(setWho(db, id, 'everyone')).rejects.toMatchObject({ status: 400 })

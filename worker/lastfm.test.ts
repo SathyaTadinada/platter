@@ -5,13 +5,8 @@ import worker from './index'
 import { lastfmSig, md5, validLastfmParams } from './lastfm'
 
 describe('md5', () => {
-  it('matches known hashes', () => {
-    expect(md5('')).toBe('d41d8cd98f00b204e9800998ecf8427e')
-    expect(md5('The quick brown fox jumps over the lazy dog')).toBe('9e107d9d372bb6826bd81d3542a419d6')
-  })
-
   it('agrees with Node across lengths and non-ASCII text', () => {
-    for (const text of ['a', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000), 'Björk – Homogenic 日本 🎵']) {
+    for (const text of ['', 'a', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'x'.repeat(1000), 'Björk – Homogenic 日本 🎵']) {
       expect(md5(text)).toBe(createHash('md5').update(text, 'utf8').digest('hex'))
     }
   })

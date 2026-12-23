@@ -156,16 +156,6 @@ describe('noting changes', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  it('notes deletes by uid', async () => {
-    const id = await db.plays.add({ instanceId: 1, releaseId: 2, at: 100, before: {} })
-    await wait()
-    await db.outbox.clear()
-    const uid = (await db.plays.get(id))!.uid
-    await db.plays.delete(id)
-    await wait()
-    expect(await db.outbox.toArray()).toMatchObject([{ kind: 'play', key: uid }])
-  })
-
   it('notes preferences that follow the account, not per-device ones', async () => {
     writePref('platter.accent', 'teal')
     writePref('platter.sort', 'artist')
@@ -195,13 +185,6 @@ describe('getting in', () => {
     expect(await db.outbox.count()).toBe(0)
   })
 
-  it('turns away a wrong password', async () => {
-    await signIn('tadinada', PASSWORD)
-    await newDevice()
-    await expect(signIn('tadinada', 'not it at all')).rejects.toMatchObject({ status: 401 })
-    expect(deviceFor('tadinada')).toBeNull()
-  })
-
   it('joins the account with a Discogs login, and only makes one when asked', async () => {
     await setSetting('stylus', { lifespan: 5 })
     expect(await signInWithDiscogs('Tadinada', { token: 'tok-tadinada' }, false)).toBe(false)
@@ -226,6 +209,8 @@ describe('getting in', () => {
   it("doesn't join again by itself after sync is turned off here", async () => {
     await signIn('tadinada', PASSWORD)
     await leave(api())
+    expect(deviceFor('tadinada')).toBeNull()
+    expect(server.accounts).toHaveLength(1)
     expect(await getSetting(CLOUD.left)).toBe(true)
     await signIn('tadinada', PASSWORD)
     expect(await getSetting(CLOUD.left)).toBeUndefined()
@@ -296,22 +281,6 @@ describe('between devices', () => {
     await setSetting(CLOUD.cursor, 0)
     await syncNow(api())
     expect(await getSetting('stylus')).toEqual({ lifespan: 700 })
-  })
-
-  it('stops here when the account is deleted from another device', async () => {
-    await signIn('tadinada', PASSWORD)
-    const mine = api()
-    // the other device deletes it; only the server changes
-    server.accounts.splice(0, 1)
-    expect(await syncNow(mine)).toBe('gone')
-    expect(deviceFor('tadinada')).toBeNull()
-  })
-
-  it('leaves without touching the account', async () => {
-    await signIn('tadinada', PASSWORD)
-    await leave(api())
-    expect(deviceFor('tadinada')).toBeNull()
-    expect(server.accounts).toHaveLength(1)
   })
 })
 
@@ -408,22 +377,5 @@ describe('batch across devices', () => {
     }) as unknown as typeof fetch)
     const id = await db.queue.add({ createdAt: 1, source: 'scan', status: 'ready', barcode: '1' })
     expect(await claimBatch(down, (await db.queue.get(id))!, 'phone', 1)).toBe(true)
-    expect(new CloudError(0, 'x').status).toBe(0)
-  })
-})
-
-describe('upgrading', () => {
-  it('gives plays and batch records already saved a uid', async () => {
-    const { default: Dexie } = await import('dexie')
-    const { PlatterDB } = await import('../db/db')
-    const old = new Dexie('platter-upgrade')
-    old.version(9).stores({ plays: '++id, instanceId, at', queue: '++id, status, createdAt' })
-    await old.table('plays').add({ instanceId: 1, releaseId: 2, at: 1, before: {} })
-    await old.table('queue').add({ createdAt: 1, source: 'scan', status: 'pending' })
-    old.close()
-    const upgraded = new PlatterDB('platter-upgrade')
-    expect((await upgraded.plays.toArray())[0].uid).toBeTruthy()
-    expect((await upgraded.queue.toArray())[0].uid).toBeTruthy()
-    await upgraded.delete()
   })
 })

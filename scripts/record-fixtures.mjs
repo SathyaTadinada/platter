@@ -39,16 +39,9 @@ const search = await get(`${api}/database/search?barcode=075678164125&type=relea
 await save('search-barcode', search)
 // Discogs barcode search is fuzzy: a made-up code still returns unrelated releases
 await save('search-fuzzy', await get(`${api}/database/search?barcode=000000000017&type=release&per_page=5`))
-await save('search-catno', await get(`${api}/database/search?catno=PB%2041447&type=release&per_page=5`))
-await save(
-  'search-title',
-  await get(`${api}/database/search?artist=Rick%20Astley&release_title=Never%20Gonna%20Give%20You%20Up&type=release&per_page=5`),
-)
 await save('release-cd', await get(`${api}/releases/10176645`))
 await save('release-vinyl', await get(`${api}/releases/249504`))
-await save('folders', await get(`${u}/collection/folders`))
 await save('fields', await get(`${u}/collection/fields`))
-await save('owned-none', await get(`${u}/collection/releases/10176645`))
 
 // real page shape, but the items are rebuilt from public releases so the
 // actual collection never ends up in the repo

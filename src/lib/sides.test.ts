@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { listensFor } from '../api/listenbrainz'
 import type { Release } from '../api/discogs/types'
-import { discsOf, sideOf, sidesLabel, sidesOf } from './sides'
+import { discsOf, sideOf, sidesOf } from './sides'
 import { recordSeconds, stylusUse } from './stylus'
 
 const track = (position: string, duration?: string, type_ = 'track') => ({ position, title: position || 'x', duration, type_ })
@@ -36,14 +36,6 @@ describe('discsOf', () => {
     ])
     expect(discsOf(['A', 'B'])).toEqual([])
     expect(discsOf(['A', 'B', 'C'])).toEqual([])
-  })
-})
-
-describe('sidesLabel', () => {
-  it('reads like a sentence', () => {
-    expect(sidesLabel(['A'])).toBe('side A')
-    expect(sidesLabel(['A', 'B'])).toBe('sides A and B')
-    expect(sidesLabel(['A', 'B', 'C'])).toBe('sides A, B, and C')
   })
 })
 

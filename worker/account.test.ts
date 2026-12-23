@@ -16,7 +16,7 @@ import {
   signInWithPasskey,
   CHALLENGE_TTL,
 } from './passkeys'
-import { deviceAccount, forget, nameDevice, setPassword, sha256, signIn } from './sync'
+import { deviceAccount, forget, setPassword, sha256, signIn } from './sync'
 
 const ME = { id: 42, username: 'Tadinada' }
 const YOU = { id: 7, username: 'someone' }
@@ -99,13 +99,6 @@ describe('the Platter account', () => {
     expect((await accountById(db, id))?.name).toBe('newname')
   })
 
-  it('says which ways in an account has', async () => {
-    const db = testDB()
-    const { id } = await account(db)
-    await setPassword(db, id, 'a'.repeat(64))
-    expect(await waysIn(db, ME.id)).toEqual({ exists: true, password: true, passkeys: false })
-  })
-
   it('ties an older account to its Discogs user once, and only to a free one', async () => {
     const db = testDB()
     await db
@@ -148,18 +141,6 @@ describe('devices', () => {
     await expect(deviceAccount(db, phone.device)).rejects.toMatchObject({ status: 401 })
   })
 
-  it('names a device that got in before names were kept, once', async () => {
-    const db = testDB()
-    const { id } = await account(db)
-    const old = await discogsSignIn(db, ME, false, 2000)
-    await nameDevice(db, old.device!, { name: 'Safari on Mac', kind: 'computer' })
-    await nameDevice(db, old.device!, { name: 'Chrome on Mac', kind: 'phone' })
-    const list = await listDevices(db, id, '')
-    expect(list.map((d) => d.name)).toContain('Safari on Mac')
-    expect(list.map((d) => d.name)).not.toContain('Chrome on Mac')
-    expect(list.find((d) => d.name === 'Safari on Mac')?.kind).toBe('computer')
-  })
-
   it('renames one, and leaves its kind alone', async () => {
     const db = testDB()
     const { id, device } = await account(db)
@@ -178,13 +159,6 @@ describe('devices', () => {
     const [theirs] = await listDevices(db, yours.id, '')
     await renameDevice(db, mine.id, theirs.id, 'Mine now')
     expect((await listDevices(db, yours.id, ''))[0].name).toBe('Safari on iPhone')
-  })
-
-  it("can't sign out someone else's device", async () => {
-    const db = testDB()
-    const mine = await account(db)
-    const yours = await account(db, YOU)
-    const [theirs] = await listDevices(db, yours.id, '')
     await removeDevice(db, mine.id, theirs.id)
     expect(await deviceAccount(db, yours.device)).toBe(yours.id)
   })

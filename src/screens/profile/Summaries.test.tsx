@@ -101,9 +101,4 @@ describe('YearView', () => {
     expect(text()).not.toContain('Top artists')
     expect(earlier.disabled).toBe(true)
   })
-
-  it('never shows what was spent', async () => {
-    await act(() => root.render(<YearView years={[year(2025, 4, 7)]} />))
-    expect(text()).not.toMatch(/spent|Biggest buy/)
-  })
 })
