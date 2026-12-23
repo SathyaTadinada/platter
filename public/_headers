@@ -14,3 +14,9 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'
   Cache-Control: public, max-age=604800
+
+# The service worker loads Workbox with importScripts too, and does nothing if that's blocked (no
+# saved copy of the app, so nothing offline)
+/sw.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'

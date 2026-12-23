@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { applyAccent } from './lib/accent'
 import { applyTheme, watchSystemTheme } from './lib/theme'
+import { updateReady, watchForReload } from './lib/updates'
 
 if ((navigator as { standalone?: boolean }).standalone || matchMedia('(display-mode: standalone)').matches)
   document.documentElement.classList.add('standalone')
@@ -13,7 +14,8 @@ if ((navigator as { standalone?: boolean }).standalone || matchMedia('(display-m
 applyAccent()
 applyTheme()
 watchSystemTheme()
-registerSW({ immediate: true })
+watchForReload()
+registerSW({ immediate: true, onNeedReload: updateReady })
 
 // iOS can leave the page scrolled after the keyboard closes, which pushes the
 // layout up. Snap back once focus leaves a text field.
