@@ -303,8 +303,8 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
     }
     const about = { name: parseDeviceName(input.deviceName), kind: parseDeviceKind(input.deviceKind) }
 
-    // Profiles are unlisted rather than private: anyone with the username can read the sections their
-    // owner switched on, and nothing else.
+    // Profiles can be read without signing in: whatever sections their owner switched on, for whoever
+    // they picked, and nothing else.
     if (PUBLIC.has(action)) {
       if (!(await allowed(env.SYNC_LIMITER, ipKey(req)))) return tooMany()
       // signed in, the viewer is known: enough for a Followers profile, and for blocks

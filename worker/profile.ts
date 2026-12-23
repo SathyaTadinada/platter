@@ -1,6 +1,7 @@
-// Profiles: what someone chooses to show at /u/<their Discogs username>. Off until they turn a
-// section on. The owner's devices publish the rows; a profile is read by username, never by account
-// id, and only for an account the server has tied to a Discogs user, so the name is really theirs.
+// Profiles: what someone chooses to show at /u/<their Discogs username>. Private until
+// they pick who can see it. The owner's devices publish the rows; a profile is read by username, never
+// by account id, and only for an account the server has tied to a Discogs user, so the name is really
+// theirs.
 //
 // Profile rows live in their own table. Nothing here reads the synced rows, so what a profile serves
 // is only ever what its owner published.
@@ -9,7 +10,7 @@ import { accountById, type Account } from './account'
 import { looksOf, type BadgeLook } from './badges'
 import { approveWaiting, blockedEither, relation, statusOf, type Person, type Relation, type Status } from './follow'
 import { MAX_PUSH, SyncError, type DB } from './sync'
-import { handleFrom, LINK_NAMES, LINK_SERVICES, validHandle, type Links, type LinkService } from './links'
+import { BIO_MAX, handleFrom, hasLink, LINK_NAMES, LINK_SERVICES, SETUP_MAX, validHandle, type Links, type LinkService } from './links'
 
 const SECTIONS = ['collection', 'wantlist', 'stats', 'year'] as const
 export type Section = (typeof SECTIONS)[number]
@@ -29,7 +30,7 @@ export type Sections = Partial<Record<Section, Visibility>>
 
 // The rows each section covers. A section that's off has none of them.
 const KINDS = { collection: 'item', wantlist: 'want', stats: 'stats', year: 'year' } as const
-// Their Discogs picture, which belongs to no section: it goes up while any of them is on
+// Their Discogs picture, which belongs to no section: it goes up while there's a profile at all
 const ABOUT = 'about'
 type ProfileKind = (typeof KINDS)[Section] | typeof ABOUT
 
@@ -116,22 +117,17 @@ export async function settings(
     publishedAt: row?.published_at ?? null,
     who: row?.visibility ?? 'private',
     hidden: row?.hidden === 1,
-    details: readDetails(row?.details),
+    details: readJson(row?.details, parseDetails, []),
     ...readAbout(row ?? {}),
   }
 }
 
 // ---- a bio and a setup ----
 
-// Plain text the owner writes, shown to whoever can see the profile. Kept short, and without links,
-// which is most of what would make it worth spamming.
-const BIO_MAX = 160
-const SETUP_MAX = 60
+// Plain text the owner writes, shown to whoever can see the profile
 const SETUP_SLOTS = ['turntable', 'cartridge', 'preamp', 'amp', 'speakers'] as const
 export type SetupSlot = (typeof SETUP_SLOTS)[number]
 export type Setup = Partial<Record<SetupSlot, string>>
-
-const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|me|ly|xyz|app|shop|store|link)\b/i
 
 // One line or a few, without control characters or runs of blank lines
 function cleanText(x: unknown, max: number, lines: boolean): string {
@@ -142,7 +138,7 @@ function cleanText(x: unknown, max: number, lines: boolean): string {
     .replace(lines ? /\n{3,}/g : /\n+/g, lines ? '\n\n' : ' ')
     .trim()
   if ([...text].length > max) throw new SyncError(400, 'Too long')
-  if (LINK.test(text)) throw new SyncError(400, 'Links can’t go on a profile')
+  if (hasLink(text)) throw new SyncError(400, 'Links can’t go on a profile')
   return text
 }
 
@@ -155,14 +151,6 @@ function parseSetup(x: unknown): Setup {
     if (text) out[key as SetupSlot] = text
   }
   return out
-}
-
-function readSetup(stored: string | undefined): Setup {
-  try {
-    return parseSetup(JSON.parse(stored ?? '{}'))
-  } catch {
-    return {}
-  }
 }
 
 // A record pinned to the top of a profile: enough to show it and open it
@@ -215,7 +203,7 @@ const readJson = <T>(stored: string | undefined, parse: (x: unknown) => T, empty
 function readAbout(row: Partial<ProfileRecord>): About {
   return {
     bio: row.bio ?? '',
-    setup: readSetup(row.setup),
+    setup: readJson(row.setup, parseSetup, {}),
     links: readJson(row.links, parseLinks, {}),
     location: row.location ?? '',
     pronouns: row.pronouns ?? '',
@@ -268,14 +256,6 @@ function parseDetails(x: unknown): string[] {
   if (!Array.isArray(x) || x.length > MAX_DETAILS) throw new SyncError(400, 'Bad details')
   if (!x.every((d) => typeof d === 'string' && (d === 'rating' || /^\d{1,9}$/.test(d)))) throw new SyncError(400, 'Bad details')
   return [...new Set(x as string[])]
-}
-
-function readDetails(stored: string | undefined): string[] {
-  try {
-    return parseDetails(JSON.parse(stored ?? '[]'))
-  } catch {
-    return []
-  }
 }
 
 export async function setDetails(db: DB, account: string, input: unknown, now = Date.now()): Promise<string[]> {
@@ -517,7 +497,7 @@ export async function head(db: DB, username: unknown, viewer: string | null = nu
     .bind(found.id, ABOUT)
     .first<{ value: string }>()
   const locked = can === 'locked'
-  // how many, never who: the lists themselves are only for their owner
+  // only how many: the lists open on their own (see people below)
   const count = (sql: string) =>
     db
       .prepare(sql)

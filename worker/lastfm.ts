@@ -2,7 +2,7 @@
 // Like Discogs, the Worker only signs: the browser sends the call to Last.fm and gets the reply.
 
 // The calls Platter makes that need signing. Anything else is turned down.
-export const LASTFM_METHODS = new Set(['auth.getSession', 'track.scrobble'])
+const LASTFM_METHODS = new Set(['auth.getSession', 'track.scrobble'])
 const MAX_PARAMS = 400 // 50 scrobbles of a few fields each, plus the call's own
 const MAX_VALUE = 1000
 

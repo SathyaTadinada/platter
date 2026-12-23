@@ -50,11 +50,7 @@ export const addToFolder = (c: DiscogsClient, username: string, folderId: number
   c.request<AddResponse>('POST', `${u(username)}/collection/folders/${folderId}/releases/${releaseId}`)
 
 export const setFieldValue = (c: DiscogsClient, username: string, target: InstanceTarget, fieldId: number, value: string) =>
-  c.request<null>(
-    'POST',
-    `${u(username)}/collection/folders/${target.folderId}/releases/${target.releaseId}/instances/${target.instanceId}/fields/${fieldId}`,
-    { body: { value } },
-  )
+  c.request<null>('POST', `${instancePath(username, target)}/fields/${fieldId}`, { body: { value } })
 
 export const addWant = (c: DiscogsClient, username: string, releaseId: number) =>
   c.request<{ id: number }>('PUT', `${u(username)}/wants/${releaseId}`)

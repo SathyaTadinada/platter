@@ -84,11 +84,6 @@ async function proofFor(name: string, password: string, iterations = 310_000): P
 
 // ---- talking to the server ----
 
-function failure(status: number) {
-  if (status === 429 || status === 503) return 'Couldn’t sync just now. Trying again shortly.'
-  return 'Couldn’t sync. Trying again shortly.'
-}
-
 async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promise<T> {
   let res: Response
   try {
@@ -100,7 +95,7 @@ async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promi
   } catch {
     throw new CloudError(0, 'Can’t reach Platter’s server.')
   }
-  if (!res.ok) throw new CloudError(res.status, failure(res.status))
+  if (!res.ok) throw new CloudError(res.status, 'Couldn’t sync. Trying again shortly.')
   return res.json() as Promise<T>
 }
 

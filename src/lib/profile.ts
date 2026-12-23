@@ -387,7 +387,6 @@ export function copyable(copy: CopyDetails | undefined, mine: CollectionField[],
   return out
 }
 
-// Where a record from someone's profile opens: the record page, with their copy on it when they show one
 // The record they last logged a play of, for a profile that shows it
 export async function lastPlayed(): Promise<{ item: ProfileBrief; at: number } | undefined> {
   const play = await db.plays.orderBy('at').last()
@@ -403,12 +402,7 @@ export const SETUP_LABELS = [
   ['amp', 'Amp'],
   ['speakers', 'Speakers'],
 ] as const satisfies readonly (readonly [SetupSlot, string])[]
-export const BIO_MAX = 160
-export const SETUP_MAX = 60
-// as the server checks it, so the reason shows before anything's sent
-export const hasLink = (text: string) => /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|me|ly|xyz|app|shop|store|link)\b/i.test(text)
 
-// The copy a record on a profile is, read back from its key, for opening your own one as yours
 // The sorts someone else's records can have: nothing private is published, so no ratings, plays,
 // or prices to sort by
 export const SHELF_SORTS = SORTS.filter((s) => ['added', 'artist', 'title', 'year'].includes(s.key))
@@ -442,7 +436,9 @@ export function arrangeShelf(rows: ShelfRow[], q: string, sort: SortKey, reverse
   return [...found].sort((a, b) => yearless(a) - yearless(b) || dir * ascending(a, b) || tie(a, b) || newest(a, b))
 }
 
+// The copy a record on a profile is, read back from its key, for opening your own one as yours
 export const instanceOf = (key: string) => Number(key.split(':')[1])
 
+// Where a record from someone's profile opens: the record page, with their copy on it when they show one
 export const recordFrom = (item: ProfileItem, owner: string, key: string) =>
   item.copy ? `/release/${item.id}?from=${encodeURIComponent(owner)}&copy=${encodeURIComponent(key)}` : `/release/${item.id}`

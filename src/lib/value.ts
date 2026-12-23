@@ -1,4 +1,5 @@
 import { DISCOGS_MAX_AGE } from '../db/cache'
+import { localDate } from './time'
 
 // What Discogs' marketplace says about one release, in the user's currency
 export type PriceEntry = {
@@ -133,7 +134,7 @@ const RANGE_DAYS: Record<Exclude<ChartRange, 'All'>, number> = { '1W': 7, '1M': 
 function rangeStart(last: string, days: number): string {
   const d = new Date(`${last}T12:00`)
   d.setDate(d.getDate() - days)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return localDate(d.getTime())
 }
 
 export function inRange(history: ValueSnapshot[], range: ChartRange): ValueSnapshot[] {

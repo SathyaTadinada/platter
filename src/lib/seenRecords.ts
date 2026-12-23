@@ -1,7 +1,7 @@
 import type { ProfileItem } from './profile'
 
 // Records seen on profiles in this tab, for a visitor's record page (Discogs won't answer visitors)
-export type SeenRecord = Omit<ProfileItem, 'copy'>
+type SeenRecord = Omit<ProfileItem, 'copy'>
 
 const records = new Map<number, SeenRecord>()
 

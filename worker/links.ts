@@ -98,3 +98,9 @@ export function linkFor(service: LinkService, handle: string): string {
       return `https://bandcamp.com/${h}`
   }
 }
+
+// What a bio and a setup can hold: short, and without links, which is most of what would make them
+// worth spamming
+export const BIO_MAX = 160
+export const SETUP_MAX = 60
+export const hasLink = (text: string) => /https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|me|ly|xyz|app|shop|store|link)\b/i.test(text)
