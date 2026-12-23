@@ -1,0 +1,34 @@
+import { useCallback, useEffect, useState } from 'react'
+
+// Tabs partway down a page that pin under its header. The start marker goes right before them:
+// they're pinned once it has gone behind the header.
+export function useStuckTabs() {
+  const [marker, setMarker] = useState<HTMLElement | null>(null)
+  const [stuck, setStuck] = useState(false)
+
+  useEffect(() => {
+    const scroller = marker?.closest('main')
+    if (!marker || !scroller) return
+    const check = () => setStuck(past(marker, scroller) > 0)
+    check()
+    scroller.addEventListener('scroll', check, { passive: true })
+    return () => scroller.removeEventListener('scroll', check)
+  }, [marker])
+
+  // back to where they pin, if the page is further down than that
+  const toStart = useCallback(() => {
+    const scroller = marker?.closest('main')
+    if (!marker || !scroller) return
+    const over = past(marker, scroller)
+    if (over > 0) scroller.scrollTo(0, scroller.scrollTop - over + 1)
+  }, [marker])
+
+  return { start: setMarker, stuck, toStart }
+}
+
+// how far the marker is above the bottom of the header
+function past(marker: HTMLElement, scroller: HTMLElement) {
+  const header = scroller.querySelector('header')
+  const bottom = header ? header.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top
+  return bottom - marker.getBoundingClientRect().top
+}

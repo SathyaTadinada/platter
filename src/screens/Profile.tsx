@@ -1,5 +1,5 @@
 import { Ban, ExternalLink, Link as LinkIcon, Search, Settings, SquareCheckBig, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Cover } from '../components/Cover'
@@ -10,7 +10,8 @@ import { DiscogsCredit } from '../components/ReleaseCardView'
 import { Button, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSession } from '../hooks/session'
-import { rememberTitle } from '../lib/nav'
+import { useStuckTabs } from '../hooks/useStuckTabs'
+import { rememberPage, rememberTitle, savedPage } from '../lib/nav'
 import { enqueueFromProfile, waitingInBatch } from '../lib/queue'
 import { CloudError, type ProfileHead } from '../lib/cloud'
 import { useCloud } from '../hooks/cloud'
@@ -36,17 +37,30 @@ const LABELS: Record<ProfileSection, string> = { collection: 'Collection', wantl
 // search and sort only show once a list is longer than a screen or so
 const SHORT_LIST = 24
 
+// pages: how many of the section's pages the rows came from. more: the last row's key, when there's
+// another page after it
+type Loaded = { section: ProfileSection; rows: { key: string; value: string }[]; pages: number; more: string | null }
+// what coming back to a profile finds as it was left
+type Kept = {
+  head: ProfileHead
+  section: ProfileSection | null
+  loaded: Loaded | null
+  text: string
+  sort: SortKey
+  reversed: boolean
+}
+
 // Someone's profile, as anyone with the link sees it: only the sections they switched on, and only
 // what their devices published.
 export function Profile({ username }: { username: string }) {
   const back = useBack('/')
-  const [head, setHead] = useState<ProfileHead | null>(null)
+  const [saved] = useState(() => savedPage<Kept>())
+  const [head, setHead] = useState<ProfileHead | null>(saved?.head ?? null)
   const [missing, setMissing] = useState(false)
-  const [section, setSection] = useState<ProfileSection | null>(null)
+  const [section, setSection] = useState<ProfileSection | null>(saved?.section ?? null)
   // kept with the section they came from: right after switching tabs, the old section's rows are
   // still here, and a summary can't be drawn from a list of records
-  const [loaded, setLoaded] = useState<{ section: ProfileSection; rows: { key: string; value: string }[] } | null>(null)
-  const [more, setMore] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState<Loaded | null>(saved?.loaded ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { session } = useSession()
@@ -57,9 +71,14 @@ export function Profile({ username }: { username: string }) {
   // records picked to add to your own collection, by their row; null when not picking
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [adding, setAdding] = useState<{ items: ProfileItem[]; owned: number; waiting: number } | null>(null)
-  const [text, setText] = useState('')
-  const [sort, setSort] = useState<SortKey>('added')
-  const [reversed, setReversed] = useState(false)
+  const [text, setText] = useState(saved?.text ?? '')
+  const [sort, setSort] = useState<SortKey>(saved?.sort ?? 'added')
+  const [reversed, setReversed] = useState(saved?.reversed ?? false)
+  const tabs = useStuckTabs()
+
+  useEffect(() => {
+    if (head) rememberPage({ head, section, loaded, text, sort, reversed } satisfies Kept)
+  }, [head, section, loaded, text, sort, reversed])
 
   const fetchHead = useCallback(
     () =>
@@ -69,16 +88,20 @@ export function Profile({ username }: { username: string }) {
           setHead(h)
           setSection((now) => (now && h.sections.includes(now) ? now : (h.sections[0] ?? null)))
         })
-        .catch((e) => (e instanceof CloudError && e.status === 404 ? setMissing(true) : setError('Couldn’t load this profile.'))),
-    [reader, username],
+        .catch((e) => {
+          if (e instanceof CloudError && e.status === 404) setMissing(true)
+          else if (!saved) setError('Couldn’t load this profile.')
+        }),
+    [reader, username, saved],
   )
   useEffect(() => {
-    setHead(null)
     setPicked(null)
     setMissing(false)
     fetchHead()
   }, [fetchHead])
 
+  const wanted = useRef(section)
+  wanted.current = section
   const load = useCallback(
     async (after?: string) => {
       if (!section) return
@@ -86,30 +109,44 @@ export function Profile({ username }: { username: string }) {
       setError(null)
       try {
         const page = await reader.profileRows(username, section, after)
-        setLoaded((old) => ({ section, rows: after && old?.section === section ? [...old.rows, ...page.rows] : page.rows }))
-        setMore(page.more ? page.rows.at(-1)!.key : null)
+        if (wanted.current !== section) return // another tab was picked meanwhile
+        const next = page.more ? page.rows.at(-1)!.key : null
+        setLoaded((old) =>
+          after && old?.section === section
+            ? { section, rows: [...old.rows, ...page.rows], pages: old.pages + 1, more: next }
+            : { section, rows: page.rows, pages: 1, more: next },
+        )
       } catch {
-        setError('Couldn’t load the rest.')
+        if (wanted.current === section) setError('Couldn’t load the rest.')
       } finally {
-        setLoading(false)
+        if (wanted.current === section) setLoading(false)
       }
     },
     [reader, username, section],
   )
 
+  // a list that was loaded further than its first page is left alone on the way back to it, since
+  // starting it over would lose the place
+  const keep = saved?.loaded && saved.loaded.pages > 1 ? saved.loaded.section : null
+  const kept = useRef(keep)
   useEffect(() => {
-    setLoaded(null)
-    setMore(null)
-    load()
-  }, [load])
+    if (kept.current !== section) load()
+  }, [load, section])
 
-  useEffect(() => {
+  function show(next: ProfileSection) {
+    if (next === section) return
+    kept.current = null
+    setSection(next)
+    setLoaded(null)
     setText('')
     setSort('added')
     setReversed(false)
-  }, [username, section])
+    // from its start, with the tabs still pinned if they were
+    tabs.toStart()
+  }
 
   const rows = loaded && loaded.section === section ? loaded.rows : null
+  const more = loaded && loaded.section === section ? loaded.more : null
   const records = useMemo(
     () =>
       rows && (section === 'collection' || section === 'wantlist')
@@ -303,18 +340,30 @@ export function Profile({ username }: { username: string }) {
       )}
 
       {head.sections.length > 1 && section && (
-        <Section>
-          <Segmented
-            label="What to show"
-            options={head.sections.map((s) => ({ value: s, label: LABELS[s] }))}
-            value={section}
-            onChange={setSection}
-          />
-        </Section>
+        <>
+          <div ref={tabs.start} aria-hidden />
+          {/* pinned under the header once it's reached, looking like part of it: the strip behind runs
+              the width of the page and covers the header's own line */}
+          <div
+            className={`sticky top-[calc(var(--header-inset,env(safe-area-inset-top))+3.5rem)] z-10 mb-3 py-3 lg:top-[calc(var(--header-inset,env(safe-area-inset-top))+4rem)] ${
+              tabs.stuck
+                ? 'before:absolute before:inset-y-0 before:-inset-x-[100vw] before:-z-10 before:border-b before:border-stone-200/70 before:bg-stone-50 dark:before:border-stone-800/70 dark:before:bg-stone-950'
+                : ''
+            }`}
+          >
+            <Segmented
+              label="What to show"
+              options={head.sections.map((s) => ({ value: s, label: LABELS[s] }))}
+              value={section}
+              onChange={show}
+            />
+          </div>
+        </>
       )}
 
       {!head.locked && section && (
-        <>
+        // tall enough that the tabs can stay pinned over a short list, or one still loading
+        <div className={head.sections.length > 1 ? 'min-h-[calc(100cqh-10rem)]' : ''}>
           {/* with tabs above, they already say which section this is */}
           <Section title={section && head.sections.length === 1 ? LABELS[section] : undefined}>
             {error && <Notice tone="error">{error}</Notice>}
@@ -446,7 +495,7 @@ export function Profile({ username }: { username: string }) {
               <DiscogsCredit url={`${discogsUser(head.username)}/collection`} />
             </p>
           </Section>
-        </>
+        </div>
       )}
       {chosen > 0 && (
         <div className="sticky bottom-3 z-10 mt-4">

@@ -49,6 +49,7 @@ import {
   type SortKey,
 } from '../lib/library'
 import { fieldFor } from '../lib/fields'
+import { toTop } from '../lib/nav'
 import { plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
@@ -91,9 +92,11 @@ export function Collection() {
   const items = useLiveQuery(libraryItems, [])
   const syncedAt = useLiveQuery(async () => (await db.settings.get('collectionSyncedAt'))?.value as number | undefined, [])
 
+  // a different list of records, so from its start
   const setQuery = (next: LibraryQuery) => {
     const qs = serializeQuery(next)
     navigate(qs ? `/?${qs}` : '/', { replace: true })
+    toTop()
   }
   const setFilters = (filters: Filters) => setQuery({ ...query, filters })
 

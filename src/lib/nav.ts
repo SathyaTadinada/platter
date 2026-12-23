@@ -74,11 +74,17 @@ let here: { section: Section; key: string; index: number } | null = null
 let pushed = false
 const push = history.pushState.bind(history)
 const replace = history.replaceState.bind(history)
+// Going to the address already showing isn't a navigation. The router would add (or overwrite) a
+// history entry all the same, and since the address hasn't changed nothing would track it, so the
+// page would lose its key, and with it its scroll position.
+const alreadyAt = (url?: string | URL | null) => url != null && new URL(url, location.href).href === location.href
 history.pushState = (...args: Parameters<History['pushState']>) => {
+  if (alreadyAt(args[2])) return
   pushed = true
   push(...args)
 }
 history.replaceState = (...args: Parameters<History['replaceState']>) => {
+  if (alreadyAt(args[2])) return
   pushed = false
   replace(...args)
 }
@@ -246,6 +252,22 @@ export function rememberScroll(top: number) {
 // Where to scroll after a navigation: the saved spot for a page being returned to,
 // otherwise the top
 export const savedScroll = () => scrolls.get(currentKey()) ?? 0
+
+const scroller = () => document.querySelector('main')
+
+// For when a page starts showing something else: another sort, a search, a different view
+export const toTop = () => scroller()?.scrollTo(0, 0)
+
+// Whether a tab's icon would only open the page that's showing
+export const onRoot = (section: Section, path: string) => path === ROOTS[section]
+
+// Tapping the tab you're on goes back to the top, and to the field on a page that has one to fill
+// in. It has to happen during the tap, or iOS won't open the keyboard.
+export function tabAgain() {
+  const el = scroller()
+  el?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  el?.querySelector<HTMLElement>('[data-tab-focus]')?.focus({ preventScroll: true })
+}
 
 // Anything else a page wants back when you return to it, like the filters on search results
 const pages = new Map<string, unknown>()

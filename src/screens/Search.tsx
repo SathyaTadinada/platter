@@ -116,6 +116,7 @@ export function Search() {
                     <div className="flex gap-2">
                       <input
                         id="barcode"
+                        data-tab-focus
                         aria-label="Barcode number"
                         className={`${input} min-w-0 flex-1`}
                         inputMode="numeric"
@@ -141,6 +142,7 @@ export function Search() {
                     <div className="flex gap-2">
                       <input
                         id="catno"
+                        data-tab-focus
                         aria-label="Catalog number"
                         className={`${input} min-w-0 flex-1`}
                         autoCapitalize="characters"
@@ -182,7 +184,13 @@ export function Search() {
                   <>
                     <label className="block">
                       <span className="mb-1 block text-sm font-medium">Artist</span>
-                      <input className={input} autoComplete="off" value={artist} onChange={(e) => setArtist(e.target.value)} />
+                      <input
+                        data-tab-focus
+                        className={input}
+                        autoComplete="off"
+                        value={artist}
+                        onChange={(e) => setArtist(e.target.value)}
+                      />
                     </label>
                     <label className="block">
                       <span className="mb-1 block text-sm font-medium">Title</span>

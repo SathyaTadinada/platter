@@ -142,7 +142,7 @@ function Routes({ error }: { error?: string }) {
             {(p) => (
               <CloudProvider>
                 <Visitor>
-                  <Profile username={p.username!} />
+                  <Profile key={p.username} username={p.username!} />
                 </Visitor>
               </CloudProvider>
             )}
@@ -191,7 +191,7 @@ function Routes({ error }: { error?: string }) {
                 <Route path="/admin" component={Admin} />
                 <Route path="/following" component={Following} />
                 <Route path="/u/:username/people">{(p) => <ProfilePeople username={p.username!} />}</Route>
-                <Route path="/u/:username">{(p) => <Profile username={p.username!} />}</Route>
+                <Route path="/u/:username">{(p) => <Profile key={p.username} username={p.username!} />}</Route>
                 <Route path="/value" component={Stats} />
                 <Route path="/about" component={About} />
                 {/* an address that isn't a page goes home, so the bar doesn't keep saying it */}

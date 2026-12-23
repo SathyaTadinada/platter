@@ -1,9 +1,9 @@
 import { ChartLine, Disc3, LibraryBig, PanelLeftClose, PanelLeftOpen, ScanBarcode, Search, Settings2, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useYourPage } from '../hooks/cloud'
 import { useSession } from '../hooks/session'
-import { sectionFor, tabTarget, type Section } from '../lib/nav'
+import { onRoot, sectionFor, tabAgain, tabTarget, type Section } from '../lib/nav'
 import { ProfileLink } from './Profile'
 import { readPref, writePref } from '../lib/prefs'
 
@@ -21,10 +21,17 @@ function useCurrent() {
   return (section: Section) => sectionFor(path) === section
 }
 
-// each tab opens its first page, as it was left
+// each tab opens its first page, as it was left, or goes to the top of it when it's showing
 function useTarget() {
   const [path] = useLocation()
-  return (section: Section) => tabTarget(section, path)
+  return (section: Section) => ({
+    ...tabTarget(section, path),
+    onClick: (e: MouseEvent) => {
+      if (!onRoot(section, path)) return
+      e.preventDefault()
+      tabAgain()
+    },
+  })
 }
 
 // Phones and tablets: tab bar at the bottom, part of the layout (not fixed),

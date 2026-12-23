@@ -243,6 +243,22 @@ describe('history places', () => {
 })
 
 describe('page memory', () => {
+  it('leaves the page alone when asked for the address already showing', async () => {
+    const nav = await fresh()
+    track(nav)
+    go(nav, '/stats')
+    nav.rememberScroll(100)
+    const before = history.length
+    // the router's push and replace, without the tracking App only does when the address changes
+    history.pushState(null, '', '/stats')
+    history.replaceState(null, '', '/stats')
+    expect(history.length).toBe(before)
+    nav.rememberScroll(300)
+    tab(nav, 'settings')
+    tab(nav, 'stats')
+    expect(nav.savedScroll()).toBe(300)
+  })
+
   it('remembers scroll per page', async () => {
     const nav = await fresh()
     track(nav)

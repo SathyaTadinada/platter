@@ -5,16 +5,20 @@ import { RecordRow, statList } from '../components/stats'
 import { Button, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
 import { addedAt, recordFrom, type ProfileItem } from '../lib/profile'
+import { rememberPage, savedPage } from '../lib/nav'
 import { dayAgo } from '../lib/time'
 
 type Added = { username: string; key: string; item: ProfileItem }
+type Kept = { added: Added[]; more: string | null }
 
 // What the people you follow added most recently, newest first, from what their profiles publish
 export function Following() {
   const { api } = useCloud()
   const back = useBack('/search?who=1')
-  const [added, setAdded] = useState<Added[] | null>(null)
-  const [more, setMore] = useState<string | null>(null)
+  // coming back from a record finds the list as it was left, however much of it was loaded
+  const [saved] = useState(() => savedPage<Kept>())
+  const [added, setAdded] = useState<Added[] | null>(saved?.added ?? null)
+  const [more, setMore] = useState<string | null>(saved?.more ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
 
@@ -37,8 +41,11 @@ export function Following() {
     [api],
   )
   useEffect(() => {
-    load()
-  }, [load])
+    if (!saved) load()
+  }, [load, saved])
+  useEffect(() => {
+    if (added) rememberPage({ added, more } satisfies Kept)
+  }, [added, more])
 
   if (!api) return <Redirect to="/search?who=1" replace />
 

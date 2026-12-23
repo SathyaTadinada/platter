@@ -6,6 +6,7 @@ import { CollectionShare } from '../components/ShareSheet'
 import { IconButton, Screen, Segmented } from '../components/ui'
 import { ListeningStats } from './Listening'
 import { ValueStats } from './Value'
+import { toTop } from '../lib/nav'
 import { readChoice, writePref } from '../lib/prefs'
 import { listeningLayout, valueLayout } from '../lib/statsLayout'
 
@@ -25,6 +26,7 @@ export function Stats() {
   function show(v: View) {
     writePref(VIEW_KEY, v)
     navigate(`/stats?view=${v}`, { replace: true })
+    toTop()
   }
 
   const toggle = (

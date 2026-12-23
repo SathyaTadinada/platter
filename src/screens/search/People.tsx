@@ -5,8 +5,11 @@ import { DiscogsCredit } from '../../components/ReleaseCardView'
 import { List, Notice, Section, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { type Found, type Person } from '../../lib/cloud'
+import { rememberPage, savedPage } from '../../lib/nav'
 import { timeAgo } from '../../lib/time'
 import { NewFromFollowing } from './NewFromFollowing'
+
+type Kept = { q: string; following: Person[] | null; found: Found[] | null }
 
 const TYPING = 250
 
@@ -22,8 +25,10 @@ const detailOf = (about: string | null, publishedAt: number | null) => {
 // stay on the right while you search.
 export function People() {
   const { api, reader, username: me } = useCloud()
-  const [q, setQ] = useState('')
-  const [following, setFollowing] = useState<Person[] | null>(null)
+  // coming back from a profile finds the search as it was left
+  const [saved] = useState(() => savedPage<Kept>())
+  const [q, setQ] = useState(saved?.q ?? '')
+  const [following, setFollowing] = useState<Person[] | null>(saved?.following ?? null)
   useEffect(() => {
     if (!api) return
     api
@@ -31,11 +36,12 @@ export function People() {
       .then((f) => setFollowing(f.following.filter((p) => p.status !== 'pending')))
       .catch(() => {})
   }, [api])
-  const [found, setFound] = useState<Found[] | null>(null)
+  const [found, setFound] = useState<Found[] | null>(saved?.found ?? null)
   const [error, setError] = useState(false)
   // follows and unfollows made from the results, over what the search said
   const [states, setStates] = useState<Record<string, FollowState>>({})
   const asked = q.trim()
+  useEffect(() => rememberPage({ q, following, found } satisfies Kept), [q, following, found])
 
   useEffect(() => {
     if (!asked) {
@@ -80,6 +86,7 @@ export function People() {
           <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-stone-500" aria-hidden />
           <input
             id="people-search"
+            data-tab-focus
             type="search"
             role="searchbox"
             enterKeyHint="search"
