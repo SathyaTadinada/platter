@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'wouter'
 import { getFields } from '../api/discogs/endpoints'
 import type { CollectionField } from '../api/discogs/types'
 import { Check } from 'lucide-react'
-import { Button, buttonClass, Card, ExternalLink, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
+import { Button, Card, ExternalLink, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { getSetting, setSetting } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
@@ -79,10 +78,6 @@ export function Setup() {
           </Section>
         </>
       )}
-
-      <Link href="/" className={buttonClass('primary', 'w-full')}>
-        Done
-      </Link>
     </Screen>
   )
 }
