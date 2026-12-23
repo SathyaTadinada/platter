@@ -16,7 +16,7 @@ export function LoanField({
   value: string
   suggestions: string[]
   saved: boolean
-  onSave: (v: string) => Promise<void> | void
+  onSave: (v: string) => Promise<boolean> // whether it saved
 }) {
   const id = useId()
   const [draft, setDraft] = useState('')
@@ -24,15 +24,14 @@ export function LoanField({
   const names = [...new Set(suggestions.map(loanName))]
 
   async function returned() {
-    await onSave('')
+    if (!(await onSave(''))) return
     toast(`Marked as back from ${loan!.to}`, { action: { label: 'Undo', onClick: () => onSave(value) } })
   }
 
   async function lend() {
     const to = draft.trim()
     if (!to) return
-    setDraft('')
-    await onSave(formatLoan(to))
+    if (await onSave(formatLoan(to))) setDraft('')
   }
 
   return (

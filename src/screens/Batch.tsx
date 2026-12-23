@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Disc3 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'wouter'
+import { pickDefaultFolder } from '../components/AddForm'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CrateSelect } from '../components/CrateSelect'
 import { inline } from '../components/CopyDetails'
@@ -64,9 +65,7 @@ export function Batch() {
 
   useEffect(() => {
     if (folderId !== undefined || !folders.length) return
-    getSetting<number>('lastFolderId').then((last) =>
-      setFolderId(folders.some((f) => f.id === last) ? last : (folders.find((f) => f.name === 'Uncategorized') ?? folders[0]).id),
-    )
+    getSetting<number>('lastFolderId').then((last) => setFolderId(pickDefaultFolder(folders, last)))
   }, [folders, folderId])
 
   const groups = useMemo(() => {

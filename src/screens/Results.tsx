@@ -8,6 +8,7 @@ import { coverArtUrl, searchMbBarcode, type MbRelease } from '../api/musicbrainz
 import { ResultFilterSheet } from '../components/ResultFilterSheet'
 import { RunoutButton, RunoutMatch, RunoutPanel } from '../components/RunoutPanel'
 import { DiscogsCredit, ReleaseCardView } from '../components/ReleaseCardView'
+import { toast } from '../components/Toaster'
 import { Button, buttonClass, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSignedIn } from '../hooks/session'
@@ -119,9 +120,12 @@ export function Results() {
     setMore((m) => ({ ...m, loading: true }))
     try {
       const r = await searchReleases(client, searchParams, page)
+      if (lastQs.current !== qs) return // searched for something else meanwhile
       setMore((m) => ({ page, results: [...m.results, ...r.results], loading: false }))
-    } catch {
+    } catch (e) {
+      if (lastQs.current !== qs) return
       setMore((m) => ({ ...m, loading: false }))
+      toast((e as Error).message, { tone: 'error' })
     }
   }
 

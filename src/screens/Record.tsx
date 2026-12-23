@@ -11,7 +11,7 @@ import { RecordLayout, YourCopies } from '../components/RecordLayout'
 import { ShareButton } from '../components/ShareButton'
 import { useProfile } from '../components/Profile'
 import { Stars } from '../components/Stars'
-import { Button, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
+import { Button, LoadError, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
@@ -21,6 +21,17 @@ import { fieldFor } from '../lib/fields'
 import { discogsUrl } from '../lib/format'
 import { rememberRelease } from '../lib/barcodes'
 import { rememberLength } from '../lib/stylus'
+
+type Edit = Partial<Pick<LibraryItem, 'rating' | 'folderId' | 'fields'>>
+
+// Undoes an edit that didn't save, leaving alone anything changed again since
+function putBack<T extends object>(now: T, sent: Partial<T>, before: T) {
+  for (const key of Object.keys(sent) as (keyof T)[]) {
+    if (now[key] !== sent[key]) continue
+    if (before[key] === undefined) delete now[key]
+    else now[key] = before[key]
+  }
+}
 
 export function Record({ id }: { id: string }) {
   const instanceId = Number(id)
@@ -73,16 +84,24 @@ export function Record({ id }: { id: string }) {
 
   const target = { folderId: item.folderId, releaseId: item.releaseId, instanceId: item.instanceId }
 
-  // Optimistic: update locally, roll back if Discogs says no
-  async function save(patch: Partial<LibraryItem>, send: () => Promise<unknown>) {
-    const before = { ...item! }
+  // Optimistic: update locally, roll back if Discogs says no. Resolves to whether it saved.
+  async function save({ fields = {}, ...rest }: Edit, send: () => Promise<unknown>) {
+    const before = item!
     setError(null)
-    await db.collection.update(instanceId, patch)
+    await db.collection.update(instanceId, (i) => {
+      Object.assign(i, rest)
+      Object.assign(i.fields, fields)
+    })
     try {
       await send()
+      return true
     } catch (e) {
-      await db.collection.put(before)
+      await db.collection.update(instanceId, (i) => {
+        putBack(i, rest, before)
+        putBack(i.fields, fields, before.fields)
+      })
       setError((e as Error).message)
+      return false
     }
   }
 
@@ -103,7 +122,7 @@ export function Record({ id }: { id: string }) {
       item.fields[lastPlayed]
     )
       changes[lastPlayed] = ''
-    return save({ fields: { ...item.fields, ...changes } }, async () => {
+    return save({ fields: changes }, async () => {
       for (const [id, v] of Object.entries(changes)) await setFieldValue(client, username, target, Number(id), v)
     })
   }
@@ -192,7 +211,9 @@ export function Record({ id }: { id: string }) {
           </Section>
         )}
         <Section title="Your copy">
-          {meta.data ? (
+          {meta.error ? (
+            <LoadError error={meta.error} onRetry={meta.reload} />
+          ) : meta.data ? (
             <CopyDetails
               item={item}
               folders={meta.data.folders}

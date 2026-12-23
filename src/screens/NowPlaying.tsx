@@ -255,7 +255,6 @@ function Playing({ barcode }: { barcode: string }) {
                     value={folderId}
                     folders={folders}
                     onChange={setFolderId}
-                    onCreated={invalidateCollectionMeta}
                     disabled={!folders.length || adding !== null}
                     className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
                   />

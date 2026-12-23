@@ -1,17 +1,8 @@
 import { Copy } from 'lucide-react'
 import type { Identifier } from '../api/discogs/types'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
-import { toast } from './Toaster'
+import { copyText } from './Toaster'
 import { List } from './ui'
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast('Copied', { tone: 'success' })
-  } catch {
-    toast('Couldn’t copy that', { tone: 'error' })
-  }
-}
 
 // Barcodes first, then runouts, then the rest (label codes, rights societies…)
 const ORDER = ['Barcode', 'Matrix / Runout']
@@ -30,7 +21,7 @@ export function Identifiers({ identifiers }: { identifiers: Identifier[] }) {
             {/* tap a row to copy it, e.g. to paste a runout somewhere else */}
             <button
               type="button"
-              onClick={() => copy(id.value)}
+              onClick={() => copyText(id.value)}
               title="Copy"
               className="group flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800"
             >

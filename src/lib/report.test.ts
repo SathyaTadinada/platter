@@ -41,6 +41,8 @@ describe('collectionReport', () => {
       { media: 1 },
       'lowest',
     )
+    const named = collectionReport([item(1, 'The Beatles', {}), item(2, 'Can', {}), item(3, 'Abba', {})], new Map(), {}, 'lowest')
+    expect(named.rows.map((x) => x.item.artist)).toEqual(['Abba', 'The Beatles', 'Can'])
     expect(byListing).toMatchObject({ value: 42, unpriced: 0 })
   })
 })

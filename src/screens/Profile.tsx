@@ -1,13 +1,14 @@
-import { Ban, ExternalLink, Link as LinkIcon, Search, Settings, SquareCheckBig, X } from 'lucide-react'
+import { Ban, ExternalLink, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Cover } from '../components/Cover'
 import { Menu } from '../components/Menu'
 import { SortPill } from '../components/SortPill'
-import { toast } from '../components/Toaster'
+import { TRY_LATER } from '../components/PersonRow'
+import { copyText, toast } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
+import { Button, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
@@ -117,7 +118,7 @@ export function Profile({ username }: { username: string }) {
             : { section, rows: page.rows, pages: 1, more: next },
         )
       } catch {
-        if (wanted.current === section) setError('Couldn’t load the rest.')
+        if (wanted.current === section) setError(after ? 'Couldn’t load the rest.' : 'Couldn’t load this just now.')
       } finally {
         if (wanted.current === section) setLoading(false)
       }
@@ -219,12 +220,21 @@ export function Profile({ username }: { username: string }) {
 
   const canFollow = Boolean(api) && session?.kind !== 'demo' && !mine && head.relation !== undefined
   const following = head.relation?.following ?? 'none'
+  async function attempt(task: () => Promise<unknown>) {
+    try {
+      await task()
+    } catch {
+      toast(TRY_LATER, { tone: 'error' })
+    }
+  }
   async function toggleFollow() {
     if (!api) return
     if (following === 'accepted') return setUnfollowing(true)
-    if (following === 'pending') await api.unfollow(head!.username)
-    else await api.follow(head!.username)
-    await fetchHead()
+    await attempt(async () => {
+      if (following === 'pending') await api.unfollow(head!.username)
+      else await api.follow(head!.username)
+      await fetchHead()
+    })
   }
 
   const menu = canFollow && (
@@ -271,13 +281,7 @@ export function Profile({ username }: { username: string }) {
           </IconLink>
           {/* the demo's profile is only here, so its link would open nothing for anyone else */}
           {!demo && (
-            <IconButton
-              label="Copy link"
-              onClick={async () => {
-                await navigator.clipboard.writeText(location.href)
-                toast('Link copied', { tone: 'success' })
-              }}
-            >
+            <IconButton label="Copy link" onClick={() => copyText(location.href, 'Link copied')}>
               <LinkIcon size={20} />
             </IconButton>
           )}
@@ -318,8 +322,10 @@ export function Profile({ username }: { username: string }) {
           action="Unfollow"
           onConfirm={async () => {
             setUnfollowing(false)
-            await api!.unfollow(head.username)
-            await fetchHead()
+            await attempt(async () => {
+              await api!.unfollow(head.username)
+              await fetchHead()
+            })
           }}
           onCancel={() => setUnfollowing(false)}
         />
@@ -330,8 +336,10 @@ export function Profile({ username }: { username: string }) {
           action="Block"
           onConfirm={async () => {
             setBlocking(false)
-            await api!.block(head.username)
-            back()
+            await attempt(async () => {
+              await api!.block(head.username)
+              back()
+            })
           }}
           onCancel={() => setBlocking(false)}
         >
@@ -368,7 +376,15 @@ export function Profile({ username }: { username: string }) {
           <Section title={section && head.sections.length === 1 ? LABELS[section] : undefined}>
             {error && <Notice tone="error">{error}</Notice>}
             {!rows ? (
-              loading && <Spinner />
+              loading ? (
+                <Spinner />
+              ) : (
+                error && (
+                  <Button variant="secondary" onClick={() => load()}>
+                    Try again
+                  </Button>
+                )
+              )
             ) : !rows.length ? (
               <Notice>Nothing here yet.</Notice>
             ) : section === 'stats' ? (
@@ -379,34 +395,13 @@ export function Profile({ username }: { username: string }) {
               <>
                 {(rows.length > SHORT_LIST || more) && (
                   <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <label className="relative block sm:w-80">
-                      <span className="sr-only">
-                        Search {head.username}’s {LABELS[section].toLowerCase()}
-                      </span>
-                      <Search
-                        size={18}
-                        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500"
-                        aria-hidden
-                      />
-                      <input
-                        type="search"
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        placeholder="Search artist, title, label…"
-                        autoComplete="off"
-                        className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pr-9 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden"
-                      />
-                      {text && (
-                        <button
-                          type="button"
-                          aria-label="Clear search"
-                          onClick={() => setText('')}
-                          className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-stone-500"
-                        >
-                          <X size={18} />
-                        </button>
-                      )}
-                    </label>
+                    <SearchField
+                      className="sm:w-80"
+                      label={`Search ${head.username}’s ${LABELS[section].toLowerCase()}`}
+                      placeholder="Search artist, title, label…"
+                      value={text}
+                      onChange={setText}
+                    />
                     <div className="flex items-center gap-2">
                       <SortPill sorts={SHELF_SORTS} sort={sort} reversed={reversed} onChange={(s, r) => (setSort(s), setReversed(r))} />
                       <span className="ml-auto text-sm text-stone-500 tabular-nums sm:ml-2">

@@ -56,6 +56,16 @@ export function toast(message: string, opts: { tone?: Toast['tone']; action?: To
   start(t.id)
 }
 
+// Copies something and says so
+export async function copyText(text: string, done = 'Copied') {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast(done, { tone: 'success' })
+  } catch {
+    toast('Couldn’t copy that', { tone: 'error' })
+  }
+}
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => listeners.delete(fn)

@@ -49,7 +49,7 @@ type Props = {
   matches: FieldMatch[] | null
   currency: string
   onMove: (folderId: number) => void
-  onSetField: (field: CollectionField, value: string) => Promise<void>
+  onSetField: (field: CollectionField, value: string) => Promise<boolean> // whether it saved
 }
 
 // The copy's own details, edited in place: crate, date added and every custom field
@@ -108,8 +108,8 @@ export function Field({
   value: string
   currency: string
   suggestions: string[]
-  onSave: (v: string) => Promise<void> | void
-  quiet?: boolean // no "saved" tick, for forms that save later
+  onSave: (v: string) => Promise<boolean> | void // whether it saved, for the tick
+  quiet?: boolean // for forms that save later
 }) {
   const id = useId()
   const [draft, setDraft] = useState(value)
@@ -133,8 +133,7 @@ export function Field({
   async function commit(v: string) {
     if (v === value) return
     setDraft(v)
-    await onSave(v)
-    if (!quiet) setSaved(true)
+    if (await onSave(v)) setSaved(true)
   }
 
   const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -202,8 +201,9 @@ export function Field({
           suggestions={suggestions}
           saved={saved}
           onSave={async (v) => {
-            await onSave(v)
-            if (!quiet) setSaved(true)
+            const ok = Boolean(await onSave(v))
+            if (ok) setSaved(true)
+            return ok
           }}
         />
       )

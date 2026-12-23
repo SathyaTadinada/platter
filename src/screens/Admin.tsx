@@ -1,13 +1,14 @@
-import { Award, Eraser, Eye, EyeOff, KeyRound, Search, Trash2, UserRound, X } from 'lucide-react'
+import { Award, Eraser, Eye, EyeOff, KeyRound, Trash2, UserRound } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Redirect } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Menu } from '../components/Menu'
-import { List, Notice, Row, Screen, Section, Spinner } from '../components/ui'
+import { List, Notice, Row, Screen, SearchField, Section, Spinner } from '../components/ui'
 import { Sheet } from '../components/Sheet'
 import { useCloud } from '../hooks/cloud'
-import type { Badge, Member } from '../lib/cloud'
+import { CloudError, type Badge, type Member } from '../lib/cloud'
 import { timeAgo } from '../lib/time'
+import { WHO_LABELS } from './account/ProfileArea'
 import { BadgeCell, BadgesSheet } from './admin/Badges'
 import { plural } from '../lib/format'
 
@@ -36,19 +37,14 @@ function SignIn({ m, wrap = true }: { m: Member; wrap?: boolean }) {
   )
 }
 
-const WHO: Record<Member['profile'], string> = {
-  private: 'Private',
-  followers: 'Followers',
-  unlisted: 'Link only',
-  public: 'Public',
-}
+const TRY_AGAIN = 'Something went wrong. Try again in a minute.'
 
 // Whether there's a profile to open: not Private, not hidden, and tied to Discogs (profiles go by
 // Discogs name)
 const viewable = (m: Member) => !m.hidden && m.profile !== 'private' && m.discogsId !== null
 
 function ProfileState({ m }: { m: Member }) {
-  return m.hidden ? <Chip tone="warn">Hidden</Chip> : <Chip>{WHO[m.profile]}</Chip>
+  return m.hidden ? <Chip tone="warn">Hidden</Chip> : <Chip>{WHO_LABELS[m.profile]}</Chip>
 }
 
 // link: the name opens their profile, where there's one (not inside a row that's already a button)
@@ -87,8 +83,9 @@ export function Admin() {
       const [m, b] = await Promise.all([api.members(), api.badges()])
       setMembers(m.members)
       setBadges(b.badges)
-    } catch {
-      setRefused(true)
+    } catch (e) {
+      if (e instanceof CloudError && (e.status === 401 || e.status === 403)) setRefused(true)
+      else setError(TRY_AGAIN)
     }
   }, [api])
   useEffect(() => {
@@ -103,7 +100,7 @@ export function Admin() {
       await task()
       await reload()
     } catch {
-      setError('Something went wrong. Try again in a minute.')
+      setError(TRY_AGAIN)
     }
   }
   const toggle = (m: Member) => (badge: string, on: boolean) => {
@@ -242,34 +239,22 @@ export function Admin() {
         </Sheet>
       )}
       {!members ? (
-        <Spinner />
+        error ? (
+          <Notice tone="error">{error}</Notice>
+        ) : (
+          <Spinner />
+        )
       ) : (
         <Section title={q ? `${shown.length} of ${plural(members.length, 'member')}` : plural(members.length, 'member')}>
           {error && <Notice tone="error">{error}</Notice>}
-          <label className="relative block">
-            <span className="sr-only">Find a member</span>
-            <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a member"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pr-9 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery('')}
-                className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-stone-500"
-              >
-                <X size={18} />
-              </button>
-            )}
-          </label>
+          <SearchField
+            label="Find a member"
+            placeholder="Find a member"
+            value={query}
+            onChange={setQuery}
+            autoCapitalize="none"
+            spellCheck={false}
+          />
           {q && !shown.length && <Notice>Nobody by that name.</Notice>}
 
           {/* wide screens: one row per member. No overflow clipping, so the menus can open past the edge. */}
@@ -325,7 +310,7 @@ export function Admin() {
                     key={m.id}
                     label={<Name m={m} />}
                     detail={`Last seen ${lastSeen(m).toLowerCase()} · ${plural(m.devices, 'device')}`}
-                    value={m.hidden ? 'Hidden' : WHO[m.profile]}
+                    value={m.hidden ? 'Hidden' : WHO_LABELS[m.profile]}
                     onClick={() => setOpen(m.id)}
                   />
                 ))}

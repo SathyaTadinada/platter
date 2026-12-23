@@ -1,7 +1,7 @@
 import { FileUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { Button, Card, ExternalLink, Notice, Screen, Section, Spinner } from '../components/ui'
+import { Button, Card, ExternalLink, LoadError, Notice, Screen, Section, Spinner } from '../components/ui'
 import { db, type QueueItem } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
@@ -108,6 +108,8 @@ export function Import() {
 
       {meta.loading && !meta.data ? (
         <Spinner />
+      ) : meta.error ? (
+        <LoadError error={meta.error} onRetry={meta.reload} />
       ) : (
         <Button variant={loaded ? 'secondary' : 'primary'} className="w-full" onClick={() => fileRef.current?.click()}>
           <FileUp size={20} aria-hidden />

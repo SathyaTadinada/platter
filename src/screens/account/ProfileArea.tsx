@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import type { Section as ProfileSection, Who } from '../../../worker/profile'
 import { Avatar, useProfile } from '../../components/Profile'
-import { toast } from '../../components/Toaster'
+import { copyText } from '../../components/Toaster'
 import { ExpandRow, howMany, IconButton, IconLink, List, Notice, Row, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
 import { db } from '../../db/db'
 import { useCloud } from '../../hooks/cloud'
@@ -68,13 +68,7 @@ export function ProfileActions() {
       </IconLink>
       {/* the demo's profile is only here, so its link would open nothing for anyone else */}
       {session?.kind !== 'demo' && (
-        <IconButton
-          label="Copy link"
-          onClick={async () => {
-            await navigator.clipboard.writeText(`${location.origin}${profileLink(cloud.username)}`)
-            toast('Link copied', { tone: 'success' })
-          }}
-        >
+        <IconButton label="Copy link" onClick={() => copyText(`${location.origin}${profileLink(cloud.username)}`, 'Link copied')}>
           <LinkIcon size={20} />
         </IconButton>
       )}

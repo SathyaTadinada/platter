@@ -1,8 +1,7 @@
-import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FollowButton, PersonRow, recordCount, type FollowState } from '../../components/PersonRow'
 import { DiscogsCredit } from '../../components/ReleaseCardView'
-import { List, Notice, Section, Spinner } from '../../components/ui'
+import { List, Notice, SearchField, Section, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { type Found, type Person } from '../../lib/cloud'
 import { rememberPage, savedPage } from '../../lib/nav'
@@ -81,40 +80,26 @@ export function People() {
       <div>
         {/* a search, not a form to fill in: Safari offers contacts to any field that mentions a
             name, and password managers anything near "username" */}
-        <label className="relative mb-6 block">
-          <span className="sr-only">Search people</span>
-          <Search size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-stone-500" aria-hidden />
-          <input
-            id="people-search"
-            data-tab-focus
-            type="search"
-            role="searchbox"
-            enterKeyHint="search"
-            placeholder="Search people"
-            autoComplete="off"
-            data-1p-ignore
-            data-lpignore="true"
-            data-bwignore
-            data-form-type="other"
-            className="min-h-12 w-full rounded-xl border border-stone-300 bg-white pr-10 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={100}
-          />
-          {q && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setQ('')}
-              className="absolute top-1/2 right-2 -translate-y-1/2 p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
-            >
-              <X size={18} />
-            </button>
-          )}
-        </label>
+        <SearchField
+          tall
+          className="mb-6"
+          label="Search people"
+          placeholder="Search people"
+          value={q}
+          onChange={setQ}
+          id="people-search"
+          data-tab-focus
+          role="searchbox"
+          enterKeyHint="search"
+          data-1p-ignore
+          data-lpignore="true"
+          data-bwignore
+          data-form-type="other"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={100}
+        />
 
         {asked &&
           (error ? (

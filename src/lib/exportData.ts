@@ -1,8 +1,13 @@
+import { SYNCED_SETTINGS } from '../db/capture'
 import { db } from '../db/db'
 
 // Tables worth backing up: settings, the batch queue, chosen covers, value history, and plays. Session (the token)
 // and caches are left out on purpose.
 const TABLES = ['settings', 'queue', 'covers', 'valueHistory', 'plays'] as const
+
+// This device's own notes (how far sync has got, an add in progress) mean nothing on another one, or
+// here later. Older backups have them, so they're left out on the way in too.
+const worthKeeping = (table: string, r: Row) => table !== 'settings' || SYNCED_SETTINGS.has(r.key as string)
 
 export type ExportFile = {
   app: 'platter'
@@ -13,7 +18,7 @@ export type ExportFile = {
 
 export async function exportLocalData(): Promise<ExportFile> {
   const tables: Record<string, unknown[]> = {}
-  for (const name of TABLES) tables[name] = await db.table(name).toArray()
+  for (const name of TABLES) tables[name] = ((await db.table(name).toArray()) as Row[]).filter((r) => worthKeeping(name, r))
   return { app: 'platter', version: 1, exportedAt: new Date().toISOString(), tables }
 }
 
@@ -41,8 +46,9 @@ export async function importLocalData(file: unknown): Promise<number> {
     TABLES.map((t) => db.table(t)),
     async () => {
       for (const name of TABLES) {
-        const rows = f.tables?.[name] as Row[] | undefined
-        if (!Array.isArray(rows)) continue
+        const all = f.tables?.[name] as Row[] | undefined
+        if (!Array.isArray(all)) continue
+        const rows = all.filter((r) => worthKeeping(name, r))
         const key = sameness[name]
         if (!key) {
           await db.table(name).bulkPut(rows)

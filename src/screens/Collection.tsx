@@ -9,9 +9,7 @@ import {
   Printer,
   SquareCheckBig,
   RefreshCw,
-  Search,
   SlidersHorizontal,
-  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
@@ -20,7 +18,7 @@ import { FilterSheet } from '../components/FilterSheet'
 import { Menu } from '../components/Menu'
 import { SortPill } from '../components/SortPill'
 import { toast } from '../components/Toaster'
-import { Button, buttonClass, IconButton, List, Notice, Screen, Spinner } from '../components/ui'
+import { Button, buttonClass, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
@@ -222,28 +220,7 @@ export function Collection() {
 
   const toolbar = (
     <div className="space-y-2">
-      <label className="relative block">
-        <span className="sr-only">Search your collection</span>
-        <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" aria-hidden />
-        <input
-          type="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Search artist, title, label, genre…"
-          autoComplete="off"
-          className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pr-9 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden"
-        />
-        {text && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => setText('')}
-            className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-stone-500"
-          >
-            <X size={18} />
-          </button>
-        )}
-      </label>
+      <SearchField label="Search your collection" placeholder="Search artist, title, label, genre…" value={text} onChange={setText} />
       <div className="flex items-center gap-2">
         {/* Paid needs a purchase price field to read from */}
         <SortPill

@@ -1,4 +1,5 @@
 import type { LibraryItem } from '../db/db'
+import { byArtist, byTitle } from './library'
 import { parseMoney, valueOf, type PriceBasis, type PriceEntry } from './value'
 
 // Every record with what it's worth now, to print or keep as a PDF. Values follow the rest of the app (the
@@ -20,7 +21,7 @@ export function collectionReport(items: LibraryItem[], prices: Map<number, Price
         value: valueOf(prices.get(item.releaseId), media, basis)?.amount,
       }
     })
-    .sort((a, b) => a.item.artist.localeCompare(b.item.artist) || a.item.title.localeCompare(b.item.title))
+    .sort((a, b) => byArtist(a.item, b.item) || byTitle(a.item, b.item))
   const sum = (ns: (number | undefined)[]) => ns.reduce<number>((t, n) => t + (n ?? 0), 0)
   return {
     rows,

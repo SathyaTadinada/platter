@@ -69,6 +69,8 @@ export const recordCount = (about: string | null) => {
 
 export type FollowState = 'none' | 'pending' | 'accepted'
 
+export const TRY_LATER = 'Couldn’t do that just now. Try again in a minute.'
+
 export const smallButton = 'min-h-9 px-3 text-sm'
 
 // Follow, and once you do, Following (or Requested) to take it back. One tap either way, since the
@@ -94,7 +96,7 @@ export function FollowButton({
         onChange('none')
       }
     } catch {
-      toast('Couldn’t do that just now. Try again in a minute.', { tone: 'error' })
+      toast(TRY_LATER, { tone: 'error' })
     } finally {
       setBusy(false)
     }

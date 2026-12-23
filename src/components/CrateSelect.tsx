@@ -13,7 +13,6 @@ export function CrateSelect({
   value,
   folders,
   onChange,
-  onCreated,
   onClear,
   className = '',
   placeholder,
@@ -23,7 +22,6 @@ export function CrateSelect({
   value: number | undefined
   folders: Folder[]
   onChange: (id: number) => void
-  onCreated?: () => void
   onClear?: () => void // picking the placeholder option
   className?: string
   placeholder?: string
@@ -53,7 +51,6 @@ export function CrateSelect({
           onClose={() => setCreating(false)}
           onCreated={(f) => {
             setCreating(false)
-            onCreated?.()
             onChange(f.id)
           }}
         />

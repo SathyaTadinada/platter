@@ -1,5 +1,6 @@
 import { Check, Copy, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { toast } from './Toaster'
 
 const CODE_LENGTH = 6
 // pairing codes leave out 0/O and 1/I, so a code read off a screen is typed right
@@ -37,7 +38,11 @@ export function PairingCodeDisplay({ code, expiresAt, onRenew }: { code: string;
   const ss = String(Math.floor((left % 60_000) / 1000)).padStart(2, '0')
 
   async function copy() {
-    await navigator.clipboard?.writeText(chars).catch(() => {})
+    try {
+      await navigator.clipboard.writeText(chars)
+    } catch {
+      return toast('Couldn’t copy that', { tone: 'error' })
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

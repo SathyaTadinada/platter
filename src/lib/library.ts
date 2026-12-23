@@ -290,7 +290,7 @@ function passes(i: LibraryItem, f: Filters, skip?: FacetKey): boolean {
   return true
 }
 
-function matchesText(i: LibraryItem, words: string[]): boolean {
+export function matchesText(i: LibraryItem, words: string[]): boolean {
   if (!words.length) return true
   const h = haystack(i)
   return words.every((w) => h.includes(w))

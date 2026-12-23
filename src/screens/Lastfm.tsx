@@ -45,7 +45,7 @@ export function Lastfm() {
             </p>
             {saved.expired ? (
               <>
-                <Notice tone="error">Last.fm disconnected Platter.</Notice>
+                <Notice tone="error">{error ?? 'Last.fm disconnected Platter.'}</Notice>
                 <Button className="w-full" onClick={connect}>
                   Connect again
                 </Button>

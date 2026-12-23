@@ -57,7 +57,10 @@ const useOnline = () => {
 export function QueueProvider({ children }: { children: ReactNode }) {
   const { client, session } = useSession()
   const { sync } = useSync()
+  // read when a run starts: it's a new function on every render, and a run mustn't start over for that
   const { claim } = useCloud()
+  const claimNow = useRef(claim)
+  claimNow.current = claim
   const online = useOnline()
   const [run, setRun] = useState<Run>(null)
   const busy = useRef(false)
@@ -96,7 +99,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         const r = await addReady(deps, {
           ...job,
           wants,
-          claim,
+          claim: claimNow.current,
           onProgress: (done, total, left) => setRun({ kind: 'add', done, total, left }),
         })
         if (r.end === 'offline') {
@@ -120,7 +123,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         setRun(null)
       }
     },
-    [client, session, sync, claim],
+    [client, session, sync],
   )
 
   const startAdding = useCallback(

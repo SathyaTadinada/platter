@@ -7,6 +7,7 @@ import { formatBarcodeInput } from '../../lib/barcode'
 
 const STATUS: Partial<Record<QueueItem['status'], string>> = {
   pending: 'Looking it up…',
+  looking: 'Looking it up…',
   choose: 'More than one match',
   notfound: 'Not found on Discogs',
   ready: 'Ready to add',
@@ -43,7 +44,7 @@ export function LastScanned() {
         <img src={last.release.thumb} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
       ) : (
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-400 dark:bg-stone-800">
-          <Disc3 size={20} aria-hidden className={last.status === 'pending' ? 'animate-spin' : ''} />
+          <Disc3 size={20} aria-hidden className={last.status === 'pending' || last.status === 'looking' ? 'animate-spin' : ''} />
         </span>
       )}
       <div className="min-w-0 flex-1">

@@ -32,6 +32,22 @@ describe('restoring a backup', () => {
     expect(await db.plays.count()).toBe(1)
   })
 
+  it("leaves out this device's own notes, from older backups too", async () => {
+    await db.settings.bulkPut([
+      { key: 'cloudCursor', value: 5 },
+      { key: 'fieldMap', value: {} },
+    ])
+    expect((await exportLocalData()).tables.settings).toEqual([{ key: 'fieldMap', value: {} }])
+    const settings = [
+      { key: 'cloudCursor', value: 900 },
+      { key: 'batchAddJob', value: { folderId: 1 } },
+      { key: 'stylus', value: { hours: 3 } },
+    ]
+    expect(await importLocalData({ app: 'platter', version: 1, exportedAt: '', tables: { settings } })).toBe(1)
+    expect((await db.settings.get('cloudCursor'))?.value).toBe(5)
+    expect(await db.settings.get('batchAddJob')).toBeUndefined()
+  })
+
   it('round-trips through an export', async () => {
     await db.plays.add(play(1, 10, 1000))
     await db.settings.put({ key: 'stylus', value: { hours: 3 } })

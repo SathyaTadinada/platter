@@ -7,7 +7,7 @@ import { finishOAuth } from './auth/oauthFlow'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { BottomNav, SideNav } from './components/Nav'
 import { StatusBar } from './components/StatusBar'
-import { Toaster } from './components/Toaster'
+import { toast, Toaster } from './components/Toaster'
 import { SignInAgain } from './components/SignInAgain'
 import { pruneCache } from './db/cache'
 import type { Session } from './db/db'
@@ -60,6 +60,7 @@ async function start(): Promise<Ready> {
   pruneCache().catch(() => {})
   // hourly too, so photos and prices don't outstay six hours in an app left open
   setInterval(() => pruneCache().catch(() => {}), 60 * 60 * 1000)
+  let error: string | undefined
   // Discogs sends people back here after they approve Platter
   if (location.pathname === '/auth/callback') {
     try {
@@ -68,8 +69,9 @@ async function start(): Promise<Ready> {
       history.replaceState(null, '', '/')
       return { state: 'ready', session }
     } catch (e) {
+      // logging in again didn't work, but whoever was signed in still is
       history.replaceState(null, '', '/')
-      return { state: 'ready', session: null, error: (e as Error).message }
+      error = (e as Error).message
     }
   }
   const session = (await loadSession()) ?? null
@@ -80,7 +82,8 @@ async function start(): Promise<Ready> {
     history.replaceState(null, '', '/')
     return { state: 'ready', session: await enterDemo() }
   }
-  return { state: 'ready', session }
+  if (session && error) toast(error, { tone: 'error' })
+  return { state: 'ready', session, error }
 }
 
 // module-level so it runs once, even if the component mounts twice
@@ -118,7 +121,6 @@ function Routes({ error }: { error?: string }) {
       <Suspense fallback={<Spinner />}>
         <Switch>
           <Route path="/about" component={About} />
-          {/* a profile is for anyone with the link, signed in or not */}
           {/* a record opened from someone's profile, read-only */}
           <Route path="/release/:id">
             {(p) => (
@@ -129,6 +131,7 @@ function Routes({ error }: { error?: string }) {
               </CloudProvider>
             )}
           </Route>
+          {/* a profile is for anyone with the link, signed in or not */}
           <Route path="/u/:username/people">
             {(p) => (
               <CloudProvider>

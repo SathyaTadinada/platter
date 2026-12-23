@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { Cover } from '../../components/Cover'
 import { Sheet } from '../../components/Sheet'
-import { List } from '../../components/ui'
+import { List, SearchField } from '../../components/ui'
 import { db } from '../../db/db'
 import type { Pinned } from '../../lib/cloud'
+import { matchesText, wordsOf } from '../../lib/library'
 
 const SHOWN = 60
 
@@ -13,24 +13,13 @@ const SHOWN = 60
 export function PinSheet({ onPick, onClose }: { onPick: (record: Pinned) => void; onClose: () => void }) {
   const [q, setQ] = useState('')
   const records = useLiveQuery(() => db.collection.orderBy('dateAdded').reverse().toArray(), [])
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const found = (records ?? []).filter((r) => words.every((w) => `${r.title} ${r.artist}`.toLowerCase().includes(w)))
+  const words = wordsOf(q)
+  const found = (records ?? []).filter((r) => matchesText(r, words))
 
   return (
     <Sheet title="Pin a record" width="md" bodyClassName="p-4" onClose={onClose}>
       <div className="space-y-3">
-        <label className="relative block">
-          <span className="sr-only">Find a record</span>
-          <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" aria-hidden />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Find a record"
-            autoComplete="off"
-            className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pr-3 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden"
-          />
-        </label>
+        <SearchField label="Find a record" placeholder="Find a record" value={q} onChange={setQ} />
         <List>
           {found.slice(0, SHOWN).map((r) => (
             <li key={r.instanceId}>

@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react'
-import { addToFolder, editInstance, getFolders, setFieldValue } from '../api/discogs/endpoints'
+import { useEffect, useRef, useState } from 'react'
+import { addToFolder, editInstance, setFieldValue } from '../api/discogs/endpoints'
 import type { Folder, Release } from '../api/discogs/types'
 import { db, getSetting, setSetting } from '../db/db'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
-import { useAsync } from '../hooks/useAsync'
 import { useFieldMatches, useFieldSuggestions } from '../hooks/useFields'
 import type { FieldKey } from '../lib/fields'
 import { itemFromRelease } from '../lib/library'
@@ -18,7 +17,6 @@ import { Button, List, Notice, Switch, ToggleChip } from './ui'
 
 export type Added = { folder: string; instanceId: number; problems: string[] }
 
-// play fields start empty; they're filled in by logging plays
 // plays come from logging them, and a record being added isn't lent out yet
 const SKIP: FieldKey[] = ['playCount', 'lastPlayed', 'lentTo']
 
@@ -84,13 +82,11 @@ export function AddForm({
   const all = options.length > 0 && options.every((o) => picked.has(o.key))
   const fields = (meta.data?.fields ?? []).filter((f) => !SKIP.includes(keyOf(f.id)!))
 
-  const folders = useAsync(async () => {
-    const r = await getFolders(client, username)
-    const list = r.folders.filter((f) => f.id !== 0) // "All" can't be added to
-    setFolderId((f) => f ?? pickDefaultFolder(list, undefined))
-    getSetting<number>('lastFolderId').then((last) => setFolderId((f) => pickDefaultFolder(list, last) ?? f))
-    return list
-  }, [client, username])
+  const folders = meta.data?.folders
+  useEffect(() => {
+    if (!folders || folderId) return
+    getSetting<number>('lastFolderId').then((last) => setFolderId((f) => f ?? pickDefaultFolder(folders, last)))
+  }, [folders, folderId])
 
   async function add() {
     if (!folderId) return
@@ -124,7 +120,7 @@ export function AddForm({
       }
       await db.collection.put({ ...itemFromRelease(release, instance_id, folderId), fields: saved, rating: rated })
       await setSetting('lastFolderId', folderId)
-      onAdded({ folder: folders.data?.find((f) => f.id === folderId)?.name ?? 'your collection', instanceId: instance_id, problems })
+      onAdded({ folder: folders?.find((f) => f.id === folderId)?.name ?? 'your collection', instanceId: instance_id, problems })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -171,10 +167,9 @@ export function AddForm({
     <Row label="Crate">
       <CrateSelect
         value={folderId}
-        folders={folders.data ?? []}
+        folders={folders ?? []}
         onChange={setFolderId}
-        onCreated={folders.reload}
-        disabled={!folders.data}
+        disabled={!folders}
         className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
       />
     </Row>
@@ -237,7 +232,7 @@ export function AddForm({
             : 'space-y-3'
         }
       >
-        {(error || folders.error) && <Notice tone="error">{error ?? folders.error?.message}</Notice>}
+        {(error || meta.error) && <Notice tone="error">{error ?? meta.error?.message}</Notice>}
         <Button className="w-full" onClick={add} disabled={busy || !folderId}>
           {busy ? 'Adding…' : 'Add to collection'}
         </Button>

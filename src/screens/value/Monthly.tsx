@@ -22,7 +22,9 @@ export function Monthly({
   const canSpend = paidField !== undefined
   // start on records added when there's nothing to add up yet
   const anySpent = canSpend && items.some((i) => parseMoney(i.fields[paidField]) !== undefined)
-  const [show, setShow] = useState<'spent' | 'added'>(anySpent ? 'spent' : 'added')
+  // until one is picked: what was spent, once the fields are in and say something was
+  const [picked, setPicked] = useState<'spent' | 'added' | null>(null)
+  const show = picked ?? (anySpent ? 'spent' : 'added')
   const rows =
     show === 'spent' && paidField !== undefined
       ? items.flatMap((i) => {
@@ -50,7 +52,7 @@ export function Monthly({
             { value: 'added', label: 'Added' },
           ]}
           value={show}
-          onChange={setShow}
+          onChange={setPicked}
         />
       )}
       <p className="mb-3 text-sm">

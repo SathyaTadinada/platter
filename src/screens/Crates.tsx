@@ -1,3 +1,4 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
@@ -5,9 +6,11 @@ import { deleteFolder, renameFolder } from '../api/discogs/endpoints'
 import type { Folder } from '../api/discogs/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { NewCrateDialog } from '../components/CrateSelect'
-import { Button, IconButton, List, Notice, Screen, Spinner } from '../components/ui'
+import { Button, IconButton, List, LoadError, Notice, Screen, Spinner } from '../components/ui'
+import { db } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
+import { plural } from '../lib/format'
 
 const UNCATEGORIZED = 1 // Discogs' built-in folder; it can't be renamed or deleted
 
@@ -18,6 +21,7 @@ export function Crates() {
   const [editing, setEditing] = useState<number | null>(null)
   const [name, setName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<Folder | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function run(fn: () => Promise<unknown>) {
@@ -30,7 +34,20 @@ export function Crates() {
     }
   }
 
-  const folders = meta.data?.folders ?? []
+  async function remove(f: Folder) {
+    setDeleting(true)
+    await run(() => deleteFolder(client, username, f.id))
+    setDeleting(false)
+    setConfirmDelete(null)
+  }
+
+  // counted here, so records just added or moved are in
+  const counts = useLiveQuery(async () => {
+    const n = new Map<number, number>()
+    for (const { folderId } of await db.collection.toArray()) n.set(folderId, (n.get(folderId) ?? 0) + 1)
+    return n
+  }, [])
+  const folders = (meta.data?.folders ?? []).map((f) => ({ ...f, count: counts ? (counts.get(f.id) ?? 0) : f.count }))
 
   return (
     <Screen
@@ -44,6 +61,7 @@ export function Crates() {
       }
     >
       {meta.loading && !meta.data && <Spinner />}
+      {meta.error && <LoadError error={meta.error} onRetry={meta.reload} />}
       {error && (
         <div className="mb-4">
           <Notice tone="error">{error}</Notice>
@@ -85,9 +103,7 @@ export function Crates() {
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{f.name}</span>
-                    <span className="text-sm text-stone-500">
-                      {f.count} record{f.count === 1 ? '' : 's'}
-                    </span>
+                    <span className="text-sm text-stone-500">{plural(f.count, 'record')}</span>
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-stone-400" aria-hidden />
                 </Link>
@@ -116,14 +132,14 @@ export function Crates() {
       {confirmDelete &&
         (confirmDelete.count > 0 ? (
           <ConfirmDialog title={`${confirmDelete.name} isn’t empty`} onCancel={() => setConfirmDelete(null)}>
-            Move its {confirmDelete.count} record{confirmDelete.count === 1 ? '' : 's'} to another crate first. Discogs can only delete
-            empty crates.
+            Move its {plural(confirmDelete.count, 'record')} to another crate first. Discogs can only delete empty crates.
           </ConfirmDialog>
         ) : (
           <ConfirmDialog
             title={`Delete ${confirmDelete.name}?`}
             action="Delete"
-            onConfirm={() => run(() => deleteFolder(client, username, confirmDelete.id)).then(() => setConfirmDelete(null))}
+            busy={deleting ? 'Deleting…' : null}
+            onConfirm={() => remove(confirmDelete)}
             onCancel={() => setConfirmDelete(null)}
           />
         ))}

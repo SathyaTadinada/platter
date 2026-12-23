@@ -1,6 +1,17 @@
 import { backLabel, backTarget, rememberTitle, subscribeNav } from '../lib/nav'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink as ExternalIcon, Info, Plus, TriangleAlert } from 'lucide-react'
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink as ExternalIcon,
+  Info,
+  Plus,
+  Search,
+  TriangleAlert,
+  X,
+} from 'lucide-react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { Link, useLocation } from 'wouter'
 
@@ -46,6 +57,63 @@ const tones: Record<Tone, string> = {
   warn: 'bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
   success: 'bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
   error: 'bg-red-50 text-red-900 dark:bg-red-950/60 dark:text-red-200',
+}
+
+// Something a page needs didn't load
+export function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <div className="space-y-3">
+      <Notice tone="error">{error.message}</Notice>
+      <Button variant="secondary" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
+// Filters what's on the page as you type. The browser's own clear button is swapped for one that looks
+// the same everywhere.
+export function SearchField({
+  label,
+  value,
+  onChange,
+  className = '',
+  tall,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+  label: string
+  value: string
+  onChange: (text: string) => void
+  tall?: boolean
+}) {
+  return (
+    <label className={`relative block ${className}`}>
+      <span className="sr-only">{label}</span>
+      <Search
+        size={18}
+        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-stone-500 ${tall ? 'left-3.5' : 'left-3'}`}
+        aria-hidden
+      />
+      <input
+        type="search"
+        autoComplete="off"
+        {...props}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`w-full rounded-xl border border-stone-300 bg-white pr-10 pl-10 text-base dark:border-stone-700 dark:bg-stone-900 [&::-webkit-search-cancel-button]:hidden ${tall ? 'min-h-12' : 'min-h-11'}`}
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange('')}
+          className="absolute top-1/2 right-2 -translate-y-1/2 p-1.5 text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+        >
+          <X size={18} />
+        </button>
+      )}
+    </label>
+  )
 }
 
 export function Notice({ tone = 'info', children }: { tone?: Tone; children: ReactNode }) {
