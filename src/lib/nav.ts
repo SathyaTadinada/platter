@@ -255,6 +255,9 @@ export const savedScroll = () => scrolls.get(currentKey()) ?? 0
 
 const scroller = () => document.querySelector('main')
 
+// Smooth for a tap that asks to go up, unless the device asks for less motion
+export const glide = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+
 // For when a page starts showing something else: another sort, a search, a different view
 export const toTop = () => scroller()?.scrollTo(0, 0)
 
@@ -265,7 +268,7 @@ export const onRoot = (section: Section, path: string) => path === ROOTS[section
 // in. It has to happen during the tap, or iOS won't open the keyboard.
 export function tabAgain() {
   const el = scroller()
-  el?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  el?.scrollTo({ top: 0, behavior: glide() })
   el?.querySelector<HTMLElement>('[data-tab-focus]')?.focus({ preventScroll: true })
 }
 

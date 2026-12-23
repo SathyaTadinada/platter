@@ -134,7 +134,7 @@ export function Profile({ username }: { username: string }) {
   }, [load, section])
 
   function show(next: ProfileSection) {
-    if (next === section) return
+    if (next === section) return tabs.toStart(true)
     kept.current = null
     setSection(next)
     setLoaded(null)
