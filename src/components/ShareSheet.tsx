@@ -69,7 +69,7 @@ export function ShareSheet({ card, name, onClose }: { card?: ShareCard; name: st
     try {
       await navigator.share({ files: [image.file] })
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') toast("Couldn't share that", { tone: 'error' })
+      if ((e as Error).name !== 'AbortError') toast('Couldn’t share that', { tone: 'error' })
     }
   }
 

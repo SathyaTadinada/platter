@@ -68,7 +68,7 @@ export function RecordLayout({
       ) : loading ? (
         <Spinner label="Loading tracklist" />
       ) : (
-        <p className="text-sm text-stone-500">Tracklist isn't available right now.</p>
+        <p className="text-sm text-stone-500">Tracklist isn’t available right now.</p>
       )}
     </Section>
   )

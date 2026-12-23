@@ -35,7 +35,7 @@ export function Setup() {
     <Screen title="Collection fields" back={back}>
       <Section>
         <p className="text-stone-600 dark:text-stone-400">
-          Platter saves details like price and location to your Discogs custom fields. Fields can only be added on the Discogs website.
+          Platter saves price, location, and other details in custom fields on Discogs. You can only add fields on the Discogs website.
         </p>
       </Section>
 
@@ -54,9 +54,11 @@ export function Setup() {
                   Open <ExternalLink href={FIELDS_SETTINGS_URL}>Discogs collection settings</ExternalLink>
                 </li>
                 <li>
-                  Use <b>Add Field</b> for each one below, with the name and type shown. Leave <b>Make Public</b> off.
+                  Use <b>Add Field</b> for each one below, with the name and type shown. Leave <b>Make Public</b> off to keep them private.
                 </li>
-                <li>Save, then come back here and check again.</li>
+                <li>
+                  Save, then come back and tap <b>Check again</b>.
+                </li>
               </ol>
               <Button variant="secondary" className="w-full" onClick={state.reload} disabled={state.loading}>
                 {state.loading ? 'Checking…' : 'Check again'}
@@ -117,13 +119,13 @@ function FieldRow({
           </p>
           <p className="text-sm text-stone-600 dark:text-stone-400">{spec.why}</p>
           {field && source === 'name' && field.name !== spec.name && (
-            <p className="text-sm text-stone-500">Using your field "{field.name}".</p>
+            <p className="text-sm text-stone-500">Using your field “{field.name}”.</p>
           )}
           {!field && source === 'none' && <p className="text-sm text-stone-500">{spec.setup}</p>}
           {!field && source === 'manual' && <p className="text-sm text-stone-500">Turned off.</p>}
           {wrongType && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              This field is a {field.type === 'dropdown' ? 'Dropdown' : 'Text Area'}; Platter expects a{' '}
+              This is a {field.type === 'dropdown' ? 'Dropdown' : 'Text Area'} field. It should be a{' '}
               {spec.type === 'dropdown' ? 'Dropdown' : 'Text Area'}.
             </p>
           )}
@@ -137,10 +139,10 @@ function FieldRow({
               <option value="auto">Match by name</option>
               {fields.map((f) => (
                 <option key={f.id} value={f.id}>
-                  Use "{f.name}"
+                  Use “{f.name}”
                 </option>
               ))}
-              <option value="off">Don't use</option>
+              <option value="off">Don’t use</option>
             </select>
           </label>
         </div>

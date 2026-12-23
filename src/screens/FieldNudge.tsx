@@ -26,7 +26,7 @@ export function FieldNudge({ className = '' }: { className?: string }) {
   return (
     <Card className={`flex items-center justify-between gap-3 py-3 ${className}`}>
       <p className="text-sm">
-        {missing} collection field{missing > 1 ? 's' : ''} not set up yet.
+        {missing} collection field{missing > 1 ? 's' : ''} not set up
       </p>
       <span className="flex shrink-0 items-center gap-1">
         <Link href="/setup" className="text-sm font-semibold underline">

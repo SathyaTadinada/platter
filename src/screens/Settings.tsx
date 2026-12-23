@@ -127,7 +127,7 @@ export function Settings() {
       const n = await importLocalData(JSON.parse(await file.text()))
       setMessage({ tone: 'success', text: `Imported ${plural(n, 'item')}.` })
     } catch (e) {
-      setMessage({ tone: 'error', text: e instanceof SyntaxError ? "That file isn't valid JSON." : (e as Error).message })
+      setMessage({ tone: 'error', text: e instanceof SyntaxError ? 'Platter can’t read that file.' : (e as Error).message })
     }
   }
 
@@ -148,10 +148,10 @@ export function Settings() {
           <div className="space-y-4">
             <p>
               {cloud.enabled
-                ? 'This browser is cleared and stops syncing. Your synced data stays on Platter’s server.'
-                : 'Your plays and other Platter data on this device get deleted. Nothing changes on Discogs.'}
+                ? 'This clears Platter’s data from this browser. Your synced data stays in your Platter account.'
+                : 'This deletes your plays and other Platter data from this browser. Your Discogs collection stays the same.'}
             </p>
-            {unsent && <Notice tone="error">Your latest changes couldn’t be synced, so signing out now loses them.</Notice>}
+            {unsent && <Notice tone="error">Your latest changes couldn’t be synced. If you sign out now, you’ll lose them.</Notice>}
             {onlyHere && (
               <Button
                 variant="secondary"

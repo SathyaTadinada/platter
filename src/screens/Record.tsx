@@ -66,7 +66,7 @@ export function Record({ id }: { id: string }) {
   if (!item) {
     return (
       <Screen title="Not found" back={back}>
-        <Notice tone="info">This record isn't in your collection anymore.</Notice>
+        <Notice tone="info">This record isn’t in your collection anymore.</Notice>
       </Screen>
     )
   }

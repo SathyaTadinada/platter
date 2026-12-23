@@ -17,7 +17,7 @@ export function ListenBrainz() {
     setError(null)
     try {
       const r = await validateToken(token.trim())
-      if (!r.valid || !r.user) setError("ListenBrainz didn't accept that token.")
+      if (!r.valid || !r.user) setError('ListenBrainz didn’t accept that token.')
       else await setSetting(LISTENBRAINZ_KEY, { token: token.trim(), user: r.user, enabled: true } satisfies ListenBrainzSettings)
     } catch (err) {
       setError((err as Error).message)

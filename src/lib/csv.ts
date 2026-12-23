@@ -67,7 +67,7 @@ export function parseDiscogsExport(text: string): ParsedImport {
   if (!head) throw new Error('That file is empty.')
   const col = (...names: string[]) => head.findIndex((h) => names.includes(norm(h)))
   const idCol = col('release_id', 'release id', 'releaseid')
-  if (idCol < 0) throw new Error('No release_id column. Export your collection from Discogs (Collection, then Export) and use that file.')
+  if (idCol < 0) throw new Error('That isn’t a Discogs export.')
 
   const c = {
     artist: col('artist'),

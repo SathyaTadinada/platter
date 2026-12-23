@@ -90,7 +90,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
   async function save() {
     setError(null)
     const texts = [editing.bio, editing.location, editing.pronouns, ...Object.values(editing.setup)]
-    if (texts.some((t) => t && hasLink(t))) return setError('Links can’t go in your bio or setup. Add them under Links instead.')
+    if (texts.some((t) => t && hasLink(t))) return setError('Links can only go in the Links section.')
     const links: Record<string, string> = {}
     for (const [s, raw] of Object.entries(editing.links) as [LinkService, string][]) {
       const handle = handleFrom(s, raw ?? '')

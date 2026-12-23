@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { DiscogsError } from '../api/discogs/client'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
 import { Button, Card, ExternalLink, Notice } from '../components/ui'
 import { useSession } from '../hooks/session'
-import { signInWithToken } from '../lib/signIn'
+import { signInWithToken, tokenProblem } from '../lib/signIn'
 
 export function Welcome({ error }: { error?: string }) {
   const [useToken, setUseToken] = useState(false)
@@ -48,9 +47,7 @@ export function Welcome({ error }: { error?: string }) {
           <Disc3 size={56} strokeWidth={1.5} className="text-accent" aria-hidden />
           <h1 className="mt-4 text-4xl font-bold tracking-tight">Platter</h1>
           <p className="mt-2 text-stone-500">Scan your records into Discogs.</p>
-          <p className="mt-4 text-sm text-stone-500">
-            It also keeps track of what they’re worth and how often you play them, and gives you a profile to share with friends.
-          </p>
+          <p className="mt-4 text-sm text-stone-500">See what they’re worth, log what you play, and share your collection.</p>
 
           <div className="mt-10 w-full space-y-3 text-left">
             {(startError ?? error) && <Notice tone="error">{startError ?? error}</Notice>}
@@ -132,11 +129,7 @@ function TokenForm({ onCancel }: { onCancel: () => void }) {
       navigate('/', { replace: true })
       setSession(session)
     } catch (err) {
-      setError(
-        err instanceof DiscogsError && err.status === 401
-          ? "Discogs didn't accept that token. Check you copied all of it."
-          : (err as Error).message,
-      )
+      setError(tokenProblem(err))
     } finally {
       setBusy(false)
     }
@@ -176,7 +169,7 @@ function TokenForm({ onCancel }: { onCancel: () => void }) {
           </Button>
         </div>
       </form>
-      <p className="text-xs text-stone-500">The token stays on this device. Deleting it on Discogs signs Platter out.</p>
+      <p className="text-xs text-stone-500">The token is saved only on this device. Delete it on Discogs to cut off access.</p>
     </Card>
   )
 }

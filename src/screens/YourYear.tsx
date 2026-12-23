@@ -98,7 +98,7 @@ function Review({ r, currency, username }: { r: YearReview; currency: string; us
     return (
       <Card className="max-w-xl">
         <p className="font-semibold">Nothing in {year} yet</p>
-        <p className="mt-1 text-sm text-stone-500">Records you add and plays you log this year show up here.</p>
+        <p className="mt-1 text-sm text-stone-500">Add a record or log a play to get started.</p>
       </Card>
     )
   }

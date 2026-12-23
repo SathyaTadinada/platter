@@ -34,7 +34,7 @@ export function PaidVsNow({
           {fields === 'loading' ? (
             <p className="h-12 animate-pulse rounded-lg bg-stone-200 dark:bg-stone-800" />
           ) : (
-            <p className="text-sm text-stone-500">Couldn't get your collection fields from Discogs right now.</p>
+            <p className="text-sm text-stone-500">Couldn’t get your collection fields from Discogs right now.</p>
           )}
         </Card>
       </Section>

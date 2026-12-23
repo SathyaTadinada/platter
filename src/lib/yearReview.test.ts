@@ -103,7 +103,7 @@ describe('yearCard', () => {
   it('leads with plays and lists what stood out', () => {
     const r = yearReview(2026, items, plays, lengths)
     const card = yearCard('sam', r, '$45', new Date('2026-10-24T12:00'))
-    expect(card).toMatchObject({ heading: "sam's 2026 so far", count: 5, unit: 'plays' })
+    expect(card).toMatchObject({ heading: 'sam’s 2026 so far', count: 5, unit: 'plays' })
     expect(card.rows).toEqual([
       ['Listened for', '4 hours'],
       ['Most played', '1', 'Bowie · 2 plays'],
@@ -113,6 +113,6 @@ describe('yearCard', () => {
 
   it('leads with records added in a year with no plays', () => {
     const card = yearCard('sam', yearReview(2025, items, [], lengths), undefined, new Date('2026-10-24T12:00'))
-    expect(card).toMatchObject({ heading: "sam's 2025", count: 1, unit: 'record added' })
+    expect(card).toMatchObject({ heading: 'sam’s 2025', count: 1, unit: 'record added' })
   })
 })

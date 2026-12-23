@@ -17,7 +17,7 @@ export function ShareButton({ url, title }: { url: string; title: string }) {
       await navigator.clipboard.writeText(url)
       toast('Link copied', { tone: 'success' })
     } catch {
-      toast("Couldn't copy the link", { tone: 'error' })
+      toast('Couldn’t copy the link', { tone: 'error' })
     }
   }
   return (

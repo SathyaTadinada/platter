@@ -201,10 +201,10 @@ export function Admin() {
           onCancel={() => setConfirming(null)}
         >
           {confirming.what === 'clear'
-            ? 'Removes their password and passkeys and signs out all their devices. Logging in with Discogs still gets them back in.'
+            ? 'This removes their password and passkeys and signs out all their devices. They can still get back in with Discogs.'
             : confirming.what === 'about'
               ? 'The rest of their profile stays as it is.'
-              : 'Deletes everything they have on Platter’s server, right away.'}
+              : 'This deletes everything they have on Platter’s server right away.'}
         </ConfirmDialog>
       )}
       {opened && (

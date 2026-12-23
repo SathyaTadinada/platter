@@ -144,7 +144,7 @@ function Playing({ barcode }: { barcode: string }) {
       setAddedTo(folders.find((f) => f.id === folderId)?.name ?? 'your collection')
       await play(added)
     } catch (e) {
-      setError(`Couldn't add it: ${(e as Error).message}`)
+      setError(`Couldn’t add it: ${(e as Error).message}`)
     } finally {
       setAdding(null)
     }
@@ -206,7 +206,7 @@ function Playing({ barcode }: { barcode: string }) {
     body = (
       <Layout cover={copies[0]} title={copies[0].title} artist={copies[0].artist} status="You have more than one copy">
         <div className="mt-6">
-          <Section title="Which one's on?">
+          <Section title="Which one’s on?">
             <ul className={statList}>
               {copies.map((c) => (
                 <li key={c.instanceId}>
@@ -302,7 +302,7 @@ function Playing({ barcode }: { barcode: string }) {
   } else {
     body = (
       <div className="max-w-md space-y-4">
-        <Notice tone="info">Discogs doesn't know the barcode {formatBarcodeInput(barcode)}.</Notice>
+        <Notice tone="info">Discogs doesn’t know the barcode {formatBarcodeInput(barcode)}.</Notice>
         <div className="grid grid-cols-2 gap-2">
           <Link href={`/results?barcode=${barcode}`} className={buttonClass('secondary')}>
             Look it up

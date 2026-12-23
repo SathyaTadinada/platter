@@ -62,7 +62,7 @@ export function DetailsSheet({
         </FieldRow>
       </List>
       <MetadataForm value={meta} onChange={setMeta} matches={matches} />
-      {sharedText && <p className="text-xs text-stone-500">Batch values: {sharedText}. Anything entered here replaces them.</p>}
+      {sharedText && <p className="text-xs text-stone-500">Batch details: {sharedText}. Anything you enter here is used instead.</p>}
     </Sheet>
   )
 }

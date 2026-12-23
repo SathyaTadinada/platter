@@ -65,7 +65,7 @@ export function InstallHint() {
         <>
           <p className="text-sm text-stone-600 dark:text-stone-400">
             Tap <Share className="inline align-text-bottom" size={16} aria-label="Share" />, then <b>Add to Home Screen</b>. Otherwise iOS
-            may clear Platter's data if you don't open it for a while, which signs you out.
+            may clear Platter’s data and sign you out if you don’t open it for a while.
           </p>
         </>
       ) : (

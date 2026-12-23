@@ -33,7 +33,7 @@ const sameness: Partial<Record<(typeof TABLES)[number], (r: Row) => string[]>> =
 export async function importLocalData(file: unknown): Promise<number> {
   const f = file as Partial<ExportFile>
   if (f?.app !== 'platter' || f.version !== 1 || typeof f.tables !== 'object') {
-    throw new Error("This doesn't look like a Platter export.")
+    throw new Error('That isn’t a Platter backup.')
   }
   let count = 0
   await db.transaction(

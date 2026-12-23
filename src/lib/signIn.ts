@@ -19,6 +19,10 @@ export async function signInWithToken(token: string): Promise<Session> {
   return save({ kind: 'token', token, username: me.username, userId: me.id })
 }
 
+// What to say when a token doesn't get in
+export const tokenProblem = (e: unknown) =>
+  e instanceof DiscogsError && e.status === 401 ? 'Discogs didn’t accept that token. Make sure you copied all of it.' : (e as Error).message
+
 export async function signInWithOAuth(token: string, secret: string): Promise<Session> {
   const me = await getIdentity(new DiscogsClient(oauthAuth(token, secret, pending)))
   return save({ kind: 'oauth', token, secret, username: me.username, userId: me.id })

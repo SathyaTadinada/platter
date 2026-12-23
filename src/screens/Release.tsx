@@ -86,7 +86,7 @@ export function Release({ id }: { id: string }) {
   if (!r) {
     return (
       <Screen title="Release" back={back}>
-        <Notice tone="error">{release.error?.message ?? "Couldn't load this release."}</Notice>
+        <Notice tone="error">{release.error?.message ?? 'Couldn’t load this release.'}</Notice>
       </Screen>
     )
   }
@@ -103,7 +103,7 @@ export function Release({ id }: { id: string }) {
 
   // once it's yours, this becomes your record's own page, in place
   function added(a: Added) {
-    toast(a.problems.length ? `Added to ${a.folder}. Some details didn't save: ${sentences(a.problems)}` : `Added to ${a.folder}`, {
+    toast(a.problems.length ? `Added to ${a.folder}. Some details didn’t save: ${sentences(a.problems)}` : `Added to ${a.folder}`, {
       tone: a.problems.length ? 'error' : 'success',
       // straight back to the camera, for someone going through a stack of records
       action: fromScan ? { label: 'Scan next', onClick: () => navigate('/scan') } : undefined,
@@ -190,7 +190,7 @@ export function Release({ id }: { id: string }) {
         )}
         <Section title="Market">
           {digital ? (
-            <p className="px-1 text-sm text-stone-500">Digital releases can't be sold on Discogs.</p>
+            <p className="px-1 text-sm text-stone-500">Digital releases can’t be sold on Discogs.</p>
           ) : (
             <MarketPrice releaseId={releaseId} />
           )}

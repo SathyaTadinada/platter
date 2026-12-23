@@ -27,7 +27,7 @@ export default defineConfig({
       manifest: {
         name: 'Platter',
         short_name: 'Platter',
-        description: 'A better way to manage your Discogs collection.',
+        description: 'Scan records into your Discogs collection, see what they’re worth, and log what you play.',
         theme_color: '#1c1917',
         background_color: '#1c1917',
         display: 'standalone',

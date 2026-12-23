@@ -231,7 +231,7 @@ export function Scan() {
                     </>
                   ) : (
                     <>
-                      <p className="font-medium">Couldn't find a barcode</p>
+                      <p className="font-medium">Couldn’t find a barcode</p>
                       <p className="text-sm text-white/80">Get closer so it fills the frame, or type it in.</p>
                       <Button variant="secondary" onClick={() => setStill(null)}>
                         {on ? 'Back to camera' : 'OK'}

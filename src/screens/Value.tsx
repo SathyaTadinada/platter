@@ -62,7 +62,7 @@ export function ValueStats() {
           {series.length >= 2 ? (
             <OverTime series={series} money={(n) => money(n, true)} />
           ) : (
-            <p className="text-sm text-stone-500">Platter saves the value each day you open it, so this fills in after a couple of days.</p>
+            <p className="text-sm text-stone-500">This starts once you’ve opened Platter on two different days.</p>
           )}
         </Card>
       </Section>
@@ -131,7 +131,7 @@ export function ValueStats() {
         ) : current.loading ? (
           <p className="mt-1 h-10 w-40 animate-pulse rounded-lg bg-stone-200 dark:bg-stone-800" />
         ) : (
-          <p className="mt-1 text-sm">Couldn't get this from Discogs right now.</p>
+          <p className="mt-1 text-sm">Couldn’t get this from Discogs right now.</p>
         )}
       </div>
     </Section>

@@ -95,7 +95,7 @@ function ShopRow({ barcode }: { barcode: string }) {
       <li className={row}>
         <Cover size="size-14" />
         <span className="min-w-0 flex-1 text-sm">
-          <span className="block font-medium">Couldn't look it up</span>
+          <span className="block font-medium">Couldn’t look it up</span>
           <span className="block truncate text-stone-500">{lookup.error.message}</span>
         </span>
         <button type="button" onClick={lookup.reload} className="shrink-0 text-sm font-semibold">

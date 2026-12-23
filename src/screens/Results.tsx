@@ -166,7 +166,7 @@ export function Results() {
           <button type="button" onClick={() => leave()} className="font-semibold underline underline-offset-2">
             Log in
           </button>{' '}
-          to see more.
+          to search all of Discogs.
         </Notice>
       ) : (
         <>
@@ -262,7 +262,7 @@ function MbNotice({ mb }: { mb: MbRelease }) {
         onError={(e) => (e.currentTarget.hidden = true)}
       />
       <p className="text-sm text-stone-700 dark:text-stone-300">
-        This barcode isn't on Discogs. Showing results for <b>{mb.artist}</b> – <b>{mb.title}</b>
+        This barcode isn’t on Discogs. Showing results for <b>{mb.artist}</b> – <b>{mb.title}</b>
         {mb.date ? ` (${mb.date.slice(0, 4)})` : ''} from MusicBrainz.
       </p>
     </div>
@@ -276,10 +276,10 @@ function NothingFound({ barcode, mb }: { barcode: string; mb: MbRelease[] }) {
     <div className="space-y-4">
       <Notice tone="info">
         No match on Discogs for {barcode}.
-        {guess ? ` MusicBrainz lists it as ${guess.artist} – ${guess.title}, but that isn't on Discogs either.` : ''}
+        {guess ? ` MusicBrainz lists it as ${guess.artist} – ${guess.title}, but that isn’t on Discogs either.` : ''}
       </Notice>
       <p className="text-sm text-stone-600 dark:text-stone-400">
-        Older records often aren't listed by barcode. Try the catalog number from the spine or label.
+        Try the catalog number on the spine or label. Many older records aren’t listed by barcode.
       </p>
       <div className="grid gap-2">
         <Link href="/search?mode=catno" className={buttonClass('primary')}>

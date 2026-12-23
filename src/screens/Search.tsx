@@ -162,7 +162,7 @@ export function Search() {
                     {spine && (
                       <div className="space-y-1.5">
                         <p className="text-xs text-stone-500">
-                          {spine.length ? 'Found on the spine:' : "Couldn't find a catalog number. Try a closer, straighter photo."}
+                          {spine.length ? 'Found on the spine:' : 'Couldn’t find a catalog number. Try a closer, straighter photo.'}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {spine.map((c) => (

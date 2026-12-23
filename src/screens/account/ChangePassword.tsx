@@ -22,7 +22,7 @@ export function ChangePassword({ first, onClose, onSaved }: { first: boolean; on
       onSaved()
       onClose()
     } catch (e) {
-      setError(explain(e, "This device isn't signed in anymore."))
+      setError(explain(e, 'This device isn’t signed in anymore.'))
     } finally {
       setBusy(false)
     }

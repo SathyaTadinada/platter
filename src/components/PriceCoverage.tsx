@@ -23,7 +23,7 @@ export function PriceCoverage({ items, prices, currency }: { items: LibraryItem[
         <>
           <span className="min-w-0 flex-1">
             {check.error
-              ? `Couldn't get prices: ${check.error}`
+              ? `Couldn’t get prices: ${check.error}`
               : priced
                 ? `Prices for ${priced} of ${ids.length} records.`
                 : 'No prices yet.'}

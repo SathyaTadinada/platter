@@ -30,7 +30,7 @@ export function ReadPhotoButton({
       const { readText } = await import('../ocr/ocr')
       onText(await readText(file, rotations, setStatus))
     } catch {
-      const message = "Couldn't read that photo. Try again, or type it in."
+      const message = 'Couldn’t read that photo. Try again, or type it in.'
       if (compact) toast(message, { tone: 'error' })
       else setError(message)
     } finally {

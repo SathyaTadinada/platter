@@ -65,7 +65,7 @@ describe('parseDiscogsExport', () => {
   })
 
   it('rejects files without release IDs', () => {
-    expect(() => parseDiscogsExport('Artist,Title\nA,B')).toThrow('release_id')
+    expect(() => parseDiscogsExport('Artist,Title\nA,B')).toThrow('That isn’t a Discogs export.')
   })
 })
 

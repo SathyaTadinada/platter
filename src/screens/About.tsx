@@ -9,15 +9,14 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <ShieldCheck size={20} />,
     title: 'No tracking',
-    text: 'No ads or analytics. You only need a Platter account to sync between devices or share a profile.',
+    text: 'No ads or analytics. A Platter account is optional.',
   },
   {
     icon: <Camera size={20} />,
     title: 'Photos',
     text: (
       <>
-        Photos of barcodes, runouts, and spines are read on your device with{' '}
-        <ExternalLink href="https://github.com/zxing-cpp/zxing-cpp">ZXing</ExternalLink> and{' '}
+        Photos are read on your device with <ExternalLink href="https://github.com/zxing-cpp/zxing-cpp">ZXing</ExternalLink> and{' '}
         <ExternalLink href="https://tesseract.projectnaptha.com">Tesseract</ExternalLink>, and are never uploaded.
       </>
     ),
@@ -25,22 +24,22 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <KeyRound size={20} />,
     title: 'Log in with Discogs',
-    text: 'Your Discogs sign-in stays in this browser, and Platter talks to Discogs directly. If you log in with Discogs, Platter’s server signs each request without storing your key or seeing the response. With a Platter account, it also checks who you are once on each new device.',
+    text: 'Your Discogs sign-in is saved only in this browser, and Platter talks to Discogs directly. If you log in with Discogs, Platter’s server signs each request without storing your key or seeing the response. With a Platter account, it also checks who you are once on each new device.',
   },
   {
     icon: <Cloud size={20} />,
     title: 'Platter account',
-    text: 'Create a Platter account to keep your plays, value history, covers, batch, and settings on your other devices, and to share your collection on a profile if you like. It belongs to your Discogs account, so logging in with Discogs gets you back in. It’s off by default.',
+    text: 'An account stores your plays, value history, covers, batch, and settings on Platter’s server so they sync between devices. It also lets you share a profile. To get back in, log in with Discogs.',
   },
   {
     icon: <Plug size={20} />,
     title: 'Other services',
-    text: 'When Discogs doesn’t recognize a barcode, Platter can check MusicBrainz and the Cover Art Archive. Apple, ListenBrainz, and Last.fm are used only when you choose to use them.',
+    text: 'If Discogs doesn’t recognize a barcode, Platter checks MusicBrainz and the Cover Art Archive. It contacts Apple, ListenBrainz, and Last.fm only if you use them.',
   },
   {
     icon: <LogOut size={20} />,
     title: 'Signing out',
-    text: 'Signing out clears this browser. With a Platter account, your data stays in it. Without one, album years, record lengths, and preferences stay unless you delete everything.',
+    text: 'Signing out clears Platter’s data from this browser, except for album years, record lengths, and preferences. You can choose to delete those too. Anything synced stays in your Platter account.',
   },
 ]
 

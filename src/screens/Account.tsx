@@ -89,7 +89,7 @@ function SignedIn() {
     try {
       await task()
     } catch (e) {
-      setError(explain(e, "This device isn't signed in anymore."))
+      setError(explain(e, 'This device isn’t signed in anymore.'))
     }
   }
   const setCategory = (c: Category, on: boolean) =>
@@ -117,7 +117,7 @@ function SignedIn() {
 
   return (
     <>
-      <ProfileArea onError={(e) => setError(explain(e, "This device isn't signed in anymore."))} />
+      <ProfileArea onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
       <div className={columns}>
         {stopping && (
           <ConfirmDialog
@@ -129,7 +129,7 @@ function SignedIn() {
             }}
             onCancel={() => setStopping(null)}
           >
-            They’ll be removed from Platter’s server. Your devices keep their own copies.
+            This deletes the synced copy from Platter’s server. Your devices keep their own copies.
           </ConfirmDialog>
         )}
         {deleting && (
@@ -142,8 +142,7 @@ function SignedIn() {
             }}
             onCancel={() => setDeleting(false)}
           >
-            This deletes your account and everything on Platter’s server, and turns off sync on all your devices. Your devices keep their
-            own copies.
+            This deletes your account, profile, and synced data from Platter’s server. Your devices stop syncing and keep their own copies.
           </ConfirmDialog>
         )}
         {signingOut && (
@@ -201,7 +200,7 @@ function SignedIn() {
         {/* left: what the profile shows, and what this device syncs. Right, sign-in: the ways in and the
             devices that are in */}
         <div>
-          <ProfileShows onError={(e) => setError(explain(e, "This device isn't signed in anymore."))} />
+          <ProfileShows onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
           <Section title="Sync">
             <List>
               <li className="flex min-h-13 items-center gap-3 px-4 py-2.5">
@@ -260,7 +259,7 @@ function SignedIn() {
             <Section>
               <Card>
                 <div className="space-y-3">
-                  <p>Add a passkey as a way in when Discogs can’t be reached.</p>
+                  <p>Add a passkey as another way to sign in to your Platter account.</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       variant="secondary"

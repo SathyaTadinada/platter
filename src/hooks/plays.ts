@@ -65,12 +65,12 @@ export function useLogPlay() {
           action: {
             label: 'Undo',
             onClick: () =>
-              undoPlay(client, username, play, known).catch((e) => toast(`Couldn't undo: ${(e as Error).message}`, { tone: 'error' })),
+              undoPlay(client, username, play, known).catch((e) => toast(`Couldn’t undo: ${(e as Error).message}`, { tone: 'error' })),
           },
         })
         return play
       } catch (e) {
-        toast(`Couldn't log the play: ${(e as Error).message}`, { tone: 'error' })
+        toast(`Couldn’t log the play: ${(e as Error).message}`, { tone: 'error' })
         return null
       } finally {
         setBusy(false)

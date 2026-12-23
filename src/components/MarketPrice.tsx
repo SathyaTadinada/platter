@@ -8,12 +8,12 @@ export function MarketPrice({ releaseId, mediaCondition }: { releaseId: number; 
   const currency = useCurrency()
   const { price, loading, failed } = usePrice(releaseId, currency)
 
-  if (failed) return <p className="px-1 text-sm text-stone-500">Couldn't load prices.</p>
+  if (failed) return <p className="px-1 text-sm text-stone-500">Couldn’t load prices.</p>
   if (loading || !price || !currency) {
     return <div className="h-24 animate-pulse rounded-2xl bg-stone-200/60 dark:bg-stone-800/60" aria-label="Loading prices" />
   }
 
-  if (price.blocked) return <p className="px-1 text-sm text-stone-500">This release can't be sold on Discogs.</p>
+  if (price.blocked) return <p className="px-1 text-sm text-stone-500">This release can’t be sold on Discogs.</p>
 
   const money = (n: number) => formatMoney(n, currency)
   const suggested = mediaCondition ? price.suggested?.[mediaCondition] : undefined
@@ -31,7 +31,7 @@ export function MarketPrice({ releaseId, mediaCondition }: { releaseId: number; 
   if (!selling && grades.length < 2 && suggested === undefined)
     return (
       <p className="px-1 text-sm text-stone-500">
-        Nobody's selling a copy right now.{' '}
+        None for sale right now.{' '}
         <ExternalLink href={`https://www.discogs.com/sell/history/${releaseId}`} className="whitespace-nowrap">
           Sales history on Discogs
         </ExternalLink>

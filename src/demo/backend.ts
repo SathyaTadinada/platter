@@ -205,7 +205,7 @@ async function handle(url: URL, method: string, body: unknown): Promise<Response
   if (m && method === 'POST') {
     const releaseId = Number(m[2])
     const release = catalogRelease(releaseId)
-    if (!release) return json({ message: `Couldn't load release ${releaseId}` }, 404)
+    if (!release) return json({ message: `Couldn’t load release ${releaseId}` }, 404)
     const item: CollectionItem = {
       id: releaseId,
       instance_id: s.nextId++,
@@ -251,7 +251,7 @@ async function handle(url: URL, method: string, body: unknown): Promise<Response
   }
   if (m && method === 'PUT') {
     const release = catalogRelease(Number(m[1]))
-    if (!release) return json({ message: `Couldn't load release ${m[1]}` }, 404)
+    if (!release) return json({ message: `Couldn’t load release ${m[1]}` }, 404)
     const want = { id: Number(m[1]), basic_information: basicInfo(release) } as unknown as WantItem
     s.wants = [...s.wants.filter((w) => w.id !== want.id), want]
     await save(s)

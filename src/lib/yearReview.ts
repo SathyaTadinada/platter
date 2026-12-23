@@ -144,7 +144,7 @@ export function yearCard(user: string, r: YearReview, spent?: string, now = new 
   if (r.added.length) rows.push(['Added', plural(r.added.length, 'record'), spent && `${spent} spent`])
   const played = r.plays > 0
   return {
-    heading: `${user}'s ${r.year}${r.year === now.getFullYear() ? ' so far' : ''}`,
+    heading: `${user}’s ${r.year}${r.year === now.getFullYear() ? ' so far' : ''}`,
     count: played ? r.plays : r.added.length,
     unit: played ? (r.plays === 1 ? 'play' : 'plays') : r.added.length === 1 ? 'record added' : 'records added',
     rows,

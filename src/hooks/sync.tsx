@@ -62,7 +62,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         retry.current = setTimeout(() => document.visibilityState === 'visible' && syncRef.current(), wait)
         // an out-of-date collection says so on its own page; otherwise only say when asked
         if (force && !(await isStale('collectionSyncedAt'))) {
-          toast(`Couldn't update your collection from Discogs. ${message}`, {
+          toast(`Couldn’t update your collection from Discogs. ${message}`, {
             tone: 'error',
             action: { label: 'Try again', onClick: () => syncRef.current(true) },
           })

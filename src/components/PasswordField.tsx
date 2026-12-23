@@ -101,7 +101,7 @@ export function NewPassword({
         </div>
       </div>
       <PasswordInput label="Confirm password" value={confirm} onChange={onConfirmChange} autoComplete="new-password" invalid={mismatch} />
-      {mismatch && <p className="text-sm text-red-700 dark:text-red-400">Passwords don't match.</p>}
+      {mismatch && <p className="text-sm text-red-700 dark:text-red-400">Passwords don’t match.</p>}
     </div>
   )
 }

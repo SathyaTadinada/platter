@@ -397,7 +397,7 @@ export function Collection() {
     ) : (
       <div className="space-y-3 py-6">
         <Notice tone={sync.error ? 'error' : 'info'}>
-          {sync.error ? `Couldn't update your collection: ${sync.error}` : 'Your collection is out of date.'}
+          {sync.error ? `Couldn’t update your collection: ${sync.error}` : 'Your collection is out of date.'}
         </Notice>
         <Button onClick={() => sync.refresh()}>Refresh now</Button>
       </div>

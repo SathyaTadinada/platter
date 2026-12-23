@@ -28,7 +28,7 @@ async function call<T>(params: Record<string, string>, fetchFn: typeof fetch): P
     body: JSON.stringify({ params }),
   })
   if (signing.status === 429) throw new Error('Too many requests. Wait a minute and try again.')
-  if (!signing.ok) throw new Error(`Couldn't sign the Last.fm request (${signing.status})`)
+  if (!signing.ok) throw new Error(`Couldn’t sign the Last.fm request (${signing.status})`)
   const { api_key, api_sig } = (await signing.json()) as { api_key: string; api_sig: string }
   // a form body, which needs no preflight
   const res = await fetchFn(API, { method: 'POST', body: new URLSearchParams({ ...params, api_key, api_sig, format: 'json' }) })

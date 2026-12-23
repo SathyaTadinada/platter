@@ -9,7 +9,7 @@ async function copy(text: string) {
     await navigator.clipboard.writeText(text)
     toast('Copied', { tone: 'success' })
   } catch {
-    toast("Couldn't copy that", { tone: 'error' })
+    toast('Couldn’t copy that', { tone: 'error' })
   }
 }
 

@@ -61,7 +61,7 @@ export function GetIn() {
       <div className="space-y-4">
         <div>
           <h2 className="font-semibold">Create a Platter account</h2>
-          <p className="mt-1 text-sm text-stone-500">Keeps your plays, value history, and settings the same on all your devices.</p>
+          <p className="mt-1 text-sm text-stone-500">Syncs your plays, value history, and settings between devices.</p>
         </div>
         {username}
         {errorNotice}
@@ -71,7 +71,7 @@ export function GetIn() {
           onClick={() =>
             go(async () => {
               created.now = await cloud.signInWithDiscogs(true)
-            }, 'Discogs didn’t accept your login. Log out and back in, then try again.')
+            }, 'Discogs didn’t accept your login. Try again.')
           }
         >
           {busy ? 'Checking with Discogs…' : 'Create account'}

@@ -142,7 +142,9 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
       </List>
       {allPurchaseMissing && (
         <p className="px-1 text-xs text-stone-500">
-          {notes ? 'Purchase details are saved in Notes' : "You don't have purchase fields or Notes on Discogs, so these won't be saved"}
+          {notes
+            ? 'Purchase details are saved in Notes'
+            : 'Purchase details won’t be saved because you have no purchase fields or Notes on Discogs.'}
         </p>
       )}
     </div>

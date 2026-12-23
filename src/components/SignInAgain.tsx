@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { startOAuth } from '../auth/oauthFlow'
 import { useSession } from '../hooks/session'
-import { signInWithToken } from '../lib/signIn'
+import { signInWithToken, tokenProblem } from '../lib/signIn'
 import { toast } from './Toaster'
 
 const button =
@@ -20,7 +20,7 @@ export function SignInAgain() {
     try {
       await startOAuth()
     } catch (e) {
-      toast(`Couldn't reach Discogs: ${(e as Error).message}`, { tone: 'error' })
+      toast((e as Error).message, { tone: 'error' })
       setBusy(false)
     }
   }
@@ -32,7 +32,7 @@ export function SignInAgain() {
     try {
       setSession(await signInWithToken(token.trim()))
     } catch (err) {
-      toast(`That token didn't work: ${(err as Error).message}`, { tone: 'error' })
+      toast(tokenProblem(err), { tone: 'error' })
     } finally {
       setBusy(false)
     }
@@ -44,7 +44,7 @@ export function SignInAgain() {
       className="shrink-0 bg-amber-100 px-4 pt-[env(safe-area-inset-top)] text-sm text-amber-950 dark:bg-amber-900/70 dark:text-amber-50"
     >
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1.5 py-2 text-center">
-        <p>Discogs isn't accepting your sign-in anymore.</p>
+        <p>Discogs isn’t accepting your sign-in anymore.</p>
         {session.kind === 'oauth' ? (
           <button type="button" onClick={viaDiscogs} disabled={busy} className={button}>
             {busy ? 'Opening Discogs…' : 'Log in again'}

@@ -37,7 +37,7 @@ export function ListeningStats() {
 
   const nudge = ids && (ids.count === undefined || ids.last === undefined) && (
     <Notice tone="info">
-      Plays are only kept on this device until you add Play Count and Last Played fields on Discogs.{' '}
+      Add Play Count and Last Played fields on Discogs to save your plays there too.{' '}
       <Link href="/setup" className="font-medium underline underline-offset-2">
         Set them up
       </Link>
@@ -50,9 +50,9 @@ export function ListeningStats() {
         {nudge}
         <Card className="space-y-3">
           <p className="font-semibold">Nothing played yet</p>
-          <p className="text-sm text-stone-500">Tap Log a play on a record, or scan one in Play mode when you put it on.</p>
+          <p className="text-sm text-stone-500">Tap Log a play on a record, or scan it in Play mode.</p>
           <Link href="/scan?mode=play" className={buttonClass('secondary', 'w-full')}>
-            Scan what's playing
+            Scan what’s playing
           </Link>
         </Card>
       </div>

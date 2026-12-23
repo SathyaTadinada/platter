@@ -39,7 +39,7 @@ export function Import() {
     setLoaded(null)
     try {
       const parsed = parseDiscogsExport(await file.text())
-      if (!parsed.rows.length) throw new Error('No records with a release ID in that file.')
+      if (!parsed.rows.length) throw new Error('No records found in that file.')
       const plan = planImport(parsed, meta.data?.fields ?? [], meta.data?.folders ?? [])
       const copies = await db.collection.toArray()
       const owned = new Set(copies.map((c) => c.releaseId))
@@ -83,8 +83,7 @@ export function Import() {
     <Screen title="Import collection" back="/settings">
       <Section>
         <p className="text-stone-600 dark:text-stone-400">
-          Add records from a Discogs collection export, yours or someone else's. Crates, conditions, notes, and ratings are copied over if
-          you have matching ones.
+          Add records from your Discogs export or someone else’s. Ratings are copied, along with crates and fields that match yours by name.
         </p>
         <p className="text-sm text-stone-500">
           To get one, open your{' '}
@@ -133,16 +132,11 @@ export function Import() {
                 <li className="text-stone-500">{plural(loaded.parsed.skipped.length, 'row')} skipped (no release ID)</li>
               )}
               <li>
-                {matchedFields.length ? (
-                  <>Copies {matchedFields.join(', ')}</>
-                ) : (
-                  <span className="text-stone-500">No field columns match your Discogs fields</span>
-                )}
+                {matchedFields.length ? <>Copies {matchedFields.join(', ')}</> : <span className="text-stone-500">No matching fields</span>}
               </li>
               {loaded.plan.missingFields.length > 0 && (
                 <li className="text-stone-500">
-                  Skips {loaded.plan.missingFields.join(', ')}: you don't have{' '}
-                  {loaded.plan.missingFields.length === 1 ? 'that field' : 'those fields'}.{' '}
+                  Skips fields you don’t have: {loaded.plan.missingFields.join(', ')}.{' '}
                   <Link href="/setup" className="underline">
                     Set up fields
                   </Link>
@@ -152,7 +146,7 @@ export function Import() {
               {matchedFolders.length > 0 && <li>Uses your crates: {matchedFolders.map(([, f]) => f.name).join(', ')}</li>}
               {loaded.plan.missingFolders.length > 0 && (
                 <li className="text-stone-500">
-                  No crate called {loaded.plan.missingFolders.join(', ')}; those go to the crate you pick in the batch.
+                  Crates you don’t have: {loaded.plan.missingFolders.join(', ')}. Those records go to the crate you pick in the batch.
                 </li>
               )}
             </ul>
@@ -199,7 +193,7 @@ export function Import() {
                         {(
                           [
                             [false, 'Keep mine'],
-                            [true, "Use the file's"],
+                            [true, 'Use the file’s'],
                           ] as const
                         ).map(([on, text]) => (
                           <label key={text} className="flex min-h-9 cursor-pointer items-center gap-2">
@@ -222,9 +216,7 @@ export function Import() {
                 ? `Send ${plural(toAdd.length + toFill.length, 'record')} to the batch`
                 : `Add ${plural(toAdd.length, 'record')} to the batch`}
           </Button>
-          <p className="text-center text-xs text-stone-500">
-            You'll review them before anything changes on Discogs. Large files take a while.
-          </p>
+          <p className="text-center text-xs text-stone-500">You’ll review them in the batch before anything changes on Discogs.</p>
         </div>
       )}
     </Screen>

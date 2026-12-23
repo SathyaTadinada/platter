@@ -66,7 +66,7 @@ export function PhotosSheet({
       {!release.images && fetched.loading ? (
         <Spinner label="Loading photos" />
       ) : !images.length ? (
-        <p className="py-10 text-center text-sm text-stone-500">Photos aren't available right now.</p>
+        <p className="py-10 text-center text-sm text-stone-500">Photos aren’t available right now.</p>
       ) : current ? (
         <div>
           <div className="flex justify-center">

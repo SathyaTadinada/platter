@@ -58,7 +58,7 @@ export function cardRows(f: CardFacts): [string, string, string?][] {
 }
 
 export const collectionCard = (f: CardFacts): ShareCard => ({
-  heading: `${f.user}'s collection`,
+  heading: `${f.user}’s collection`,
   count: f.records,
   unit: f.records === 1 ? 'record' : 'records',
   rows: cardRows(f),

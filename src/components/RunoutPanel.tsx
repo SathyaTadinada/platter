@@ -126,7 +126,7 @@ export function RunoutPanel({
           <p className="text-xs text-stone-500">
             {suggestions.length
               ? 'Found in the photo. Tap one to use it:'
-              : "Couldn't read any text. Try closer, with light across the grooves."}
+              : 'Couldn’t read any text. Try closer, with light across the grooves.'}
           </p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((s) => (
@@ -186,7 +186,7 @@ export function RunoutButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      title="Type or photograph what's etched near the label to find your pressing"
+      title="Find your pressing by what’s etched near the label"
       className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-stone-200 px-3 text-sm font-medium hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700"
     >
       <Disc3 size={16} aria-hidden />

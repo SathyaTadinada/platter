@@ -45,7 +45,7 @@ export function Connections() {
     if (cloud.api) setFollows(await cloud.api.follows())
   }, [cloud.api])
   useEffect(() => {
-    reload().catch((e) => setError(explain(e, "Couldn't load this just now. Try again in a minute.")))
+    reload().catch((e) => setError(explain(e, 'Couldn’t load this just now. Try again in a minute.')))
   }, [reload])
   // the address follows the list, so Back and a reload come back to it
   useEffect(() => replaceAddress(peopleLink(list)), [list])
@@ -70,7 +70,7 @@ export function Connections() {
       else await a.unblock(username)
       await reload()
     } catch (e) {
-      setError(explain(e, "This device isn't signed in anymore."))
+      setError(explain(e, 'This device isn’t signed in anymore.'))
     }
   }
 
