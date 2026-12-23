@@ -304,7 +304,10 @@ export function requestsFor(item: QueueItem, opts: Pick<AddOpts, 'removeFromWant
 
 // missing: releases added without a search result to build their collection entries from (CSV rows, and
 // records picked on another device or someone's profile), to fetch from Discogs afterwards
-export async function addReady(deps: AddDeps, opts: AddOpts): Promise<{ end: RunEnd; added: number; failed: number; missing: number[] }> {
+export async function addReady(
+  deps: AddDeps,
+  opts: AddOpts,
+): Promise<{ end: RunEnd; added: number; failed: number; missing: number[]; reason?: string }> {
   const items = await byAge('ready')
   const costs = items.map((i) => requestsFor(i, opts))
   let left = costs.reduce((a, b) => a + b, 0)
@@ -332,7 +335,7 @@ export async function addReady(deps: AddDeps, opts: AddOpts): Promise<{ end: Run
       const target = { folderId, releaseId: release.id, instanceId }
 
       // extras are best effort: the record is in the collection either way
-      const problems = (item.dropped ?? []).map((d) => `${d} had no field`)
+      const problems = item.dropped?.length ? [item.dropped.join(', ')] : []
       const saved: Record<number, string> = {}
       for (const [fieldId, value] of Object.entries(item.fields ?? {})) {
         await deps.setField(target, Number(fieldId), value).then(
@@ -365,14 +368,14 @@ export async function addReady(deps: AddDeps, opts: AddOpts): Promise<{ end: Run
       await db.queue.update(item.id!, {
         status: 'added',
         warning: problems.length
-          ? `${item.fill ? 'Some' : 'Added, but some'} details didn't save: ${sentences(problems.slice(0, 1))}`
+          ? `${item.fill ? 'Some' : 'Added, but some'} details didn’t save: ${sentences(problems.slice(0, 1))}`
           : undefined,
       })
       added++
     } catch (e) {
       if (e instanceof OfflineError) {
         await db.queue.update(item.id!, { status: 'ready' })
-        return { end: 'offline', added, failed, missing }
+        return { end: 'offline', added, failed, missing, reason: e.message }
       }
       await db.queue.update(item.id!, { status: 'failed', error: (e as Error).message })
       failed++

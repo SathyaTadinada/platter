@@ -19,9 +19,14 @@ const query = (params: Record<string, string>) =>
 type SignBody = { token?: string; tokenSecret?: string; requests: { method: string; url: string; oauth: Record<string, string> }[] }
 
 async function signStep(body: SignBody, fetchFn: typeof fetch): Promise<Record<string, string>> {
-  const res = await fetchFn('/api/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  let res: Response
+  try {
+    res = await fetchFn('/api/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch {
+    throw new SignInError('Can’t reach Platter’s server. Check your connection.')
+  }
   if (res.status === 429) throw new SignInError('Too many sign-in attempts from this network. Wait a minute and try again.')
-  if (!res.ok) throw new SignInError(`Couldn't start sign-in (${res.status}).`)
+  if (!res.ok) throw new SignInError(`Couldn’t start the sign-in (${res.status}). Try again.`)
   return ((await res.json()) as { params: Record<string, string>[] }).params[0]
 }
 
@@ -30,10 +35,10 @@ async function discogsStep(url: string, method: string, fetchFn: typeof fetch) {
   try {
     res = await fetchFn(url, { method, headers: method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : undefined })
   } catch {
-    throw new SignInError("Can't reach Discogs. Check your connection.")
+    throw new SignInError('Can’t reach Discogs. Check your connection.')
   }
   if (res.status === 429) throw new SignInError('Discogs is busy right now. Wait a minute and try again.')
-  if (!res.ok) throw new SignInError(`Discogs didn't accept the sign-in (${res.status}). Try again.`)
+  if (!res.ok) throw new SignInError(`Discogs didn’t accept the sign-in (${res.status}). Try again.`)
   return new URLSearchParams(await res.text())
 }
 
@@ -46,7 +51,7 @@ export async function startOAuth(fetchFn: typeof fetch = fetch, go = (url: strin
   const body = await discogsStep(`${REQUEST_TOKEN}?${query(params)}`, 'GET', fetchFn)
   const token = body.get('oauth_token')
   const secret = body.get('oauth_token_secret')
-  if (!token || !secret) throw new SignInError('Discogs sent back an unexpected answer. Try again.')
+  if (!token || !secret) throw new SignInError('Something went wrong at Discogs. Try again.')
   // localStorage rather than sessionStorage: some browsers come back in a new tab
   localStorage.setItem(PENDING_KEY, JSON.stringify({ token, secret, at: Date.now() }))
   go(`https://www.discogs.com/oauth/authorize?oauth_token=${pct(token)}`)
@@ -75,6 +80,6 @@ export async function finishOAuth(search: string, fetchFn: typeof fetch = fetch)
   const body = await discogsStep(`${ACCESS_TOKEN}?${query(params)}`, 'POST', fetchFn)
   const access = body.get('oauth_token')
   const accessSecret = body.get('oauth_token_secret')
-  if (!access || !accessSecret) throw new SignInError('Discogs sent back an unexpected answer. Try again.')
+  if (!access || !accessSecret) throw new SignInError('Something went wrong at Discogs. Try again.')
   return { token: access, secret: accessSecret }
 }

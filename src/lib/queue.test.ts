@@ -121,6 +121,14 @@ describe('addReady', () => {
     expect(await db.collection.count()).toBe(0)
   })
 
+  it('names the details that had nowhere to go', async () => {
+    const id = await enqueueBarcode('111', 'scan')
+    await chooseRelease(id, results[0])
+    await db.queue.update(id, { dropped: ['Purchase Price', 'Notes'] })
+    await addReady(deps(), addOpts)
+    expect((await db.queue.get(id))?.warning).toBe('Added, but some details didn’t save: Purchase Price, Notes.')
+  })
+
   it('keeps the record when a field fails, with a warning', async () => {
     const id = await enqueueBarcode('111', 'scan')
     await chooseRelease(id, results[0])
@@ -163,6 +171,7 @@ describe('addReady', () => {
       addOpts,
     )
     expect(r.end).toBe('offline')
+    expect(r.reason).toBe('Discogs isn’t answering right now.')
     expect((await db.queue.get(id))?.status).toBe('ready')
   })
 })

@@ -11,3 +11,6 @@ export interface Auth {
   getIdentity(): Identity
   signOut(opts?: { everything?: boolean }): Promise<void>
 }
+
+// Platter's server answered, but wouldn't sign
+export class AuthError extends Error {}

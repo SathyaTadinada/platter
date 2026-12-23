@@ -1,9 +1,7 @@
 import { db, type Session } from '../db/db'
 import { capture } from '../lib/cloud'
 import { clearPrefs } from '../lib/prefs'
-import type { Auth, Identity, SignableRequest } from './types'
-
-class AuthError extends Error {}
+import { AuthError, type Auth, type Identity, type SignableRequest } from './types'
 
 // Album years and record lengths are public catalog data with nothing about the account, and
 // looking them all up again is what made signing back in slow, so they stay unless asked.
@@ -47,7 +45,7 @@ export function oauthAuth(token: string, secret: string, identity: Identity, fet
       body: JSON.stringify({ token, tokenSecret: secret, requests: reqs }),
     })
     if (res.status === 429) throw new AuthError('Too many requests from this network. Wait a minute and try again.')
-    if (!res.ok) throw new AuthError(`Signing failed (${res.status})`)
+    if (!res.ok) throw new AuthError(`Platter’s server had a problem (${res.status}). Try again.`)
     const { headers } = (await res.json()) as { headers: string[] }
     return headers.map((h) => ({ Authorization: h }))
   }

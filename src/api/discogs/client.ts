@@ -1,4 +1,4 @@
-import type { Auth } from '../../auth/types'
+import { AuthError, type Auth } from '../../auth/types'
 import { DISCOGS_MAX_AGE, readCache, readCatalog, writeCache } from '../../db/cache'
 
 const API_BASE = 'https://api.discogs.com'
@@ -15,8 +15,8 @@ export class DiscogsError extends Error {
 // Also what a run of 429s looks like (see send), so it only blames the connection when the
 // device says it's offline
 export class OfflineError extends Error {
-  constructor(online = typeof navigator === 'undefined' || navigator.onLine !== false) {
-    super(online ? "Discogs isn't answering right now." : "You're offline.")
+  constructor(online = typeof navigator === 'undefined' || navigator.onLine !== false, who = 'Discogs') {
+    super(online ? `${who} isn’t answering right now.` : 'You’re offline.')
   }
 }
 
@@ -221,7 +221,18 @@ export class DiscogsClient {
         if (!this.local(url)) await this.limiter.take((ms) => this.setWait(me, ms), this.isBackground)
         this.setWait(me, null)
 
-        const headers: Record<string, string> = await this.auth.getAuthHeaders({ method, url })
+        let headers: Record<string, string>
+        try {
+          headers = await this.auth.getAuthHeaders({ method, url })
+        } catch (e) {
+          if (e instanceof AuthError) throw e
+          // no answer from Platter's server, which signs OAuth requests
+          if (navigator.onLine === false || attempt >= RETRY_DELAYS.length - 1) throw new OfflineError(undefined, 'Platter’s server')
+          const wait = RETRY_DELAYS[attempt]
+          this.setWait(me, wait)
+          await this.sleep(wait)
+          continue
+        }
         const { Authorization: authorization, ...rest } = headers
         const oauth = authorization?.startsWith('OAuth ') ?? false
         const inUrl = method === 'GET' && (!oauth || this.shared.oauthInUrl) ? signedUrl(url, authorization) : null
@@ -266,7 +277,7 @@ export class DiscogsClient {
         const text = await res.text()
         const data = text ? safeJson(text) : null
         if (!res.ok) {
-          const msg = (data as { message?: string } | null)?.message ?? `Discogs returned ${res.status}`
+          const msg = (data as { message?: string } | null)?.message ?? `Discogs returned an error (${res.status}).`
           throw new DiscogsError(res.status, msg)
         }
         return data as T

@@ -31,6 +31,13 @@ describe('startOAuth', () => {
     ])
     await expect(startOAuth(fn, () => {})).rejects.toThrow('busy')
   })
+
+  it('says so when Platter’s server gets no answer', async () => {
+    const fn = (async () => {
+      throw new TypeError('Load failed')
+    }) as typeof fetch
+    await expect(startOAuth(fn, () => {})).rejects.toThrow('Can’t reach Platter’s server')
+  })
 })
 
 describe('finishOAuth', () => {

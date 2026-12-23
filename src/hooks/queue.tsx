@@ -100,11 +100,14 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           onProgress: (done, total, left) => setRun({ kind: 'add', done, total, left }),
         })
         if (r.end === 'offline') {
-          toast("Lost the connection. Adding will carry on when you're back online.", { tone: 'error' })
+          // only a lost connection is noticed coming back, so only then does it carry on by itself
+          toast(navigator.onLine ? `${r.reason} The rest are still in Batch.` : 'You’re offline. Adding resumes when you’re back online.', {
+            tone: 'error',
+          })
           return // keep the job so it resumes
         }
         await setSetting(JOB_KEY, null)
-        if (r.failed) toast(`Added ${plural(r.added, 'record')}. ${r.failed} didn't go through. Check the batch.`, { tone: 'error' })
+        if (r.failed) toast(`Added ${plural(r.added, 'record')}. ${r.failed} didn’t go through. Check the batch.`, { tone: 'error' })
         else if (r.added) toast(`Added ${plural(r.added, 'record')} to your collection`, { tone: 'success' })
         if (r.missing.length) {
           // just those records when that's quicker, else the whole collection

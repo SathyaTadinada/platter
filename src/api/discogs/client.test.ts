@@ -189,9 +189,38 @@ describe('DiscogsClient', () => {
     await expect(getIdentity(client(fn))).rejects.toBeInstanceOf(OfflineError)
   })
 
+  it('waits and tries again when the request to sign it gets no answer', async () => {
+    const { fn } = routeFetch([['/oauth/identity', () => json(identity)]])
+    let tries = 0
+    const auth: Auth = {
+      ...oauthAuth,
+      getAuthHeaders: async (r) => {
+        if (tries++ === 0) throw new TypeError('Load failed')
+        return oauthAuth.getAuthHeaders(r)
+      },
+    }
+    const clock = fakeClock()
+    const c = new DiscogsClient(auth, fn, new RateLimiter(55, 60_000, clock.now, clock.sleep), clock.sleep, clock.now)
+    expect((await getIdentity(c)).username).toBe(identity.username)
+  })
+
+  it('counts as offline when the request to sign it never gets an answer', async () => {
+    const auth: Auth = {
+      ...oauthAuth,
+      getAuthHeaders: async () => {
+        throw new TypeError('Load failed')
+      },
+    }
+    const clock = fakeClock()
+    const c = new DiscogsClient(auth, vi.fn(), new RateLimiter(55, 60_000, clock.now, clock.sleep), clock.sleep, clock.now)
+    const err = await getIdentity(c).catch((e) => e)
+    expect(err).toBeInstanceOf(OfflineError)
+    expect(err.message).toBe('Platter’s server isn’t answering right now.')
+  })
+
   it('only blames the connection when the device is offline', () => {
-    expect(new OfflineError(true).message).toBe("Discogs isn't answering right now.")
-    expect(new OfflineError(false).message).toBe("You're offline.")
+    expect(new OfflineError(true).message).toBe('Discogs isn’t answering right now.')
+    expect(new OfflineError(false).message).toBe('You’re offline.')
   })
 
   it('retries a failed fetch while online, since 429s arrive without CORS headers', async () => {
