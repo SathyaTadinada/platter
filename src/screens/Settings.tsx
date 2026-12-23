@@ -30,6 +30,7 @@ import { Button, List, Notice, Row, Screen, Section, Segmented } from '../compon
 import { db, getSetting, setSetting } from '../db/db'
 import { useCloud, useYourPage } from '../hooks/cloud'
 import { setPriceBasis, usePriceBasis } from '../hooks/priceBasis'
+import { useExportCollection } from '../hooks/exportCollection'
 import { useSignedIn } from '../hooks/session'
 import { useSignOut } from '../hooks/signOut'
 import { useSync } from '../hooks/sync'
@@ -43,7 +44,6 @@ import { getTheme, setTheme, type Theme } from '../lib/theme'
 import { LASTFM_KEY } from '../api/lastfm'
 import { REPORT } from '../lib/repo'
 import { LASTFM_SETTING, LISTENBRAINZ_KEY, type LastfmSettings, type ListenBrainzSettings } from '../lib/plays'
-import { toCsv } from '../lib/library'
 import { libraryItems } from '../lib/masters'
 import { timeAgo } from '../lib/time'
 import { plural } from '../lib/format'
@@ -62,8 +62,7 @@ export function Settings() {
   const demo = session.kind === 'demo'
   const yours = useYourPage()
   const cloud = useCloud()
-  const meta = useCollectionMeta().data
-  const crates = meta?.folders.length
+  const crates = useCollectionMeta().data?.folders.length
   const lb = useLiveQuery(async () => (await db.settings.get(LISTENBRAINZ_KEY))?.value as ListenBrainzSettings | undefined)
   const fm = useLiveQuery(async () => (await db.settings.get(LASTFM_SETTING))?.value as LastfmSettings | undefined)
 
@@ -111,15 +110,11 @@ export function Settings() {
   }, [client, session.username])
 
   const signOut = useSignOut()
+  const exportCollection = useExportCollection()
 
   async function exportBackup() {
     download(`platter-${today()}.json`, JSON.stringify(await exportLocalData(), null, 2), 'application/json')
     await setSetting(BACKED_UP_KEY, Date.now())
-  }
-
-  async function exportCollection() {
-    const items = await libraryItems()
-    download(`${session.username}-collection-${today()}.csv`, toCsv(items, meta?.folders ?? [], meta?.fields ?? []), 'text/csv')
   }
 
   async function doImport(file: File) {
@@ -271,7 +266,7 @@ export function Settings() {
                 icon={<FileDown size={20} />}
                 label="Export collection"
                 detail="A CSV in the same format as Discogs"
-                onClick={exportCollection}
+                onClick={() => exportCollection(libraryItems())}
               />
             </List>
             {sync.error && <Notice tone="error">{sync.error}</Notice>}

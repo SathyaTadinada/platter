@@ -291,6 +291,8 @@ type RowProps = {
 }
 
 export function Row({ icon, label, detail, value, trailing, href, onClick, danger }: RowProps) {
+  const outside = href?.startsWith('https://')
+  const End = outside ? ExternalIcon : ChevronRight
   const body = (
     <>
       {icon && <span className={`shrink-0 ${danger ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>{icon}</span>}
@@ -300,7 +302,7 @@ export function Row({ icon, label, detail, value, trailing, href, onClick, dange
       </div>
       {value && <span className="shrink-0 text-sm text-stone-500">{value}</span>}
       {trailing}
-      {href && <ChevronRight size={18} className="shrink-0 text-stone-400" aria-hidden />}
+      {href && <End size={outside ? 16 : 18} className="shrink-0 text-stone-400" aria-hidden />}
     </>
   )
   // a setting, not text to copy, so dragging across a list doesn't sweep the rows up
@@ -308,7 +310,7 @@ export function Row({ icon, label, detail, value, trailing, href, onClick, dange
   const interactive = 'hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800'
   return (
     <li>
-      {href?.startsWith('https://') ? (
+      {outside ? (
         <a href={href} target="_blank" rel="noopener noreferrer" draggable={false} className={`${cls} ${interactive}`}>
           {body}
         </a>

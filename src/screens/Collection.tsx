@@ -27,7 +27,7 @@ import { useFieldMatches } from '../hooks/useFields'
 import { useListening, useLogPlay } from '../hooks/plays'
 import { libraryItems } from '../lib/masters'
 import { dayAgo } from '../lib/time'
-import { download, today } from '../lib/download'
+import { useExportCollection } from '../hooks/exportCollection'
 import { usePriceBasis } from '../hooks/priceBasis'
 import { useCurrency, useFreshPrices } from '../hooks/prices'
 import {
@@ -40,7 +40,6 @@ import {
   serializeQuery,
   SORTS,
   sortItems,
-  toCsv,
   type Filters,
   type LibraryQuery,
   type SortContext,
@@ -214,9 +213,7 @@ export function Collection() {
   // what the picker is choosing from, when it's not the whole collection
   const pickScope = onlyCrate ? crateName : searching ? plural(filtered.length, 'record') : undefined
 
-  function exportCsv(items = filtered) {
-    download(`${username}-collection-${today()}.csv`, toCsv(items, folders, fields), 'text/csv')
-  }
+  const exportCsv = useExportCollection()
 
   const toolbar = (
     <div className="space-y-2">
@@ -322,7 +319,7 @@ export function Collection() {
 
   // everything less frequent goes in the More menu; refresh has its own button on desktop
   const more = [
-    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(), disabled: !filtered.length },
+    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(filtered), disabled: !filtered.length },
     { label: 'Print collection', icon: <Printer size={18} />, onSelect: () => navigate('/report') },
   ]
   const refresh = {
