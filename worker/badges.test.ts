@@ -19,7 +19,6 @@ describe('badges', () => {
     expect(tester).toMatchObject({ label: 'Tester', color: 'gray', icon: 'award' })
     expect(await createBadge(db, 'Beta', 'blue', 'flask')).toMatchObject({ color: 'blue', icon: 'flask' })
     await expect(createBadge(db, 'Odd', 'neon')).rejects.toMatchObject({ status: 400 })
-    expect(tester.label).toBe('Tester')
     expect(await isBadge(db, tester.id)).toBe(true)
     await expect(createBadge(db, 'early SUPPORTER')).rejects.toMatchObject({ status: 409 })
     await expect(createBadge(db, '   ')).rejects.toMatchObject({ status: 400 })

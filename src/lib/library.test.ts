@@ -88,17 +88,21 @@ describe('filterItems', () => {
     expect(jazz.length).toBeGreaterThan(0)
     expect(jazz.every((i) => i.genres.includes('Jazz'))).toBe(true)
     const jazz60s = filterItems(items, q({ filters: { genre: 'Jazz', decade: 1960, fields: {} } }))
+    expect(jazz60s.length).toBeGreaterThan(0)
     expect(jazz60s.every((i) => i.year >= 1960 && i.year < 1970)).toBe(true)
   })
 
   it('filters by a custom field value', () => {
     const v = items[0].fields[4]
     const hits = filterItems(items, q({ filters: { fields: { 4: v } } }))
+    expect(hits.length).toBeGreaterThan(0)
     expect(hits.every((i) => i.fields[4] === v)).toBe(true)
   })
 
   it('treats rating as a minimum', () => {
-    expect(filterItems(items, q({ filters: { rating: 4, fields: {} } })).every((i) => i.rating >= 4)).toBe(true)
+    const liked = filterItems(items, q({ filters: { rating: 4, fields: {} } }))
+    expect(liked.length).toBe(items.filter((i) => i.rating >= 4).length)
+    expect(liked.length).toBeGreaterThan(0)
   })
 })
 
@@ -231,7 +235,9 @@ describe('facets', () => {
   it('counts each option while ignoring its own filter', () => {
     const f = facets(items, q({ filters: { format: 'Vinyl', fields: {} } }), folders, fields)
     expect(f.format.find((o) => o.value === 'Vinyl')?.count).toBe(items.filter((i) => i.formatNames.includes('Vinyl')).length)
-    expect(f.genre.reduce((n, o) => Math.max(n, o.count), 0)).toBeLessThanOrEqual(items.length)
+    const rock = items.filter((i) => i.formatNames.includes('Vinyl') && i.genres.includes('Rock')).length
+    expect(rock).toBeGreaterThan(0)
+    expect(f.genre.find((o) => o.value === 'Rock')?.count).toBe(rock)
   })
 
   it('names folders and lists field values', () => {

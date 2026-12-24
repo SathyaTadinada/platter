@@ -45,12 +45,12 @@ describe('confirming a Discogs login', () => {
 
   it('signs an OAuth login with the app key', async () => {
     const { browse, asked } = discogs(200, ME)
-    await confirm({ token: 'tok', tokenSecret: 'sec' }, browse, 'key', 'secret')
+    await confirm({ token: 'tok', tokenSecret: 'token-secret' }, browse, 'key', 'app-secret')
     const auth = asked[0].headers.Authorization
     expect(auth).toMatch(/^OAuth /)
     expect(auth).toContain('oauth_token="tok"')
     expect(auth).toContain('oauth_consumer_key="key"')
-    expect(auth).not.toContain('sec')
+    expect(auth).not.toMatch(/token-secret|app-secret/)
   })
 
   it('says so when Discogs turns the login down', async () => {

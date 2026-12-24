@@ -63,14 +63,13 @@ describe('demo backend', () => {
 
   it('answers catalog requests itself, never asking Discogs', async () => {
     const r = catalogRelease(other())!
-    const barcode = r.identifiers.find((i) => i.type === 'Barcode')?.value
     expect((await call(f, 'GET', `/releases/${r.id}`)).data.tracklist.length).toBeGreaterThan(0)
     expect((await call(f, 'GET', `/masters/${r.master_id}`)).data.year).toBeGreaterThan(1900)
     expect((await call(f, 'GET', `/marketplace/stats/${r.id}?curr_abbr=USD`)).data).toHaveProperty('num_for_sale')
     const byTitle = (await call(f, 'GET', '/database/search?artist=kate+bush&q=hounds&type=release&per_page=50&page=1')).data.results
     expect(byTitle[0]).toMatchObject({ id: r.id, title: 'Kate Bush - Hounds Of Love' })
     expect(byTitle[0].thumb).toBeTruthy()
-    if (barcode) expect((await call(f, 'GET', `/database/search?barcode=${encodeURIComponent(barcode)}`)).data.results[0].id).toBe(r.id)
+    expect((await call(f, 'GET', '/database/search?barcode=075678164125')).data.results[0].id).toBe(10176645)
     expect((await call(f, 'GET', '/releases/1')).status).toBe(404)
     expect(real.calls).toHaveLength(0)
   })
