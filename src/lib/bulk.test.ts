@@ -29,27 +29,35 @@ describe('runBulk', () => {
 })
 
 describe('applyFields', () => {
-  it('writes only what differs and returns the merged fields', async () => {
+  it('writes only what differs, and saves it', async () => {
     const writes: [number, string][] = []
+    const save = vi.fn(async () => {})
     const write = async (id: number, v: string) => writes.push([id, v])
-    const fields = { 1: 'Near Mint (NM or M-)', 2: 'Very Good (VG)', 3: 'Original pressing' }
-    const out = await applyFields(fields, { 1: 'Near Mint (NM or M-)', 2: 'Near Mint (NM or M-)', 4: 'Shelf B' }, write)
+    const fields = { 1: 'Near Mint (NM or M-)', 2: 'Very Good (VG)', 3: 'Original pressing', 5: 'Shelf A' }
+    const changes = { 1: 'Near Mint (NM or M-)', 2: 'Near Mint (NM or M-)', 4: 'Shelf B', 5: '' }
+    expect(await applyFields(fields, changes, write, save)).toBe(true)
     expect(writes).toEqual([
       [2, 'Near Mint (NM or M-)'],
       [4, 'Shelf B'],
+      [5, ''],
     ])
-    expect(out).toEqual({ 1: 'Near Mint (NM or M-)', 2: 'Near Mint (NM or M-)', 3: 'Original pressing', 4: 'Shelf B' })
+    expect(save.mock.calls).toEqual([[{ 2: 'Near Mint (NM or M-)', 4: 'Shelf B', 5: '' }]])
   })
 
   it('does nothing for a record that already matches', async () => {
     const write = vi.fn()
-    expect(await applyFields({ 1: 'Mint (M)' }, { 1: 'Mint (M)' }, write)).toBeUndefined()
+    const save = vi.fn()
+    expect(await applyFields({ 1: 'Mint (M)' }, { 1: 'Mint (M)' }, write, save)).toBe(false)
     expect(write).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
   })
 
-  it('clears a field set to empty', async () => {
-    const write = vi.fn(async () => {})
-    expect(await applyFields({ 4: 'Shelf B' }, { 4: '' }, write)).toEqual({ 4: '' })
-    expect(write).toHaveBeenCalledWith(4, '')
+  it('saves the ones that went through when a later one fails', async () => {
+    const write = vi.fn(async (id: number) => {
+      if (id === 2) throw new Error('No luck')
+    })
+    const save = vi.fn(async () => {})
+    await expect(applyFields({}, { 1: 'a', 2: 'b', 3: 'c' }, write, save)).rejects.toThrow('No luck')
+    expect(save.mock.calls).toEqual([[{ 1: 'a' }]])
   })
 })

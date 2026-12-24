@@ -285,10 +285,13 @@ export function Collection() {
     const r = await runBulk(
       chosen,
       async (i) => {
-        const fields = await applyFields(i.fields, changes, (id, v) => setFieldValue(client, username, instanceOf(i), id, v))
-        if (!fields) return
-        await db.collection.update(i.instanceId, { fields })
-        changed++
+        const wrote = await applyFields(
+          i.fields,
+          changes,
+          (id, v) => setFieldValue(client, username, instanceOf(i), id, v),
+          (written) => db.collection.update(i.instanceId, (row) => void Object.assign(row.fields, written)),
+        )
+        if (wrote) changed++
       },
       onProgress,
     )
