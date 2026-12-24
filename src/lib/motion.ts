@@ -1,11 +1,14 @@
 // Whether to skip animations: the device asks for less motion, or there's no screen to show it on (tests)
 export const still = () => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// A record's page fades and slides in when it's tapped open. The scrolling area itself moves, so
-// the tab bar stays put and the page can fill in while it arrives.
-export function slideIn(el: HTMLElement) {
+// A page fades and slides in from the right when it's opened, and from the left on going back. The
+// scrolling area itself moves, so the tab bar stays put and the page can fill in while it arrives.
+export function slideIn(el: HTMLElement, direction: 1 | -1) {
   if (still()) return
-  el.animate([{ opacity: 0, transform: 'translateX(1.5rem)' }, {}], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
+  el.animate([{ opacity: 0, transform: `translateX(${direction * 1.5}rem)` }, {}], {
+    duration: 220,
+    easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  })
 }
 
 // Pop-ups close by unmounting, which takes them off the screen at once. This leaves a copy behind

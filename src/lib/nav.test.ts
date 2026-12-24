@@ -42,6 +42,35 @@ beforeEach(async () => {
   history.replaceState(null, '', '/')
 })
 
+describe('direction', () => {
+  it('is deeper for inner pages, back for the Back button, and neither for tabs or swipes', async () => {
+    const nav = await fresh()
+    track(nav)
+    const way = () => nav.direction(location.pathname)
+    const popped = () => new Promise((r) => addEventListener('popstate', r, { once: true }))
+
+    history.pushState(null, '', '/crates')
+    expect(way()).toBe(1)
+    track(nav)
+
+    nav.noteBack()
+    history.back()
+    await popped()
+    expect(way()).toBe(-1)
+    track(nav)
+
+    go(nav, '/wantlist')
+    history.back() // a swipe
+    await popped()
+    expect(way()).toBe(0)
+    track(nav)
+
+    const t = nav.tabTarget('stats', '/')
+    history.pushState(t.state, '', t.href)
+    expect(way()).toBe(0)
+  })
+})
+
 describe('back navigation', () => {
   it("steps back through the browser's history when the page behind is the one before", async () => {
     const nav = await fresh()

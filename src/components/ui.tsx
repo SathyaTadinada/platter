@@ -1,4 +1,4 @@
-import { backLabel, backTarget, rememberTitle, subscribeNav } from '../lib/nav'
+import { backLabel, backTarget, noteBack, rememberTitle, subscribeNav } from '../lib/nav'
 import {
   Check,
   ChevronDown,
@@ -525,6 +525,7 @@ export function useBack(fallback?: string) {
   const [, navigate] = useLocation()
   return () => {
     const t = backTarget(fallback)
+    noteBack()
     if ('history' in t) history.back()
     else navigate(t.to, { replace: true, state: t.state })
   }

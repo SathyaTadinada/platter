@@ -120,15 +120,23 @@ export function sectionFor(path: string): Section {
 // The page being shown, as its stack has it
 const entryHere = () => (here ? stacks[here.section].find((e) => e.key === here!.key) : undefined)
 
-// Whether the page being shown was just opened by a tap, rather than gone back to or put in place
-// of another. Only known until trackLocation runs.
-export const justOpened = () => pushed && !state()[RESUME]
+// Set by the app's own Back button. The browser's Back, a swipe included, isn't noted.
+let goingBack = false
+export const noteBack = () => {
+  goingBack = true
+}
+
+// Which way the page being shown was reached: 1 for deeper in (any page but a tab's first), -1 for
+// the Back button, and 0 for the rest: tabs, swipes, and pages put in place of another. Only known
+// until trackLocation runs.
+export const direction = (path: string) => (goingBack ? -1 : pushed && !state()[RESUME] && !rootOf(path) ? 1 : 0)
 
 export function trackLocation(path: string, search: string) {
   const url = path + (search ? `?${search}` : '')
   const s = state()
   const added = pushed
   pushed = false
+  goingBack = false
 
   if (s[KEY]) {
     // back or forward to a page seen before, or this one's address changing in place

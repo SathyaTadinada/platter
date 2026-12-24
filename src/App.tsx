@@ -1,5 +1,5 @@
 import { Disc3 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { buttonClass, Spinner } from './components/ui'
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
 import { loadSession } from './auth/auth'
@@ -20,7 +20,7 @@ import { usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
 import { useNewRecordPrices } from './hooks/prices'
 import { slideIn } from './lib/motion'
-import { justOpened, rememberScroll, savedScroll, trackLocation } from './lib/nav'
+import { direction, rememberScroll, savedScroll, trackLocation } from './lib/nav'
 import { signInWithOAuth } from './lib/signIn'
 import { Batch } from './screens/Batch'
 import { Results } from './screens/Results'
@@ -213,9 +213,21 @@ function Routes({ error }: { error?: string }) {
   )
 }
 
+// Pages slide in when opened and back out with the Back button. Tabs switch at once, and phones
+// already animate their own swipe back.
+function useSlide(scroller: RefObject<HTMLElement | null>, path: string) {
+  useLayoutEffect(() => {
+    const way = direction(path)
+    if (scroller.current && way) slideIn(scroller.current, way)
+  }, [path])
+}
+
 // Around a profile opened from a shared link by someone without Platter: the app's name, and a
 // way in, where the tabs would be
 function Visitor({ children }: { children: ReactNode }) {
+  const [path] = useLocation()
+  const scroller = useRef<HTMLElement>(null)
+  useSlide(scroller, path)
   return (
     <div className="fixed inset-0 flex flex-col">
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 pt-[env(safe-area-inset-top)] dark:border-stone-800 dark:bg-stone-950">
@@ -227,7 +239,9 @@ function Visitor({ children }: { children: ReactNode }) {
           Try Platter
         </Link>
       </header>
-      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size]">{children}</main>
+      <main ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size]">
+        {children}
+      </main>
     </div>
   )
 }
@@ -267,10 +281,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { session } = useSession()
   const [path] = useLocation()
   const scroller = useRef<HTMLElement>(null)
-  // only for a tap: phones already animate their own swipe back
-  useLayoutEffect(() => {
-    if (scroller.current && /^\/(collection|release)\//.test(path) && justOpened()) slideIn(scroller.current)
-  }, [path])
+  useSlide(scroller, path)
   useEffect(() => {
     const el = scroller.current
     if (!el) return
