@@ -1,4 +1,4 @@
-import { OfflineError } from '../api/discogs/client'
+import { DiscogsError, OfflineError } from '../api/discogs/client'
 import type { InstanceTarget } from '../api/discogs/endpoints'
 import type { SearchResult } from '../api/discogs/types'
 import { db, type LibraryItem, type MasterYear, type QueueItem, type ReleaseSummary } from '../db/db'
@@ -324,7 +324,11 @@ export async function addReady(
     const release = item.release!
     const folderId = item.folderId ?? opts.folderId
     const startedAt = item.addStartedAt ?? Date.now()
-    if (opts.claim && !(await opts.claim(item, startedAt))) continue
+    try {
+      if (opts.claim && !(await opts.claim(item, startedAt))) continue
+    } catch (e) {
+      return { end: 'offline', added, failed, missing, reason: (e as Error).message }
+    }
     // checked and marked in one go, so another tab can't start on it too
     const mine = await db.queue
       .where({ id: item.id! })
@@ -336,9 +340,15 @@ export async function addReady(
       if (!instanceId && item.addStartedAt) {
         // interrupted last time: it may already be in the collection
         const owned = await deps.ownedInstances(release.id)
-        instanceId = owned.find((o) => new Date(o.date_added).getTime() >= item.addStartedAt! - 60_000)?.instance_id
+        // copies other rows of the batch added aren't this one's
+        const taken = new Set((await db.queue.toArray()).map((q) => q.instanceId))
+        instanceId = owned.find(
+          (o) => !taken.has(o.instance_id) && new Date(o.date_added).getTime() >= item.addStartedAt! - 60_000,
+        )?.instance_id
       }
       if (!instanceId) instanceId = await deps.addToFolder(folderId, release.id)
+      // signed out meanwhile, so nothing more is saved here
+      if (opts.shouldStop?.()) return { end: 'stopped', added, failed, missing }
       await db.queue.update(item.id!, { instanceId })
       const target = { folderId, releaseId: release.id, instanceId }
 
@@ -385,12 +395,29 @@ export async function addReady(
         await db.queue.update(item.id!, { status: 'ready' })
         return { end: 'offline', added, failed, missing, reason: e.message }
       }
-      await db.queue.update(item.id!, { status: 'failed', error: (e as Error).message })
+      // turned down, so there's no copy to look for on a retry
+      const refused = e instanceof DiscogsError && e.status < 500
+      await db.queue.update(item.id!, { status: 'failed', error: (e as Error).message, ...(refused && { addStartedAt: undefined }) })
       failed++
     }
   }
   opts.onProgress?.(items.length, items.length, 0)
   return { end: 'done', added, failed, missing }
+}
+
+// Records an add run cut short put in the collection without an entry here (see missing), to fetch once
+// it's finished. since: when the run first started.
+export async function addedWithoutEntry(since: number): Promise<number[]> {
+  const added = (await db.queue.where('status').equals('added').toArray()).filter(
+    (i) => !i.raw && !i.fill && i.instanceId && i.release && (i.addStartedAt ?? 0) >= since,
+  )
+  const here = new Set(
+    await db.collection
+      .where('instanceId')
+      .anyOf(added.map((i) => i.instanceId!))
+      .primaryKeys(),
+  )
+  return added.filter((i) => !here.has(i.instanceId!)).map((i) => i.release!.id)
 }
 
 // Turns the batch's shared details plus each record's own into field values.

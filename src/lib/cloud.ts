@@ -691,8 +691,16 @@ export async function syncNow(api: CloudApi): Promise<'ok' | 'gone'> {
 
 // Before adding a batch record to Discogs: mark it as this device's on the server, unless another
 // device changed it first (most likely by starting to add it). A server that can't be reached
-// doesn't stop the add.
-export async function claimBatch(api: CloudApi, item: QueueItem, by: string, startedAt: number): Promise<boolean> {
+// doesn't stop the add. One that's had too many requests is asked again, since its limit is by the
+// minute, and any other refusal ends the run.
+export async function claimBatch(
+  api: CloudApi,
+  item: QueueItem,
+  by: string,
+  startedAt: number,
+  sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+  tries = 4,
+): Promise<boolean> {
   if (!item.uid || off.has('batch')) return true
   const value = { ...batchValue(item), status: 'adding', addingBy: by, addStartedAt: startedAt }
   try {
@@ -708,6 +716,9 @@ export async function claimBatch(api: CloudApi, item: QueueItem, by: string, sta
     }
     return false
   } catch (e) {
-    return !(e instanceof CloudError) || e.status === 0 || e.status >= 500
+    if (!(e instanceof CloudError) || e.status === 0 || e.status >= 500) return true
+    if (e.status !== 429 || tries <= 1) throw new CloudError(e.status, 'Couldn’t check this batch with your other devices.')
+    await sleep(20_000)
+    return claimBatch(api, item, by, startedAt, sleep, tries - 1)
   }
 }

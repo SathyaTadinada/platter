@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { categoryOf, type Category } from '../../worker/categories'
-import { db, getSetting, setSetting } from '../db/db'
+import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { quiet } from '../db/capture'
 import {
   capture,
@@ -376,6 +376,20 @@ describe('batch across devices', () => {
       throw new TypeError('offline')
     }) as unknown as typeof fetch)
     const id = await db.queue.add({ createdAt: 1, source: 'scan', status: 'ready', barcode: '1' })
-    expect(await claimBatch(down, (await db.queue.get(id))!, 'phone', 1)).toBe(true)
+    // (a record gets the ID it's claimed by when sync first sees it)
+    const item = { ...(await db.queue.get(id))!, uid: 'u1' }
+    expect(await claimBatch(down, item, 'phone', 1)).toBe(true)
+  })
+
+  it('waits out a busy server, and stops on any other refusal', async () => {
+    const item = { id: 1, uid: 'u1', createdAt: 1, source: 'scan', status: 'ready' } as QueueItem
+    const answers = (...statuses: number[]) =>
+      cloudApi('x', (async () => new Response(JSON.stringify({ seqs: [5] }), { status: statuses.shift()! })) as unknown as typeof fetch)
+    const waits: number[] = []
+    const sleep = async (ms: number) => void waits.push(ms)
+    expect(await claimBatch(answers(429, 429, 200), item, 'phone', 1, sleep)).toBe(true)
+    expect(waits).toHaveLength(2)
+    await expect(claimBatch(answers(429, 429, 429, 429), item, 'phone', 1, sleep)).rejects.toMatchObject({ status: 429 })
+    await expect(claimBatch(answers(401), item, 'phone', 1, sleep)).rejects.toMatchObject({ status: 401 })
   })
 })

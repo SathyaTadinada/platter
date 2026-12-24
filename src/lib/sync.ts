@@ -89,7 +89,7 @@ export async function syncCollection(client: DiscogsClient, username: string, on
 
 // Fetches just these releases' copies, after adding a few records. One request each, so it's only
 // worth it while that's fewer than reloading the whole collection a page at a time.
-export async function refreshReleases(client: DiscogsClient, username: string, releaseIds: number[]) {
+export async function refreshReleases(client: DiscogsClient, username: string, releaseIds: number[], still: Still = () => true) {
   const pages = Math.max(1, Math.ceil((await db.collection.count()) / 100))
   if (releaseIds.length >= pages) return false
   for (const id of releaseIds) {
@@ -98,6 +98,7 @@ export async function refreshReleases(client: DiscogsClient, username: string, r
     const r = await getOwnedInstances(client, username, id)
     const items = await applyCoverChoices(r.releases.map(toLibraryItem))
     await db.transaction('rw', db.collection, async () => {
+      if (!still()) return
       await db.collection.bulkPut(keepChanges(was, await here(), items, (i) => i.instanceId))
     })
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import search from '../../tests/fixtures/search-barcode.json'
-import { OfflineError } from '../api/discogs/client'
+import { DiscogsError, OfflineError } from '../api/discogs/client'
 import type { CollectionField, SearchResponse } from '../api/discogs/types'
 import { db, type LibraryItem } from '../db/db'
 import { parseDiscogsExport, planImport } from './csv'
@@ -157,6 +157,42 @@ describe('addReady', () => {
     await addReady(d, addOpts)
     expect(d.addToFolder).not.toHaveBeenCalled()
     expect((await db.queue.get(id))?.instanceId).toBe(555)
+  })
+
+  it('stops, and says why, when a record can’t be claimed', async () => {
+    for (const [i, r] of results.slice(0, 2).entries()) await chooseRelease(await enqueueBarcode(`${i}`, 'scan', i), r)
+    const claim = async () => {
+      throw new Error('No.')
+    }
+    expect(await addReady(deps(), { ...addOpts, claim })).toMatchObject({ end: 'offline', added: 0, reason: 'No.' })
+    expect((await db.queue.toArray()).map((i) => i.status)).toEqual(['ready', 'ready'])
+  })
+
+  it('takes only a copy of its own on a retry', async () => {
+    const [a, b, c] = [await enqueueBarcode('1', 'scan', 1), await enqueueBarcode('2', 'scan', 2), await enqueueBarcode('3', 'scan', 3)]
+    for (const id of [a, b, c]) await chooseRelease(id, results[0])
+    const at = Date.now() - 5_000
+    const copy = { instance_id: 601, folder_id: 1, date_added: new Date(at).toISOString() }
+    // another row's copy, and an add with no answer
+    await db.queue.update(a, { status: 'added', instanceId: 601 })
+    await db.queue.update(b, { addStartedAt: at })
+    await db.queue.delete(c)
+    const d = deps({ ownedInstances: vi.fn(async () => [copy]) })
+    await addReady(d, addOpts)
+    expect((await db.queue.get(b))?.instanceId).toBe(777)
+
+    // one Discogs turned down has nothing to look for
+    const e = await enqueueBarcode('4', 'scan', 4)
+    await chooseRelease(e, results[1])
+    const no = async () => {
+      throw new DiscogsError(422, 'No.')
+    }
+    await addReady(deps({ addToFolder: no }), addOpts)
+    await retryFailed()
+    const again = deps({ ownedInstances: vi.fn(async () => [{ ...copy, instance_id: 602 }]) })
+    await addReady(again, addOpts)
+    expect(again.ownedInstances).not.toHaveBeenCalled()
+    expect((await db.queue.get(e))?.instanceId).toBe(777)
   })
 
   it('adds each record once when two tabs run the same batch', async () => {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   addToFolder,
   editInstance,
@@ -17,7 +17,7 @@ import { lookupBarcode } from '../lib/lookup'
 import { oneTabAtATime } from '../lib/lock'
 import { matchFields, type FieldMap } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
-import { addReady, applyBatchDetails, lookupPending, resetInterrupted, type AddDeps } from '../lib/queue'
+import { addedWithoutEntry, addReady, applyBatchDetails, lookupPending, resetInterrupted, type AddDeps } from '../lib/queue'
 import { refreshReleases } from '../lib/sync'
 import { useCloud } from './cloud'
 import { useSession } from './session'
@@ -25,7 +25,8 @@ import { useSync } from './sync'
 import { plural } from '../lib/format'
 
 type Run = { kind: 'lookup' | 'add'; done: number; total: number; left?: number } | null
-type AddJob = { folderId: number; removeFromWantlist: boolean }
+// at: when it started, before anything that cut it short
+type AddJob = { folderId: number; removeFromWantlist: boolean; at?: number }
 
 type Ctx = {
   run: Run
@@ -66,29 +67,61 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   const online = useOnline()
   const [run, setRun] = useState<Run>(null)
   const busy = useRef(false)
+  // scans that came in, or lookups put off, while something else was running: looked up once it's done
+  const more = useRef(false)
+  // Adding goes ahead of looking up: the lookups under way stop after the one they're on
+  const looking = useRef<Promise<void>>(undefined)
+  const adding = useRef(false)
+  const lookupsNow = useRef(() => Promise.resolve())
+  const catchUp = () => {
+    if (!more.current || adding.current) return
+    more.current = false
+    void lookupsNow.current()
+  }
+  const who = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    who.current = session?.username ?? null
+    return () => {
+      who.current = null
+    }
+  }, [session?.username])
 
   const lookups = useCallback(async () => {
-    if (!client || busy.current || !navigator.onLine) return
+    if (busy.current || adding.current) {
+      more.current = true
+      return looking.current
+    }
+    if (!client || !navigator.onLine) return
     busy.current = true
+    let done = () => {}
+    looking.current = new Promise((r) => (done = r))
     const release = holdBackground()
     try {
       const search = (p: Parameters<typeof searchReleases>[1]) => searchReleases(client, p).then((r) => r.results)
-      await lookupPending((b) => lookupBarcode(b, { searchDiscogs: search, searchMb: (x) => searchMbBarcode(x) }), {
+      const end = await lookupPending((b) => lookupBarcode(b, { searchDiscogs: search, searchMb: (x) => searchMbBarcode(x) }), {
         onProgress: (done, total) => setRun(total ? { kind: 'lookup', done, total } : null),
+        shouldStop: () => adding.current,
       })
+      if (end === 'stopped') more.current = true
     } finally {
       release()
       busy.current = false
       setRun(null)
+      done()
+      catchUp()
     }
   }, [client])
+  lookupsNow.current = lookups
 
   const adds = useCallback(
     async (job: AddJob) => {
-      if (!client || !session || busy.current) return
+      if (!client || !session || adding.current) return
+      adding.current = true
+      await looking.current
       busy.current = true
       const release = holdBackground()
       const u = session.username
+      const still = () => who.current === u
       const deps: AddDeps = {
         addToFolder: async (folderId, releaseId) => (await addToFolder(client, u, folderId, releaseId)).instance_id,
         setField: (t, fieldId, value) => setFieldValue(client, u, t, fieldId, value),
@@ -102,8 +135,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           ...job,
           wants,
           claim: claimNow.current,
+          shouldStop: () => !still(),
           onProgress: (done, total, left) => setRun({ kind: 'add', done, total, left }),
         })
+        if (r.end === 'stopped') return // signed out
         if (r.end === 'offline') {
           // only a lost connection is noticed coming back, so only then does it carry on by itself
           toast(navigator.onLine ? `${r.reason} The rest are still in Batch.` : 'You’re offline. Adding resumes when you’re back online.', {
@@ -114,22 +149,27 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         await setSetting(JOB_KEY, null)
         if (r.failed) toast(`Added ${plural(r.added, 'record')}. ${r.failed} didn’t go through. Check the batch.`, { tone: 'error' })
         else if (r.added) toast(`Added ${plural(r.added, 'record')} to your collection`, { tone: 'success' })
-        if (r.missing.length) {
+        const missing = [...new Set([...r.missing, ...(job.at ? await addedWithoutEntry(job.at) : [])])]
+        if (missing.length) {
           // just those records when that's quicker, else the whole collection
-          const done = await refreshReleases(client, u, r.missing).catch(() => false)
+          const done = await refreshReleases(client, u, missing, still).catch(() => false)
           if (!done) sync(true)
         }
       } finally {
         release()
         busy.current = false
+        adding.current = false
         setRun(null)
+        catchUp()
       }
     },
     [client, session, sync],
   )
 
   const startAdding = useCallback(
-    async (job: AddJob) => {
+    async (asked: AddJob) => {
+      // the last run's start, if something cut it short
+      const job = { ...asked, at: (await getSetting<AddJob | null>(JOB_KEY))?.at ?? Date.now() }
       if (client && session) {
         // work out each record's field values from the shared and per-record details
         const [{ fields }, profile, map, shared] = await Promise.all([
