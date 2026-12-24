@@ -138,9 +138,10 @@ export function Results() {
   const results = useMemo(() => filterResults(loaded, filters), [loaded, filters])
   const cards = useMemo(() => results.map(toCard), [results])
   const matchOf = useMemo(() => new Map(ranked?.map((r) => [r.item.id, r.result])), [ranked])
-  // in runout order once something has been typed
+  // in runout order once something has been typed (right after a filter changes, the order can still
+  // have ones it took out)
   // digital releases are rarely the one in your hands, so they go last
-  const ordered = (ranked ? ranked.map((r) => cards.find((c) => c.id === r.item.id)!) : cards)
+  const ordered = (ranked ? ranked.flatMap((r) => cards.find((c) => c.id === r.item.id) ?? []) : cards)
     .map((c, i) => ({ c, i, file: isDigital(c) }))
     .sort((a, b) => Number(a.file) - Number(b.file) || a.i - b.i)
     .map(({ c }) => c)
