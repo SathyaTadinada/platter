@@ -47,6 +47,13 @@ beforeEach(async () => {
 })
 
 describe('flushScrobbles', () => {
+  it('sends a play once when two runs overlap', async () => {
+    await db.plays.add(play({ scrobble: 'pending', lastfm: 'pending' }))
+    await Promise.all([flushScrobbles(client, 60_000), flushScrobbles(client, 60_000)])
+    expect(sent.lb).toHaveLength(1)
+    expect(sent.fm).toHaveLength(1)
+  })
+
   it('sends each play to every service still waiting for it', async () => {
     await db.plays.bulkAdd([play({ scrobble: 'pending', lastfm: 'pending' }), play({ lastfm: 'pending' })])
     await flushScrobbles(client, 60_000)

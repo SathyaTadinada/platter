@@ -4,6 +4,7 @@ import { INVALID_SESSION, LastfmError, scrobble as scrobbleLastfm } from '../api
 import { listensFor, submitListens } from '../api/listenbrainz'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
+import { oneTabAtATime } from './lock'
 import { fieldFor, type FieldMatch } from './fields'
 import { rememberLength } from './stylus'
 import { localDate } from './time'
@@ -269,7 +270,15 @@ export async function undoPlay(client: DiscogsClient, username: string, play: Pl
 // Sends plays waiting for ListenBrainz and Last.fm. Recent ones wait a little, in case they get
 // undone. A service that fails is left for next time, without holding up the other.
 const SETTLE = 20_000
-export async function flushScrobbles(client: DiscogsClient, now = Date.now()) {
+// one run at a time, or two would send the same plays
+let flushing: Promise<void> = Promise.resolve()
+export const flushScrobbles = (client: DiscogsClient, now?: number) => {
+  const next = flushing.catch(() => {}).then(() => oneTabAtATime('platter-scrobbles', () => flush(client, now)))
+  flushing = next
+  return next
+}
+
+async function flush(client: DiscogsClient, now = Date.now()) {
   const [lb, fm] = await Promise.all([getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY), getSetting<LastfmSettings>(LASTFM_SETTING)])
   let toLb = sendsTo(lb)
   let toFm = sendsTo(fm)
