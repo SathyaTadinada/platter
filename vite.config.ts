@@ -73,7 +73,13 @@ export default defineConfig({
   // the Worker, when it's running locally (npx wrangler dev)
   server: { host: true, proxy: { '/api': 'http://localhost:8787' } },
   test: {
-    environment: 'jsdom',
-    setupFiles: ['tests/setup.ts'],
+    projects: [
+      {
+        extends: true,
+        // jsdom is slow to load, and vmThreads loads it once per worker instead of once per file
+        test: { name: 'app', include: ['src/**/*.test.{ts,tsx}'], environment: 'jsdom', pool: 'vmThreads', setupFiles: ['tests/setup.ts'] },
+      },
+      { extends: true, test: { name: 'worker', include: ['worker/**/*.test.ts'], environment: 'node' } },
+    ],
   },
 })
