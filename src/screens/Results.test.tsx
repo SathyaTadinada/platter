@@ -15,6 +15,12 @@ const pressings = ['US', 'US', 'UK', 'US'].map((country, i) => ({
 }))
 const signedIn = { client: {}, session: { kind: 'token' } }
 vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn, useSession: () => ({}) }))
+const page = vi.hoisted(() => ({ kept: undefined as unknown }))
+vi.mock('../lib/nav', async (original) => ({
+  ...(await original<object>()),
+  savedPage: () => page.kept,
+  rememberPage: (v: unknown) => void (page.kept = v),
+}))
 vi.mock('../hooks/signOut', () => ({ useSignOut: () => () => {} }))
 vi.mock('../api/discogs/endpoints', async (original) => ({
   ...(await original<object>()),
@@ -22,20 +28,23 @@ vi.mock('../api/discogs/endpoints', async (original) => ({
 }))
 vi.mock('../components/ReleaseCardView', () => ({
   DiscogsCredit: () => null,
-  ReleaseCardView: ({ card }: { card: { id: number } }) => <li data-card={card.id} />,
+  ReleaseCardView: ({ card, own }: { card: { id: number }; own?: object }) => <li data-card={card.id} data-own={Boolean(own)} />,
 }))
-// typed once, so the order it gave still has every pressing right after a filter takes some out
+// it ranks after drawing, so the order it gave still has every pressing right after a filter takes some out
 vi.mock('../components/RunoutPanel', () => ({
   RunoutButton: () => null,
   RunoutMatch: () => null,
   RunoutPanel: ({ candidates, onRanked }: { candidates: SearchResult[]; onRanked: (r: Ranked<SearchResult>[]) => void }) => {
-    useEffect(() => onRanked([...candidates].reverse().map((item) => ({ item, result: {} }) as Ranked<SearchResult>)), [])
+    useEffect(() => onRanked([...candidates].reverse().map((item) => ({ item, result: {} }) as Ranked<SearchResult>)), [candidates])
     return null
   },
 }))
 vi.mock('../components/ResultFilterSheet', () => ({
   ResultFilterSheet: ({ onChange }: { onChange: (f: object) => void }) => (
-    <button onClick={() => onChange({ country: 'US' })}>US only</button>
+    <>
+      <button onClick={() => onChange({ country: 'US' })}>US only</button>
+      <button onClick={() => onChange({})}>Any country</button>
+    </>
   ),
 }))
 
@@ -52,5 +61,15 @@ it('filters results that are in runout order', async () => {
   await press('US only')
   expect(cards()).toEqual(['4', '2', '1'])
   await act(async () => root.unmount())
+
+  // coming back brings the filter with it, and clearing it says what you own among the rest
+  const again = createRoot(host)
+  await act(async () => again.render(<Results />))
+  await eventually(() => expect(cards()).toEqual(['4', '2', '1']))
+  await press('Filters · 1')
+  await press('Any country')
+  expect(cards()).toEqual(['4', '3', '2', '1'])
+  await eventually(() => expect(host.querySelectorAll('[data-own="true"]')).toHaveLength(4))
+  await act(async () => again.unmount())
   vi.unstubAllGlobals()
 })

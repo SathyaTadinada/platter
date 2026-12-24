@@ -1,5 +1,6 @@
 import { useLocation } from 'wouter'
 import { setAccentScope } from '../lib/accent'
+import { LAYOUTS } from '../lib/statsLayout'
 import { applyTheme } from '../lib/theme'
 import { stopPriceCheck } from './prices'
 import { useSession } from './session'
@@ -14,10 +15,11 @@ export function useSignOut() {
     navigate('/', { replace: true })
     setSession(null)
     await auth?.signOut(opts)
-    // the theme and accent go back to their defaults with the rest
+    // the theme, accent, and Stats layouts go back to their defaults with the rest
     if (opts?.everything) {
       applyTheme()
       setAccentScope('none')
+      LAYOUTS.forEach((l) => l.reload())
     }
   }
 }

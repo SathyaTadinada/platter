@@ -55,7 +55,9 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
   // a row moved to the other column with the keyboard is a new element there; keep focus on it
   const [moved, setMoved] = useState<K | null>(null)
   useEffect(() => {
-    if (moved) document.querySelector<HTMLElement>(`[data-move="${moved}"]`)?.focus()
+    if (!moved) return
+    document.querySelector<HTMLElement>(`[data-move="${moved}"]`)?.focus()
+    setMoved(null) // just the once, not after every change
   }, [moved, layout])
 
   // rows after the dragged one close its gap, and rows from where it would land open one

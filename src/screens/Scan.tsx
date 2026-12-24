@@ -8,6 +8,7 @@ import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
 import { enqueueBarcode } from '../lib/queue'
 import { useScanner } from '../scanner/useScanner'
 import { FieldNudge } from './FieldNudge'
+import { replaceAddress } from '../lib/nav'
 import { readChoice, writePref } from '../lib/prefs'
 import { addToShopList, clearShopList, shopList } from '../lib/shop'
 import { ShopList } from './scan/ShopList'
@@ -103,6 +104,8 @@ export function Scan() {
   function switchMode(m: Mode) {
     setMode(m)
     writePref(MODE_KEY, m)
+    // the address can ask for a mode, which would win over this one on coming back
+    if (location.search) replaceAddress('/scan')
   }
   const { state, torch, zoom, cameras } = scanner
 
@@ -114,11 +117,19 @@ export function Scan() {
     setOn(true)
   }
 
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
   async function readStill(image: Blob) {
     setStill({ url: URL.createObjectURL(image), status: 'reading' })
     try {
       const { decodeImage } = await import('../scanner/zxing')
       const code = await decodeImage(image)
+      if (gone.current) return
       if (code) return onCode(code, 'scan')
     } catch {
       // fall through to the failed state

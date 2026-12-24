@@ -6,9 +6,10 @@ import { db, type LibraryItem } from '../db/db'
 import { Record } from './Record'
 
 const api = vi.hoisted(() => ({ setFieldValue: vi.fn(), editInstance: vi.fn() }))
+const notes = { id: 3, name: 'Notes', type: 'textarea', lines: 3, position: 3, public: false }
 const text = (id: number, name: string) => ({ id, name, type: 'textarea', lines: 1, position: id, public: false })
 const signedIn = { client: {}, username: 'me' }
-const meta = { data: { folders: [{ id: 1, name: 'Uncategorized', count: 1 }], fields: [text(4, 'Shop'), text(5, 'Shelf')] } }
+const meta = { data: { folders: [{ id: 1, name: 'Uncategorized', count: 1 }], fields: [notes, text(4, 'Shop'), text(5, 'Shelf')] } }
 vi.mock('../api/discogs/endpoints', async (original) => ({ ...(await original<object>()), ...api, getRelease: async () => undefined }))
 vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn }))
 vi.mock('../hooks/useCollectionMeta', () => ({ useCollectionMeta: () => meta, invalidateCollectionMeta: () => {} }))
@@ -111,4 +112,22 @@ it('puts a detail back on Escape instead of saving it', async () => {
   api.setFieldValue.mockResolvedValueOnce(null)
   await type('Shop', 'Rough Trade')
   expect(api.setFieldValue).toHaveBeenCalledTimes(sent + 1)
+})
+
+it('leaves notes that didn’t save in the field, to try again', async () => {
+  const field = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Notes"]')!
+  let fail = (_: Error) => {}
+  api.setFieldValue.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'A long note')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => void field.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  await eventually(() => expect(host.querySelector('[data-fields="A long note"]')).not.toBeNull())
+  await act(async () => fail(new Error('No luck')))
+  await eventually(() => expect(host.querySelector('[data-fields=""]')).not.toBeNull())
+  expect(field.value).toBe('A long note')
+  api.setFieldValue.mockResolvedValueOnce(null)
+  await act(async () => void field.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  await eventually(async () => expect((await db.collection.get(9))?.fields).toEqual({ 3: 'A long note' }))
 })

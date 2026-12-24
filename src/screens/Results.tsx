@@ -148,10 +148,10 @@ export function Results() {
 
   // badges come from the local index, so they update live after an add
   const own = useLiveQuery(async () => {
-    if (!cards.length) return new Map()
+    if (!loaded.length) return new Map()
     const [owned, wants] = await Promise.all([db.collection.toArray(), db.wants.toArray()])
-    return new Map(cards.map((c) => [c.id, computeOwnership(c.id, c.masterId, owned, wants)]))
-  }, [state.data, loaded])
+    return new Map(loaded.map(toCard).map((c) => [c.id, computeOwnership(c.id, c.masterId, owned, wants)]))
+  }, [loaded])
 
   return (
     <Screen

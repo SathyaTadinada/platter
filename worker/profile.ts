@@ -419,6 +419,8 @@ export async function search(db: DB, query: unknown, viewer: string | null = nul
   const q = (query ?? '').trim().toLowerCase().replace(/^@/, '').slice(0, 100)
   if (!q) return { found: [] }
   const like = `%${q.replace(/[%_\\]/g, '\\$&')}%`
+  // the most the database takes in a pattern, and longer than any username
+  if (new TextEncoder().encode(like).length > 50) return { found: [] }
   const { results } = await db
     .prepare(
       `SELECT a.name, p.published_at, p.visibility, f.status AS following,

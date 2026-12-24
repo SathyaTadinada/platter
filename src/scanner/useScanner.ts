@@ -84,6 +84,7 @@ export function useScanner(
 
       // labels are only visible after permission is granted
       const devices = await navigator.mediaDevices.enumerateDevices()
+      if (stopped) return
       const cams = devices.filter((d) => d.kind === 'videoinput').map((d) => ({ id: d.deviceId, label: d.label }))
       setCameras(cams)
       const track = stream.getVideoTracks()[0]

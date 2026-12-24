@@ -13,7 +13,7 @@ const SIDE_NAMES = ['Side A', 'Side B', 'Side C', 'Side D']
 function useIdentifiers(ids: number[], enabled: boolean) {
   const { client } = useSignedIn()
   const [map, setMap] = useState<Map<number, Identifier[]>>(new Map())
-  const [done, setDone] = useState(0) // attempted, including ones that failed
+  const [tried, setTried] = useState<Set<number>>(new Set()) // including ones that failed
 
   useEffect(() => {
     if (!enabled) return
@@ -27,7 +27,7 @@ function useIdentifiers(ids: number[], enabled: boolean) {
         } catch {
           // leave it out; it shows as having no runout info
         }
-        if (live) setDone((n) => n + 1)
+        if (live) setTried((s) => new Set(s).add(id))
       }
     })()
     return () => {
@@ -35,7 +35,7 @@ function useIdentifiers(ids: number[], enabled: boolean) {
     }
   }, [ids, enabled, client])
 
-  return { map, done }
+  return { map, done: ids.filter((id) => tried.has(id)).length }
 }
 
 // Lets the user type (or photograph) the runout of each side and ranks the

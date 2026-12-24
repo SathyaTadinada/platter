@@ -116,7 +116,9 @@ export function Field({
   const [saved, setSaved] = useState(false)
   const notesRef = useRef<HTMLTextAreaElement>(null)
   const cancelled = useRef(false)
-  useEffect(() => setDraft(value), [value])
+  // notes that didn't save, which stay in the field rather than going with the edit
+  const unsaved = useRef<string | null>(null)
+  useEffect(() => setDraft(unsaved.current ?? value), [value])
   useEffect(() => {
     if (!saved) return
     const t = setTimeout(() => setSaved(false), 1500)
@@ -132,9 +134,13 @@ export function Field({
   }, [draft])
 
   async function commit(v: string) {
+    unsaved.current = null
     if (v === value) return
     setDraft(v)
-    if (await onSave(v)) setSaved(true)
+    if (kind === 'notes') unsaved.current = v
+    if (!(await onSave(v))) return
+    if (unsaved.current === v) unsaved.current = null
+    setSaved(true)
   }
 
   // Escape leaves the field too, and what was typed isn't gone from the draft until the next render
@@ -219,7 +225,12 @@ export function Field({
     case 'date':
       return (
         <Row label={field.name} saved={saved}>
-          <DateInput value={draft} onChange={(v) => commit(v)} label={field.name} />
+          <DateInput
+            value={draft}
+            // a year typed a digit at a time passes through 0002, 0020, and 0202 on the way to 2026
+            onChange={(v) => (v.startsWith('0') ? setDraft(v) : commit(v))}
+            label={field.name}
+          />
         </Row>
       )
 

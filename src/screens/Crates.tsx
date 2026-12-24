@@ -29,8 +29,10 @@ export function Crates() {
     try {
       await fn()
       invalidateCollectionMeta()
+      return true
     } catch (e) {
       setError((e as Error).message)
+      return false
     }
   }
 
@@ -76,7 +78,7 @@ export function Crates() {
                 className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap"
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (name.trim()) run(() => renameFolder(client, username, f.id, name.trim())).then(() => setEditing(null))
+                  if (name.trim()) run(() => renameFolder(client, username, f.id, name.trim())).then((ok) => ok && setEditing(null))
                 }}
               >
                 <input
