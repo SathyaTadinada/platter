@@ -8,7 +8,7 @@
 
 import { accountById, type Account } from './account'
 import { looksOf, type BadgeLook } from './badges'
-import { approveWaiting, blockedEither, relation, statusOf, type Person, type Relation, type Status } from './follow'
+import { approveWaiting, blockedEither, relation, statusOf, type Person, type Relation, type Status, pictureOnly } from './follow'
 import { MAX_PUSH, SyncError, type DB } from './sync'
 import { BIO_MAX, handleFrom, hasLink, LINK_NAMES, LINK_SERVICES, SETUP_MAX, validHandle, type Links, type LinkService } from './links'
 
@@ -404,17 +404,6 @@ async function access(db: DB, owner: { id: string; who: Who }, viewer: string | 
   if (viewer && (await blockedEither(db, viewer, owner.id))) return 'none'
   if (owner.who !== 'followers') return 'full'
   return viewer && (await statusOf(db, viewer, owner.id)) === 'accepted' ? 'full' : 'locked'
-}
-
-// Their picture, without the record count that belongs to their collection
-const pictureOnly = (about: string | null) => {
-  if (!about) return null
-  try {
-    const { avatar } = JSON.parse(about) as { avatar?: string }
-    return avatar ? JSON.stringify({ avatar }) : null
-  } catch {
-    return null
-  }
 }
 
 // ---- finding someone ----

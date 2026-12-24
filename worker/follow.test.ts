@@ -64,6 +64,29 @@ describe('following', () => {
     expect((await head(db, 'closed', null))?.locked).toBe(true)
   })
 
+  it('lists the people around you with no more than their profile shows you', async () => {
+    const db = testDB()
+    const me = await person(db, 'me')
+    const them = await person(db, 'closed', 'followers')
+    await publish(db, them, [{ kind: 'about', key: 'about', value: '{"avatar":"a.jpg","records":12}', updatedAt: 1 }])
+    const seen = async (list: 'followers' | 'following' | 'requests' | 'blocked') => JSON.parse((await lists(db, me))[list][0].about!)
+    const picture = { avatar: 'a.jpg' }
+
+    await follow(db, me, 'closed')
+    expect(await seen('following')).toEqual(picture)
+    await follow(db, them, 'me')
+    expect(await seen('followers')).toEqual(picture)
+    await respond(db, them, 'me', true)
+    expect(await seen('following')).toEqual({ ...picture, records: 12 })
+    expect(await seen('followers')).toEqual({ ...picture, records: 12 })
+    await setWho(db, them, 'private')
+    expect(await seen('following')).toEqual(picture)
+    await setWho(db, them, 'public')
+    expect(await seen('following')).toEqual({ ...picture, records: 12 })
+    await block(db, me, 'closed')
+    expect(await seen('blocked')).toEqual(picture)
+  })
+
   it('shows the owner their own Followers profile in full', async () => {
     const db = testDB()
     const them = await person(db, 'closed', 'followers')

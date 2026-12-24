@@ -132,24 +132,46 @@ export async function unblock(db: DB, me: string, username: unknown) {
 
 // ---- lists ----
 
+// Their picture, without the record count that belongs to their collection, for anyone who can't see the
+// whole profile
+export const pictureOnly = (about: string | null) => {
+  if (!about) return null
+  try {
+    const { avatar } = JSON.parse(about) as { avatar?: string }
+    return avatar ? JSON.stringify({ avatar }) : null
+  } catch {
+    return null
+  }
+}
+
+type PersonRow = Person & { who: string | null; mine: Status | null }
+
+// who: private and hidden profiles come back as none. mine: whether you follow them.
 const PEOPLE = `SELECT a.name AS username, x.created_at AS since,
+  (SELECT visibility FROM profiles p WHERE p.account = a.id AND p.hidden = 0 AND p.visibility <> 'private') AS who,
+  (SELECT status FROM follows f WHERE f.follower = ?1 AND f.followee = a.id) AS mine,
   (SELECT value FROM profile_rows r WHERE r.account = a.id AND r.kind = 'about' AND r.key = 'about') AS about`
 
 export async function lists(
   db: DB,
   me: string,
 ): Promise<{ followers: Person[]; following: Person[]; requests: Person[]; blocked: Person[] }> {
-  const q = (sql: string) =>
+  const q = (sql: string, blocked = false) =>
     db
       .prepare(`${PEOPLE} ${sql} ORDER BY x.created_at DESC, a.name`)
       .bind(me)
-      .all<Person>()
-      .then((r) => r.results)
+      .all<PersonRow>()
+      .then((r) =>
+        r.results.map(({ who, mine, about, ...person }): Person => {
+          const open = !blocked && who !== null && (who !== 'followers' || mine === 'accepted')
+          return { ...person, about: open ? about : pictureOnly(about) }
+        }),
+      )
   const [followers, following, requests, blocked] = await Promise.all([
     q("FROM follows x JOIN accounts a ON a.id = x.follower WHERE x.followee = ?1 AND x.status = 'accepted'"),
     q(', x.status FROM follows x JOIN accounts a ON a.id = x.followee WHERE x.follower = ?1'),
     q("FROM follows x JOIN accounts a ON a.id = x.follower WHERE x.followee = ?1 AND x.status = 'pending'"),
-    q('FROM blocks x JOIN accounts a ON a.id = x.blocked WHERE x.blocker = ?1'),
+    q('FROM blocks x JOIN accounts a ON a.id = x.blocked WHERE x.blocker = ?1', true),
   ])
   return { followers, following, requests, blocked }
 }
