@@ -54,8 +54,12 @@ function withChanges<T extends object>(old: T | undefined, mine: T, item: T): T 
   return out
 }
 
+// Whether the account being synced is still the one signed in. Signing out clears this browser, and
+// nothing that was on its way may be saved after that.
+type Still = () => boolean
+
 // Pulls the whole collection for the library and ownership checks.
-export async function syncCollection(client: DiscogsClient, username: string, onProgress?: Progress) {
+export async function syncCollection(client: DiscogsClient, username: string, onProgress?: Progress, still: Still = () => true) {
   // plays logged somewhere else since the last refresh are found by the play count going up, which
   // needs to know the play count fields; they usually arrive while the pages load
   const fields = awaitPlayFields(FIELDS_WAIT)
@@ -69,6 +73,7 @@ export async function syncCollection(client: DiscogsClient, username: string, on
   const ids = await fields
   const since = (await getSetting<number>('collectionSyncedAt')) ?? 0
   await db.transaction('rw', db.collection, db.plays, db.settings, async () => {
+    if (!still()) return
     const now = await db.collection.toArray()
     if (was.length && !now.length) return // signed out, so there's nothing to keep up to date
     const latest = keepChanges(was, now, withCovers, (i) => i.instanceId)
@@ -99,7 +104,7 @@ export async function refreshReleases(client: DiscogsClient, username: string, r
   return true
 }
 
-export async function syncWants(client: DiscogsClient, username: string, onProgress?: Progress) {
+export async function syncWants(client: DiscogsClient, username: string, onProgress?: Progress, still: Still = () => true) {
   const was = await db.wants.toArray()
   const items = await allPages<WantItem>(async (page) => {
     const r = await getWantsPage(client, username, page)
@@ -108,12 +113,13 @@ export async function syncWants(client: DiscogsClient, username: string, onProgr
       items: r.wants.map(wantFromApi),
     }
   }, onProgress)
-  await db.transaction('rw', db.wants, async () => {
+  await db.transaction('rw', db.wants, db.settings, async () => {
+    if (!still()) return
     const latest = keepChanges(was, await db.wants.toArray(), items, (w) => w.releaseId)
     await db.wants.clear()
     await db.wants.bulkPut(latest)
+    await setSetting('wantsSyncedAt', Date.now())
   })
-  await setSetting('wantsSyncedAt', Date.now())
   return items.length
 }
 

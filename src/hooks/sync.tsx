@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from '../components/Toaster'
 import { getProfile } from '../api/discogs/endpoints'
 import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
@@ -26,26 +26,38 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const syncRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
   const failures = useRef(0)
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // who's signed in, or null once they've signed out, which a sync still on its way has to notice
+  const who = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    who.current = session?.username ?? null
+    return () => {
+      who.current = null
+    }
+  }, [session?.username])
 
   const sync = useCallback(
     async (force = false) => {
       // nothing goes to Discogs while it isn't accepting the sign-in
       if (!client || !session || session.expired || busy.current) return
       busy.current = true
+      const still = () => who.current === session.username
       clearTimeout(retry.current)
       try {
         if (force || (await isStale('collectionSyncedAt'))) {
           setState({ ...idle, running: true, label: 'Syncing your collection' })
-          await syncCollection(client, session.username, (done, total) => setState((s) => ({ ...s, done, total })))
+          await syncCollection(client, session.username, (done, total) => setState((s) => ({ ...s, done, total })), still)
         }
+        if (!still()) return
         if (force || (await isStale('wantsSyncedAt'))) {
           setState({ ...idle, running: true, label: 'Syncing your wantlist' })
-          await syncWants(client, session.username, (done, total) => setState((s) => ({ ...s, done, total })))
+          await syncWants(client, session.username, (done, total) => setState((s) => ({ ...s, done, total })), still)
         }
+        if (!still()) return
         failures.current = 0
         setState(idle)
-        updateValues(client, session.username)
+        updateValues(client, session.username, still)
       } catch (e) {
+        if (!still()) return
         if (e instanceof DiscogsError && (e.status === 401 || e.status === 403)) {
           const next = await recheckSession(client, session)
           if (next) {
@@ -53,6 +65,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
             setSession(next)
             return
           }
+          if (!still()) return
         }
         const message = (e as Error).message
         setState({ ...idle, error: message })
@@ -99,12 +112,13 @@ export function useSync() {
 // Keeps value data current without anyone asking: one reading of the total a day
 // for the chart, and per-record prices refreshed in the background once they're
 // over six hours old. Failures just wait for the next sync.
-async function updateValues(client: DiscogsClient, username: string) {
+async function updateValues(client: DiscogsClient, username: string, still: () => boolean) {
   try {
     const currency = (await getProfile(client, username)).curr_abbr ?? 'USD'
-    if (!(await recordedToday())) await recordCollectionValue(client, username, currency)
+    if (!(await recordedToday())) await recordCollectionValue(client, username, currency, undefined, still)
     const ids = (await db.collection.toArray()).map((i) => i.releaseId)
     await flushScrobbles(client).catch(() => {})
+    if (!still()) return
     await checkPrices(client, ids, currency)
   } catch {
     // next sync

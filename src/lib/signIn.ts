@@ -48,6 +48,11 @@ export async function recheckSession(client: DiscogsClient, session: Session): P
   const check = await checkSignIn(client, session.username).catch(() => 'ok' as const)
   if (check === 'ok') return null
   const next = check === 'expired' ? { ...session, expired: true } : { ...session, username: check.username }
-  await db.session.put(next)
-  return next
+  // unless they signed out, or in again, while Discogs was answering
+  return db.transaction('rw', db.session, async () => {
+    const now = await db.session.get('current')
+    if (now?.username !== session.username || now.token !== session.token) return null
+    await db.session.put(next)
+    return next
+  })
 }

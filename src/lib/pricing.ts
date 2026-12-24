@@ -69,13 +69,20 @@ export async function fetchPrice(
 
 // The collection's value from Discogs, saved as today's reading. Skips the cache when the
 // record count has changed since the last reading.
-export async function recordCollectionValue(client: DiscogsClient, username: string, currency: string, now = Date.now()) {
+export async function recordCollectionValue(
+  client: DiscogsClient,
+  username: string,
+  currency: string,
+  now = Date.now(),
+  still = () => true, // see syncCollection
+) {
   const count = await db.collection.count()
   const last = await db.valueHistory.orderBy('date').last()
   const v = await getCollectionValue(client, username, last !== undefined && last.count !== count)
   const [min, median, max] = [v.minimum, v.median, v.maximum].map(parseMoney)
   if (min === undefined || median === undefined || max === undefined) return undefined
   const snap: ValueSnapshot = { date: localDate(now), at: now, currency, min, median, max, count }
+  if (!still()) return undefined
   await db.valueHistory.put(snap)
   return { snap, raw: v }
 }
