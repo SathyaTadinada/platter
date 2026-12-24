@@ -80,7 +80,15 @@ export type ClientStatus = {
 
 type Query = Record<string, string | number | undefined>
 // catalog: kept a month (see readCatalog); 'whole' when the photos and prices are needed too
-type RequestOpts = { query?: Query; body?: unknown; cacheMaxAge?: number; catalog?: 'trimmed' | 'whole' }
+// landed: for a write that can't just be sent twice. Asked before trying again after a try that may have
+// gone through without its answer making it back, for the answer if it did.
+type RequestOpts = {
+  query?: Query
+  body?: unknown
+  cacheMaxAge?: number
+  catalog?: 'trimmed' | 'whole'
+  landed?: () => Promise<unknown>
+}
 
 export function buildUrl(path: string, query?: Query): string {
   const parts = Object.entries(query ?? {})
@@ -206,7 +214,7 @@ export class DiscogsClient {
 
     this.setStatus({ active: this._status.active + 1 })
     try {
-      const data = await this.send<T>(method, url, opts.body)
+      const data = await this.send<T>(method, url, opts)
       if (cached) await writeCache(cacheKey, data)
       return data
     } finally {
@@ -214,10 +222,13 @@ export class DiscogsClient {
     }
   }
 
-  private async send<T>(method: string, url: string, body: unknown): Promise<T> {
+  private async send<T>(method: string, url: string, { body, landed }: RequestOpts): Promise<T> {
     const me = {}
+    let unsure = false // whether an earlier try went through
     try {
       for (let attempt = 0; ; attempt++) {
+        const answer = unsure ? await landed?.() : undefined
+        if (answer !== undefined) return answer as T
         if (!this.local(url)) await this.limiter.take((ms) => this.setWait(me, ms), this.isBackground)
         this.setWait(me, null)
 
@@ -249,6 +260,7 @@ export class DiscogsClient {
         } catch {
           // Discogs sends 429s without CORS headers, so a busy rate limit looks like a
           // network error. If the device thinks it's online, wait and try again.
+          unsure = true
           if (navigator.onLine !== false && attempt < RETRY_DELAYS.length - 1) {
             this.limiter.backOff()
             const wait = RETRY_DELAYS[attempt]
@@ -268,11 +280,15 @@ export class DiscogsClient {
         const retryable = res.status === 429 || res.status >= 500
         if (retryable && attempt < RETRY_DELAYS.length) {
           if (res.status === 429) this.limiter.backOff()
+          else unsure = true
           const wait = RETRY_DELAYS[attempt]
           this.setWait(me, wait)
           await this.sleep(wait)
           continue
         }
+
+        // already gone: the try before this one removed it
+        if (res.status === 404 && method === 'DELETE' && unsure) return null as T
 
         const text = await res.text()
         const data = text ? safeJson(text) : null

@@ -1,5 +1,6 @@
 import { DISCOGS_MAX_AGE } from '../../db/cache'
-import type { DiscogsClient } from './client'
+import { db } from '../../db/db'
+import { DiscogsError, OfflineError, type DiscogsClient } from './client'
 import type {
   AddResponse,
   CollectionValue,
@@ -46,8 +47,47 @@ export const getCollectionPage = (c: DiscogsClient, username: string, page: numb
 export const getWantsPage = (c: DiscogsClient, username: string, page: number) =>
   c.get<WantsPage>(`${u(username)}/wants`, { per_page: 100, page })
 
-export const addToFolder = (c: DiscogsClient, username: string, folderId: number, releaseId: number) =>
-  c.request<AddResponse>('POST', `${u(username)}/collection/folders/${folderId}/releases/${releaseId}`)
+// Copies added from here, and adds that ended without an answer: when they started, and the copies
+// known by then
+const added = new Set<number>()
+const unanswered = new Map<string, { since: number; known: number[] }>()
+
+// Discogs adds another copy every time it's asked, so before asking again after no answer, this looks for
+// a copy the first try left
+export async function addToFolder(
+  c: DiscogsClient,
+  username: string,
+  folderId: number,
+  releaseId: number,
+): Promise<{ instance_id: number }> {
+  const path = `${u(username)}/collection/folders/${folderId}/releases/${releaseId}`
+  const before = unanswered.get(path)
+  const { since, known } = before ?? {
+    since: Date.now(),
+    known: await db.collection.where('releaseId').equals(releaseId).primaryKeys(),
+  }
+  const landed = async () => {
+    const { releases } = await getOwnedInstances(c, username, releaseId)
+    // a minute of slack for a clock that's a little ahead of Discogs'
+    return releases.find(
+      (r) =>
+        r.folder_id === folderId &&
+        !known.includes(r.instance_id) &&
+        !added.has(r.instance_id) &&
+        Date.parse(r.date_added) >= since - 60_000,
+    )
+  }
+  try {
+    const copy = (before && (await landed())) ?? (await c.request<AddResponse>('POST', path, { landed }))
+    unanswered.delete(path)
+    added.add(copy.instance_id)
+    return copy
+  } catch (e) {
+    if (e instanceof OfflineError || (e instanceof DiscogsError && e.status >= 500)) unanswered.set(path, { since, known })
+    else unanswered.delete(path)
+    throw e
+  }
+}
 
 export const setFieldValue = (c: DiscogsClient, username: string, target: InstanceTarget, fieldId: number, value: string) =>
   c.request<null>('POST', `${instancePath(username, target)}/fields/${fieldId}`, { body: { value } })
@@ -77,7 +117,15 @@ const instancePath = (username: string, t: InstanceTarget) =>
 
 // Change rating (0-5) and/or move to another folder
 export const editInstance = (c: DiscogsClient, username: string, t: InstanceTarget, changes: { rating?: number; folder_id?: number }) =>
-  c.request<null>('POST', instancePath(username, t), { body: changes })
+  c.request<null>('POST', instancePath(username, t), {
+    body: changes,
+    // once moved, it isn't found in the old folder any more
+    landed: async () => {
+      if (changes.folder_id === undefined) return undefined
+      const { releases } = await getOwnedInstances(c, username, t.releaseId)
+      return releases.some((r) => r.instance_id === t.instanceId && r.folder_id === changes.folder_id) ? null : undefined
+    },
+  })
 
 export const deleteInstance = (c: DiscogsClient, username: string, t: InstanceTarget) =>
   c.request<null>('DELETE', instancePath(username, t))

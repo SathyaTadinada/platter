@@ -5,7 +5,7 @@ import { fakeAuth, fakeClock, json, routeFetch } from '../../../tests/helpers'
 import { db } from '../../db/db'
 import type { Auth } from '../../auth/types'
 import { buildUrl, DiscogsClient, DiscogsError, OfflineError, RateLimiter, signedUrl } from './client'
-import { getIdentity, getRelease, searchReleases, setFieldValue } from './endpoints'
+import { addToFolder, deleteInstance, editInstance, getIdentity, getRelease, searchReleases, setFieldValue } from './endpoints'
 
 function client(fetchFn: typeof fetch, clock = fakeClock(), limiter = new RateLimiter(55, 60_000, clock.now, clock.sleep)) {
   return new DiscogsClient(fakeAuth, fetchFn, limiter, clock.sleep, clock.now)
@@ -265,3 +265,95 @@ describe('DiscogsClient', () => {
     expect(clock.now()).toBeGreaterThan(1_000_000)
   })
 })
+
+// Discogs' side of one record's copies, where some answers get lost after it has done what was asked
+let next = 500 // Discogs never uses a copy's number twice
+function shelf(lose: (n: number) => Response | 'dropped' | null) {
+  const copies: { instance_id: number; folder_id: number; date_added: string }[] = []
+  let n = 0
+  const calls: string[] = []
+  const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    const method = init?.method ?? 'GET'
+    calls.push(method)
+    if (method === 'GET') return json({ releases: copies })
+    const at = copies.findIndex((c) => url.endsWith(`/instances/${c.instance_id}`))
+    let answer: Response
+    if (url.includes('/instances/') && at < 0) answer = json({ message: 'Not found' }, 404)
+    else if (method === 'DELETE') answer = (copies.splice(at, 1), json(null, 204))
+    else if (at >= 0) {
+      if (!url.includes(`/folders/${copies[at].folder_id}/`)) answer = json({ message: 'Not found' }, 404)
+      else answer = ((copies[at].folder_id = JSON.parse(String(init!.body)).folder_id), json(null, 204))
+    } else {
+      copies.push({ instance_id: ++next, folder_id: 1, date_added: new Date().toISOString() })
+      answer = json({ instance_id: next }, 201)
+    }
+    const lost = lose(++n)
+    if (lost === 'dropped') throw new TypeError('Failed to fetch')
+    return lost ?? answer
+  }) as typeof fetch
+  return { fn, copies, calls }
+}
+
+describe('writes whose answer gets lost', () => {
+  it.each([
+    ['a dropped connection', () => 'dropped' as const],
+    ['a server error', () => json({}, 502)],
+  ])('adds a record once after %s', async (_, lost) => {
+    const { fn, copies } = shelf((n) => (n === 1 ? lost() : null))
+    const c = client(fn)
+    expect((await addToFolder(c, 'x', 1, 41)).instance_id).toBe(copies[0].instance_id)
+    expect(copies).toHaveLength(1)
+    // asked for again, it's a second copy, even right away and with its own answer lost
+    await addToFolder(client(shelfOver(fn, 1)), 'x', 1, 41)
+    expect(copies).toHaveLength(2)
+  })
+
+  it('looks for the copy when the add is tried again by hand', async () => {
+    vi.stubGlobal('navigator', { onLine: false })
+    const { fn, copies, calls } = shelf((n) => (n === 1 ? 'dropped' : null))
+    await expect(addToFolder(client(fn), 'x', 1, 42)).rejects.toBeInstanceOf(OfflineError)
+    vi.unstubAllGlobals()
+    expect((await addToFolder(client(fn), 'x', 1, 42)).instance_id).toBe(copies[0].instance_id)
+    expect(copies).toHaveLength(1)
+    expect(calls).toEqual(['POST', 'GET'])
+  })
+
+  it('still adds when nothing got through, and asks for nothing extra when all is well', async () => {
+    let down = true
+    const { fn, copies, calls } = shelf(() => null)
+    const flaky = (async (...a: Parameters<typeof fetch>) => {
+      if (down) {
+        down = false
+        throw new TypeError('Failed to fetch')
+      }
+      return fn(...a)
+    }) as typeof fetch
+    await addToFolder(client(flaky), 'x', 1, 43)
+    expect(copies).toHaveLength(1)
+    calls.length = 0
+    await addToFolder(client(fn), 'x', 1, 44)
+    expect(calls).toEqual(['POST'])
+  })
+
+  it('counts a move or a removal as done', async () => {
+    const { fn, copies } = shelf((n) => (n > 1 && n % 2 === 0 ? 'dropped' : null))
+    const c = client(fn)
+    const { instance_id: instanceId } = await addToFolder(c, 'x', 1, 45)
+    await editInstance(c, 'x', { folderId: 1, releaseId: 45, instanceId }, { folder_id: 2 })
+    expect(copies[0].folder_id).toBe(2)
+    await expect(deleteInstance(c, 'x', { folderId: 2, releaseId: 45, instanceId: 1 })).rejects.toMatchObject({ status: 404 })
+    await deleteInstance(c, 'x', { folderId: 2, releaseId: 45, instanceId })
+    expect(copies).toHaveLength(0)
+  })
+})
+
+// The same Discogs, losing the answer to the nth write sent this way
+function shelfOver(fn: typeof fetch, nth: number) {
+  let n = 0
+  return (async (...a: Parameters<typeof fetch>) => {
+    const res = await fn(...a)
+    if (a[1]?.method === 'POST' && ++n === nth) throw new TypeError('Failed to fetch')
+    return res
+  }) as typeof fetch
+}
