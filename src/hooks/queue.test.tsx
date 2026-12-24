@@ -27,3 +27,22 @@ it('leaves a record being added alone when the page around it re-renders', async
   await act(async () => root.unmount())
   vi.unstubAllGlobals()
 })
+
+it('leaves a record another tab is adding alone until that tab is done', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // a lock another tab has, handed over when it lets go
+  let release = () => {}
+  const held = new Promise<void>((r) => (release = r))
+  const request = vi.fn(async (_: string, job: () => Promise<unknown>) => held.then(job))
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true })
+  const id = await db.queue.add({ status: 'adding', createdAt: 1, source: 'scan' } as QueueItem)
+  const root = createRoot(document.createElement('div'))
+  await act(async () => root.render(<QueueProvider>one</QueueProvider>))
+  await eventually(() => expect(request).toHaveBeenCalled())
+  expect((await db.queue.get(id))?.status).toBe('adding')
+  release()
+  await eventually(async () => expect((await db.queue.get(id))?.status).toBe('ready'))
+  await act(async () => root.unmount())
+  Reflect.deleteProperty(navigator, 'locks')
+  vi.unstubAllGlobals()
+})

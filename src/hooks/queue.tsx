@@ -14,6 +14,7 @@ import { holdBackground } from '../lib/task'
 import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting } from '../db/db'
 import { lookupBarcode } from '../lib/lookup'
+import { oneTabAtATime } from '../lib/lock'
 import { matchFields, type FieldMap } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
 import { addReady, applyBatchDetails, lookupPending, resetInterrupted, type AddDeps } from '../lib/queue'
@@ -34,6 +35,7 @@ type Ctx = {
 }
 
 const QueueContext = createContext<Ctx | null>(null)
+const LOCK = 'platter-batch' // one tab adds at a time, or each would add every record
 const JOB_KEY = 'batchAddJob' // remembered so adding resumes after a reload
 export const SHARED_KEY = 'batchShared' // store, date, and location for the whole batch
 
@@ -139,7 +141,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         await applyBatchDetails(shared ?? {}, matchFields(fields, map ?? {}), profile?.curr_abbr ?? 'USD')
       }
       await setSetting(JOB_KEY, job)
-      await adds(job)
+      await oneTabAtATime(LOCK, async () => {
+        await setSetting(JOB_KEY, job) // the tab before this one cleared it when it finished
+        await adds(job)
+      })
     },
     [adds, client, session],
   )
@@ -147,12 +152,20 @@ export function QueueProvider({ children }: { children: ReactNode }) {
   // on start: tidy up anything a reload interrupted, then carry on
   useEffect(() => {
     if (!client || !online) return
+    let gone = false
     ;(async () => {
-      await resetInterrupted()
-      const job = await getSetting<AddJob | null>(JOB_KEY)
-      if (job) await adds(job)
-      await lookups()
+      // what another tab is adding isn't interrupted, so this waits for it
+      await oneTabAtATime(LOCK, async () => {
+        if (gone) return
+        await resetInterrupted()
+        const job = await getSetting<AddJob | null>(JOB_KEY)
+        if (job) await adds(job)
+      })
+      if (!gone) await lookups()
     })()
+    return () => {
+      gone = true
+    }
   }, [client, online, adds, lookups])
 
   return <QueueContext.Provider value={{ run, online, kick: lookups, startAdding }}>{children}</QueueContext.Provider>

@@ -159,6 +159,24 @@ describe('addReady', () => {
     expect((await db.queue.get(id))?.instanceId).toBe(555)
   })
 
+  it('adds each record once when two tabs run the same batch', async () => {
+    for (const [i, r] of results.slice(0, 2).entries()) await chooseRelease(await enqueueBarcode(`${i}`, 'scan', i), r)
+    let next = 700
+    const d = deps({ addToFolder: vi.fn(async () => ++next) })
+    const runs = await Promise.all([addReady(d, addOpts), addReady(d, addOpts)])
+    expect(d.addToFolder).toHaveBeenCalledTimes(2)
+    expect(runs[0].added + runs[1].added).toBe(2)
+  })
+
+  it('leaves out a record taken off the batch while it was running', async () => {
+    const [a, b] = [await enqueueBarcode('111', 'scan', 1), await enqueueBarcode('222', 'scan', 2)]
+    await chooseRelease(a, results[0])
+    await chooseRelease(b, results[1])
+    const d = deps({ addToFolder: vi.fn(async () => (await db.queue.delete(b), 777)) })
+    expect((await addReady(d, addOpts)).added).toBe(1)
+    expect(d.addToFolder).toHaveBeenCalledTimes(1)
+  })
+
   it('pauses when offline and leaves the item ready', async () => {
     const id = await enqueueBarcode('111', 'scan')
     await chooseRelease(id, results[0])

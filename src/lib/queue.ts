@@ -314,15 +314,23 @@ export async function addReady(
   let added = 0
   let failed = 0
   const missing: number[] = []
-  for (const [i, item] of items.entries()) {
+  for (const [i, { id }] of items.entries()) {
     if (opts.shouldStop?.()) return { end: 'stopped', added, failed, missing }
     opts.onProgress?.(i, items.length, left)
     left -= costs[i]
+    // as it is now: it may have been changed or taken off the batch since the run started
+    const item = await db.queue.get(id!)
+    if (item?.status !== 'ready') continue
     const release = item.release!
     const folderId = item.folderId ?? opts.folderId
     const startedAt = item.addStartedAt ?? Date.now()
     if (opts.claim && !(await opts.claim(item, startedAt))) continue
-    await db.queue.update(item.id!, { status: 'adding', addStartedAt: startedAt, addingBy: opts.claim ? deviceId() : undefined })
+    // checked and marked in one go, so another tab can't start on it too
+    const mine = await db.queue
+      .where({ id: item.id! })
+      .filter((q) => q.status === 'ready')
+      .modify({ status: 'adding', addStartedAt: startedAt, addingBy: opts.claim ? deviceId() : undefined })
+    if (!mine) continue
     try {
       let instanceId = item.instanceId
       if (!instanceId && item.addStartedAt) {
