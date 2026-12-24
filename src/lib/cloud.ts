@@ -14,6 +14,7 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/browser'
 import { applyAccent } from './accent'
+import { showChoice } from './covers'
 import { deviceKind, deviceName, type DeviceKind } from './deviceName'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
@@ -435,14 +436,7 @@ async function applyRow(r: Row) {
         }
       } else {
         await db.covers.put(v)
-        if (item && item.cover !== v.cover) {
-          await db.collection.update(instanceId, {
-            cover: v.cover,
-            thumb: v.thumb,
-            originalCover: item.originalCover ?? item.cover,
-            originalThumb: item.originalThumb ?? item.thumb,
-          })
-        }
+        await showChoice(v)
       }
       return
     }

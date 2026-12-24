@@ -1,5 +1,6 @@
 import { SYNCED_SETTINGS } from '../db/capture'
 import { db } from '../db/db'
+import { showChoice } from './covers'
 
 // Tables worth backing up: settings, the batch queue, chosen covers, value history, and plays. Session (the token)
 // and caches are left out on purpose.
@@ -68,5 +69,7 @@ export async function importLocalData(file: unknown): Promise<number> {
       }
     },
   )
+  // the covers picked go on the records already here
+  for (const c of await db.covers.toArray()) await showChoice(c)
   return count
 }

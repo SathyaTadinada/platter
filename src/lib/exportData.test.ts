@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db } from '../db/db'
+import { db, type LibraryItem } from '../db/db'
 import { exportLocalData, importLocalData } from './exportData'
 
 const play = (id: number, instanceId: number, at: number, uid?: string) => ({ id, instanceId, releaseId: instanceId, at, before: {}, uid })
 
 describe('restoring a backup', () => {
+  it('shows the covers it brings back', async () => {
+    await db.collection.put({ instanceId: 5, cover: 'discogs', thumb: 'small' } as LibraryItem)
+    const covers = [{ instanceId: 5, cover: 'mine', thumb: 'mine-small' }]
+    await importLocalData({ app: 'platter', version: 1, exportedAt: '', tables: { covers } })
+    expect(await db.collection.get(5)).toMatchObject({ cover: 'mine', thumb: 'mine-small', originalCover: 'discogs' })
+    await Promise.all([db.collection.clear(), db.covers.clear()])
+  })
+
   beforeEach(async () => {
     await Promise.all([db.plays.clear(), db.queue.clear(), db.settings.clear()])
   })
