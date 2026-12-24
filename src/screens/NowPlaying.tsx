@@ -22,6 +22,8 @@ import { formatBarcodeInput } from '../lib/barcode'
 import { rememberBarcode, rememberRelease, releasesWithBarcode } from '../lib/barcodes'
 import { rememberLength } from '../lib/stylus'
 import { toCard, type ReleaseCard } from '../lib/format'
+import { currentKey } from '../lib/nav'
+import type { Play } from '../lib/plays'
 import { itemFromRelease } from '../lib/library'
 import { lookupBarcode } from '../lib/lookup'
 
@@ -55,6 +57,20 @@ function Layout({
   )
 }
 
+// What each visit to this page logged, kept for the tab, so going back to it or reloading doesn't
+// log the play again. Ones still on their way are only known until a reload.
+const KEY = 'platter.played'
+type Played = { instanceId: number; playId: number }
+const logging = new Map<string, Promise<Play | null>>()
+
+function playedHere(): Record<string, Played> {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
 // Scan in Play mode lands here: find the copy you own and log a play, or add it first
 export function NowPlaying() {
   const barcode = new URLSearchParams(useSearch()).get('barcode')?.trim()
@@ -66,8 +82,10 @@ function Playing({ barcode }: { barcode: string }) {
   const { client, username } = useSignedIn()
   const { log } = useLogPlay()
   const meta = useCollectionMeta()
-  const [chosen, setChosen] = useState<number | null>(null)
-  const [playId, setPlayId] = useState<number | null>(null)
+  const [saved] = useState(() => playedHere()[currentKey()])
+  const [chosen, setChosen] = useState<number | null>(saved?.instanceId ?? null)
+  const [playId, setPlayId] = useState<number | null>(saved?.playId ?? null)
+  const [failed, setFailed] = useState(false)
   const [folderId, setFolderId] = useState<number>()
   const [adding, setAdding] = useState<number | null>(null)
   const [addedTo, setAddedTo] = useState<string | null>(null)
@@ -112,14 +130,21 @@ function Playing({ barcode }: { barcode: string }) {
 
   async function play(i: LibraryItem) {
     setChosen(i.instanceId)
-    const p = await log(i)
-    setPlayId(p?.id ?? null)
+    setPlayId(null)
+    setFailed(false)
+    const page = currentKey()
+    const going = logging.get(page) ?? log(i)
+    logging.set(page, going)
+    const p = await going.finally(() => logging.delete(page))
+    if (p?.id === undefined) return setFailed(true)
+    sessionStorage.setItem(KEY, JSON.stringify({ ...playedHere(), [page]: { instanceId: i.instanceId, playId: p.id } }))
+    setPlayId(p.id)
   }
 
-  // one copy: log it straight away, once per barcode
+  // one copy: log it straight away, once per scan
   const copies = found.data?.copies
   useEffect(() => {
-    if (copies?.length !== 1 || logged.current === barcode) return
+    if (copies?.length !== 1 || saved || logged.current === barcode) return
     logged.current = barcode
     play(copies[0])
   }, [copies, barcode]) // play only needs to run once per barcode
@@ -172,6 +197,10 @@ function Playing({ barcode }: { barcode: string }) {
         status={
           undone ? (
             'Play undone'
+          ) : failed ? (
+            'Not logged'
+          ) : playId === null ? (
+            'Logging…'
           ) : (
             <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
               <Check size={16} aria-hidden />
@@ -182,9 +211,9 @@ function Playing({ barcode }: { barcode: string }) {
       >
         <PlaySummary item={item} className="mt-2 text-sm text-stone-500" />
         <div className={buttons}>
-          {undone ? (
+          {undone || failed ? (
             <Button variant="secondary" onClick={() => play(item)}>
-              Log it again
+              {failed ? 'Try again' : 'Log it again'}
             </Button>
           ) : (
             <Link href={`/collection/${item.instanceId}`} className={buttonClass('secondary')}>

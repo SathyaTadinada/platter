@@ -262,7 +262,7 @@ const scrolls = new Map<string, number>()
 
 // the page being shown: before trackLocation has run, a page being returned to goes by the
 // key it's getting back
-const currentKey = () => state()[KEY] ?? state()[RESUME] ?? ''
+export const currentKey = () => state()[KEY] ?? state()[RESUME] ?? ''
 
 export function rememberScroll(top: number) {
   const k = state()[KEY]
