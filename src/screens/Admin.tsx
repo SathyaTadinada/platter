@@ -124,7 +124,10 @@ export function Admin() {
     ...(m.about
       ? [{ label: 'Clear bio and setup', icon: <Eraser size={18} />, onSelect: () => setConfirming({ member: m, what: 'about' }) }]
       : []),
-    { label: 'Reset sign-in', icon: <KeyRound size={18} />, onSelect: () => setConfirming({ member: m, what: 'clear' }) },
+    // Discogs is the way back in afterwards
+    ...(m.discogsId === null
+      ? []
+      : [{ label: 'Reset sign-in', icon: <KeyRound size={18} />, onSelect: () => setConfirming({ member: m, what: 'clear' }) }]),
     { label: 'Delete account', icon: <Trash2 size={18} />, danger: true, onSelect: () => setConfirming({ member: m, what: 'delete' }) },
   ]
   const actions = (m: Member) => <Menu label={`More for ${m.name}`} items={choices(m)} />

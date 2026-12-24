@@ -106,9 +106,11 @@ export async function clearAbout(db: DB, member: unknown) {
     .run()
 }
 
-// The password, passkeys, codes, and every device. Logging in with Discogs still gets them back in.
+// The password, passkeys, codes, and every device. Logging in with Discogs still gets them back in,
+// so an account that isn't tied to it keeps them.
 export async function clearWaysIn(db: DB, member: unknown) {
   const id = parseMember(member)
+  if (!(await accountById(db, id))?.discogsId) throw new SyncError(409, 'This account has no other way in')
   await db.batch([
     db.prepare('UPDATE accounts SET proof = NULL WHERE id = ?1').bind(id),
     db.prepare('DELETE FROM passkeys WHERE account = ?1').bind(id),

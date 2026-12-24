@@ -278,6 +278,12 @@ describe('admin', () => {
     // Discogs still gets them back in
     expect(await deviceAccount(db, (await discogsSignIn(db, YOU, false)).device!)).toBe(you.id)
 
+    // without Discogs there'd be no way back in
+    await db.prepare('UPDATE accounts SET discogs_id = NULL WHERE id = ?1').bind(you.id).run()
+    await setPassword(db, you.id, 'b'.repeat(64))
+    await expect(clearWaysIn(db, you.id)).rejects.toMatchObject({ status: 409 })
+    expect((await members(db)).find((m) => m.id === you.id)).toMatchObject({ password: true, devices: 1 })
+
     await deleteMember(db, you.id)
     expect(await waysIn(db, YOU.id)).toMatchObject({ exists: false })
   })
