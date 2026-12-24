@@ -26,5 +26,6 @@ export function leaveCopy(d: HTMLDialogElement, scrolls: [number, number][]) {
   copy.showPopover()
   const parts = copy.querySelectorAll('*')
   for (const [i, top] of scrolls) parts[i].scrollTop = top
+  copy.querySelector('[data-status-bar]')?.remove()
   setTimeout(() => copy.remove(), 200)
 }

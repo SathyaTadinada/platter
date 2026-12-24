@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { useModal } from './Sheet'
+import { modal, useModal } from './Sheet'
 import { Button } from './ui'
 
 // A small centered dialog for "are you sure?" moments. Without onConfirm it's just a
@@ -37,31 +37,33 @@ export function ConfirmDialog({
         cancel()
       }}
       onClick={(e) => e.target === ref.current && cancel()}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl focus:outline-none bg-white p-6 text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100"
+      className={modal}
     >
-      <h2 id="confirm-title" className="text-lg font-semibold">
-        {title}
-      </h2>
-      {children && (
-        <div id="confirm-body" className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-          {children}
-        </div>
-      )}
-      <div className={`mt-6 grid gap-2 ${onConfirm ? 'grid-cols-2' : ''}`}>
-        {onConfirm ? (
-          <>
-            <Button variant="secondary" onClick={cancel} disabled={Boolean(busy)}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={onConfirm} disabled={Boolean(busy)} className="disabled:opacity-100">
-              {busy ?? action}
-            </Button>
-          </>
-        ) : (
-          <Button variant="secondary" onClick={onCancel}>
-            {action}
-          </Button>
+      <div className="panel m-auto max-h-full w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl bg-white p-6 text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100">
+        <h2 id="confirm-title" className="text-lg font-semibold">
+          {title}
+        </h2>
+        {children && (
+          <div id="confirm-body" className="mt-2 text-sm text-stone-500 dark:text-stone-400">
+            {children}
+          </div>
         )}
+        <div className={`mt-6 grid gap-2 ${onConfirm ? 'grid-cols-2' : ''}`}>
+          {onConfirm ? (
+            <>
+              <Button variant="secondary" onClick={cancel} disabled={Boolean(busy)}>
+                Cancel
+              </Button>
+              <Button variant="danger" onClick={onConfirm} disabled={Boolean(busy)} className="disabled:opacity-100">
+                {busy ?? action}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" onClick={onCancel}>
+              {action}
+            </Button>
+          )}
+        </div>
       </div>
     </dialog>
   )

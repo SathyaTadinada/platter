@@ -260,23 +260,23 @@ input[list]::-webkit-calendar-picker-indicator {
     opacity: 0;
   }
 }
-dialog {
+dialog > .panel {
   animation: pop 180ms ease-out;
 }
 dialog::backdrop {
   animation: fade 200ms ease-out;
 }
-dialog[data-leaving] {
+dialog[data-leaving] > .panel {
   animation: pop-out 150ms ease-in forwards;
 }
 dialog[data-leaving]::backdrop {
   animation: fade-out 200ms ease-out forwards;
 }
 @media (width < 40rem) {
-  dialog.sheet {
+  dialog > .panel.sheet {
     animation: slide-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  dialog.sheet[data-leaving] {
+  dialog[data-leaving] > .panel.sheet {
     animation: slide-down 200ms ease-in forwards;
   }
 }

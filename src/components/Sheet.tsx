@@ -1,10 +1,15 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { leaveCopy } from '../lib/motion'
+import { dimStatusBar } from '../lib/statusBar'
 
 const widths = { md: 'sm:max-w-md', lg: 'sm:max-w-lg', xl: 'sm:max-w-xl', '3xl': 'sm:max-w-3xl' }
 // "page" is the app's own background, so cards inside stand out from it
 const backgrounds = { plain: 'bg-white dark:bg-stone-900', page: 'bg-stone-50 dark:bg-stone-950' }
+
+// The dialog itself fills the screen, unseen, and the panel in it is what shows and moves
+// (see lib/statusBar.ts for why). A tap beside the panel lands on the dialog.
+export const modal = 'm-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 open:flex focus:outline-none'
 
 // Opens a dialog as a modal and puts focus back on whatever opened it once it's gone.
 // Dialogs here close by unmounting, which skips the browser's own focus restore.
@@ -24,6 +29,7 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
     const d = ref.current
     if (d && !d.open) {
       opener.current ??= document.activeElement
+      dimStatusBar(d)
       d.showModal()
       // otherwise the browser focuses the first control, which opens selects on some phones
       if (focusSelf) d.focus()
@@ -39,7 +45,7 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
 }
 
 // On phones a sheet can be pulled down by its title bar to close it
-function usePullDown(ref: RefObject<HTMLDialogElement | null>, onClose: () => void) {
+function usePullDown(ref: RefObject<HTMLElement | null>, onClose: () => void) {
   const drag = useRef<{ id: number; from: number; at: number; by: number } | null>(null)
   const settle = () => {
     const d = ref.current
@@ -104,7 +110,8 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useModal(ref)
-  const pull = usePullDown(ref, onClose)
+  const panel = useRef<HTMLDivElement>(null)
+  const pull = usePullDown(panel, onClose)
 
   return (
     <dialog
@@ -114,28 +121,33 @@ export function Sheet({
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={onKeyDown}
       aria-labelledby={titleId}
-      className={`sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none flex-col rounded-t-3xl p-0 text-stone-900 open:flex focus:outline-none sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
+      className={modal}
     >
-      <div {...pull} className="flex items-center gap-1 border-b border-stone-200 px-5 py-3 max-sm:touch-none dark:border-stone-800">
-        {before}
-        <h2 id={titleId} className="min-w-0 flex-1 text-lg font-bold">
-          {title}
-        </h2>
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="relative -mr-2 shrink-0 rounded-full p-2 after:absolute after:-inset-1 hover:bg-stone-100 dark:hover:bg-stone-800"
-        >
-          <X size={20} />
-        </button>
-      </div>
-      <div className={`min-h-0 flex-auto overflow-y-auto ${bodyClassName}`}>{children}</div>
-      {footer && (
-        <div className="border-t border-stone-200 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] dark:border-stone-800">
-          {footer}
+      <div
+        ref={panel}
+        className={`panel sheet mt-auto flex max-h-[90dvh] w-full flex-col overflow-auto rounded-t-3xl text-stone-900 sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
+      >
+        <div {...pull} className="flex items-center gap-1 border-b border-stone-200 px-5 py-3 max-sm:touch-none dark:border-stone-800">
+          {before}
+          <h2 id={titleId} className="min-w-0 flex-1 text-lg font-bold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="relative -mr-2 shrink-0 rounded-full p-2 after:absolute after:-inset-1 hover:bg-stone-100 dark:hover:bg-stone-800"
+          >
+            <X size={20} />
+          </button>
         </div>
-      )}
+        <div className={`min-h-0 flex-auto overflow-y-auto ${bodyClassName}`}>{children}</div>
+        {footer && (
+          <div className="border-t border-stone-200 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] dark:border-stone-800">
+            {footer}
+          </div>
+        )}
+      </div>
     </dialog>
   )
 }
