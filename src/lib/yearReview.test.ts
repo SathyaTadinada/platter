@@ -36,6 +36,15 @@ const lengths = new Map([
 ])
 
 describe('yearReview', () => {
+  it('goes by the day where you are, not where Discogs is', () => {
+    // half past midnight on New Year here, still the year before in Discogs' time
+    const at = new Date(2026, 0, 1, 0, 30).getTime()
+    const late = item(4, new Date(at - 12 * 3600_000).toISOString().replace('Z', '-12:00'))
+    expect(late.dateAdded).toContain('2025-12-31')
+    expect(reviewYears([late], [])).toEqual([2026])
+    expect(yearReview(2026, [late], [], new Map()).addedByMonth[0].total).toBe(1)
+  })
+
   const r = yearReview(2026, items, plays, lengths, { paid: 5, date: 7 })
 
   it('lists what came in that year', () => {

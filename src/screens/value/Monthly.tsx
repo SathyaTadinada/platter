@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card, Segmented } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
+import { dayAdded } from '../../lib/time'
 import { byMonth, parseMoney } from '../../lib/value'
 import { MonthBars } from '../../components/stats'
 import type { Money } from './shared'
@@ -29,10 +30,10 @@ export function Monthly({
     show === 'spent' && paidField !== undefined
       ? items.flatMap((i) => {
           const amount = parseMoney(i.fields[paidField])
-          const date = (dateField !== undefined && i.fields[dateField]) || i.dateAdded
+          const date = (dateField !== undefined && i.fields[dateField]) || dayAdded(i)
           return amount !== undefined ? [{ date, amount }] : []
         })
-      : items.map((i) => ({ date: i.dateAdded, amount: 1 }))
+      : items.map((i) => ({ date: dayAdded(i), amount: 1 }))
   const months = byMonth(rows, 12)
   const sum = months.reduce((n, m) => n + m.total, 0)
   const text = (n: number) => (show === 'spent' ? money(n, true) : String(n))

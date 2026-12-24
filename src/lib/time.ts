@@ -6,6 +6,10 @@ export const localDate = (t: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// The day a record was added, where you are: Discogs gives its own time zone's, which can be a day
+// (and at New Year, a year) off
+export const dayAdded = (i: { dateAdded: string }) => localDate(Date.parse(i.dateAdded))
+
 export function timeAgo(ts: number, now = Date.now()): string {
   const s = Math.round((now - ts) / 1000)
   if (s < 60) return 'just now'

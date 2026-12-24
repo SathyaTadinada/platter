@@ -4,7 +4,7 @@ import type { ShareCard } from './shareCard'
 import { stylusUse, type RecordLength } from './stylus'
 import { byMonth, parseMoney, type MonthTotal } from './value'
 import { plural } from './format'
-import { localDate } from './time'
+import { dayAdded, localDate } from './time'
 
 // A year of the collection: what came in, what got played, and for how long. Plays come from
 // the log on this device; the Discogs fields only hold a total and the last date.
@@ -53,7 +53,7 @@ export function yearReview(
 ): YearReview {
   const y = String(year)
   const months = new Date(year, 11, 1)
-  const added = items.filter((i) => i.dateAdded.startsWith(y)).sort((a, b) => a.dateAdded.localeCompare(b.dateAdded))
+  const added = items.filter((i) => dayAdded(i).startsWith(y)).sort((a, b) => a.dateAdded.localeCompare(b.dateAdded))
 
   let spent: YearReview['spent']
   let biggestBuy: YearReview['biggestBuy']
@@ -61,7 +61,7 @@ export function yearReview(
     spent = { total: 0, count: 0 }
     for (const i of items) {
       const amount = parseMoney(i.fields[fields.paid])
-      const date = (fields.date !== undefined && i.fields[fields.date]) || i.dateAdded
+      const date = (fields.date !== undefined && i.fields[fields.date]) || dayAdded(i)
       if (amount === undefined || !date.startsWith(y)) continue
       spent.total += amount
       spent.count++
@@ -99,7 +99,7 @@ export function yearReview(
     year,
     added,
     addedByMonth: byMonth(
-      added.map((i) => ({ date: i.dateAdded, amount: 1 })),
+      added.map((i) => ({ date: dayAdded(i), amount: 1 })),
       12,
       months,
     ),
@@ -128,7 +128,7 @@ export function yearReview(
 // Years with anything to show, newest first
 export function reviewYears(items: Pick<LibraryItem, 'dateAdded'>[], plays: Pick<Play, 'at'>[]): number[] {
   const years = new Set<number>()
-  for (const i of items) years.add(Number(i.dateAdded.slice(0, 4)))
+  for (const i of items) years.add(Number(dayAdded(i).slice(0, 4)))
   for (const p of plays) years.add(new Date(p.at).getFullYear())
   return [...years].filter((n) => n > 1900).sort((a, b) => b - a)
 }

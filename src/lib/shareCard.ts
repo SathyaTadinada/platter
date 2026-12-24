@@ -2,6 +2,7 @@ import type { LibraryItem } from '../db/db'
 import { yearOf } from './library'
 import type { Listening } from './plays'
 import { plural } from './format'
+import { dayAdded } from './time'
 
 // The pictures behind "Share" on the Stats tab and on Your year: a big number and a few facts,
 // drawn on a canvas so they can be saved or sent anywhere.
@@ -42,7 +43,7 @@ export function cardFacts(user: string, items: LibraryItem[], rows: Listening[],
     mostPlayed: top && { title: top.item.title, artist: top.item.artist, plays: top.count },
     genre: genre && { name: genre[0], count: genre[1] },
     oldest: oldest && { title: oldest.title, artist: oldest.artist, year: yearOf(oldest) },
-    addedThisYear: items.filter((i) => i.dateAdded.startsWith(year)).length,
+    addedThisYear: items.filter((i) => dayAdded(i).startsWith(year)).length,
   }
 }
 
