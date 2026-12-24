@@ -12,8 +12,10 @@ import {
   X,
 } from 'lucide-react'
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'wouter'
+import { HeaderSlot } from './PageArea'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'danger'
 
@@ -169,49 +171,68 @@ export function Screen({
     document.title = typeof title === 'string' && title ? `${title} · Platter` : 'Platter'
     rememberTitle(typeof title === 'string' ? title : '')
   }, [title])
-  return (
-    <div className={`relative isolate ${fill ? 'flex min-h-full flex-col' : ''}`}>
-      {backdrop && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] overflow-hidden" aria-hidden>
-          <img src={backdrop} alt="" className="size-full scale-125 object-cover opacity-40 blur-3xl saturate-150 dark:opacity-30" />
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent to-stone-50 dark:to-stone-950" />
+  // over the scrolling area where there's a place for it, with room its size left at the top of the page
+  const slot = useContext(HeaderSlot)
+  const [header, setHeader] = useState<HTMLElement | null>(null)
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    if (!header || !slot) return
+    const measure = () => setHeight(header.offsetHeight)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(header)
+    return () => watch.disconnect()
+  }, [header, slot])
+  const bar = (
+    <header
+      ref={setHeader}
+      className={`${slot ? '' : 'sticky top-0 z-10'} border-b print:hidden border-stone-200/70 pt-[var(--header-inset,env(safe-area-inset-top))] backdrop-blur-xl standalone:bg-stone-50 standalone:backdrop-blur-none dark:border-stone-800/70 dark:standalone:bg-stone-950 ${
+        backdrop ? 'bg-stone-50/70 dark:bg-stone-950/70' : 'bg-stone-50/95 dark:bg-stone-950/95'
+      }`}
+    >
+      {/* as wide as the content below, so the actions end where it does */}
+      <div className={container}>
+        <div className={`${widths[width]} flex min-h-14 items-center gap-1 lg:min-h-16`}>
+          {back && (
+            <button
+              type="button"
+              aria-label={backName ? `Back to ${backName}` : 'Back'}
+              className={`-ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
+                backName ? 'sm:mr-1 sm:pr-3' : ''
+              }`}
+              onClick={() => (typeof back === 'function' ? back() : goBack())}
+            >
+              <ChevronLeft className="shrink-0" />
+              {backName && <span className="hidden max-w-40 truncate text-sm font-medium text-stone-500 sm:inline">{backName}</span>}
+            </button>
+          )}
+          <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl">{title}</h1>
+          {actions}
+        </div>
+      </div>
+      {toolbar && (
+        <div className={`${container} pb-3`}>
+          <div className={widths[width]}>{toolbar}</div>
         </div>
       )}
-      <header
-        className={`sticky top-0 z-10 border-b print:hidden border-stone-200/70 pt-[var(--header-inset,env(safe-area-inset-top))] backdrop-blur-xl standalone:bg-stone-50 standalone:backdrop-blur-none dark:border-stone-800/70 dark:standalone:bg-stone-950 ${
-          backdrop ? 'bg-stone-50/70 dark:bg-stone-950/70' : 'bg-stone-50/95 dark:bg-stone-950/95'
-        }`}
-      >
-        {/* as wide as the content below, so the actions end where it does */}
-        <div className={container}>
-          <div className={`${widths[width]} flex min-h-14 items-center gap-1 lg:min-h-16`}>
-            {back && (
-              <button
-                type="button"
-                aria-label={backName ? `Back to ${backName}` : 'Back'}
-                className={`-ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
-                  backName ? 'sm:mr-1 sm:pr-3' : ''
-                }`}
-                onClick={() => (typeof back === 'function' ? back() : goBack())}
-              >
-                <ChevronLeft className="shrink-0" />
-                {backName && <span className="hidden max-w-40 truncate text-sm font-medium text-stone-500 sm:inline">{backName}</span>}
-              </button>
-            )}
-            <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl">{title}</h1>
-            {actions}
-          </div>
-        </div>
-        {toolbar && (
-          <div className={`${container} pb-3`}>
-            <div className={widths[width]}>{toolbar}</div>
+    </header>
+  )
+  return (
+    <>
+      {slot && createPortal(bar, slot)}
+      <div className={`relative isolate ${fill ? 'flex min-h-full flex-col' : ''}`}>
+        {backdrop && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] overflow-hidden" aria-hidden>
+            <img src={backdrop} alt="" className="size-full scale-125 object-cover opacity-40 blur-3xl saturate-150 dark:opacity-30" />
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-stone-50 dark:to-stone-950" />
           </div>
         )}
-      </header>
-      <div className={`${container} pt-4 pb-8 lg:pt-6 ${fill ? 'flex flex-1 flex-col' : ''}`}>
-        <div className={`${widths[width]} ${fill ? 'flex w-full flex-1 flex-col' : ''}`}>{children}</div>
+        {slot ? <div className="shrink-0 print:hidden" style={{ height }} aria-hidden /> : bar}
+        <div className={`${container} pt-4 pb-8 lg:pt-6 ${fill ? 'flex flex-1 flex-col' : ''}`}>
+          <div className={`${widths[width]} ${fill ? 'flex w-full flex-1 flex-col' : ''}`}>{children}</div>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 

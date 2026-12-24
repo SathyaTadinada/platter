@@ -1,11 +1,12 @@
 import { Disc3 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, Spinner } from './components/ui'
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
 import { loadSession } from './auth/auth'
 import { finishOAuth } from './auth/oauthFlow'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { BottomNav, SideNav } from './components/Nav'
+import { PageArea, Slide } from './components/PageArea'
 import { StatusBar } from './components/StatusBar'
 import { toast, Toaster } from './components/Toaster'
 import { SignInAgain } from './components/SignInAgain'
@@ -19,8 +20,8 @@ import { SyncProvider } from './hooks/sync'
 import { usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
 import { useNewRecordPrices } from './hooks/prices'
-import { slideIn } from './lib/motion'
-import { direction, rememberScroll, savedScroll, trackLocation } from './lib/nav'
+import { loadPages, page } from './lib/page'
+import { rememberScroll, savedScroll, trackLocation } from './lib/nav'
 import { signInWithOAuth } from './lib/signIn'
 import { Batch } from './screens/Batch'
 import { Results } from './screens/Results'
@@ -34,24 +35,24 @@ import { Welcome } from './screens/Welcome'
 
 // Pages most visits don't open load the first time they're needed, so opening the app reads less code.
 // The service worker keeps them all, so they still open offline.
-const About = lazy(() => import('./screens/About').then((m) => ({ default: m.About })))
-const Crates = lazy(() => import('./screens/Crates').then((m) => ({ default: m.Crates })))
-const Import = lazy(() => import('./screens/Import').then((m) => ({ default: m.Import })))
-const Account = lazy(() => import('./screens/Account').then((m) => ({ default: m.Account })))
-const Admin = lazy(() => import('./screens/Admin').then((m) => ({ default: m.Admin })))
-const Following = lazy(() => import('./screens/Following').then((m) => ({ default: m.Following })))
-const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })))
-const ProfilePeople = lazy(() => import('./screens/profile/People').then((m) => ({ default: m.ProfilePeople })))
-const VisitorRelease = lazy(() => import('./screens/release/Visitor').then((m) => ({ default: m.VisitorRelease })))
-const Setup = lazy(() => import('./screens/Setup').then((m) => ({ default: m.Setup })))
-const ListenBrainz = lazy(() => import('./screens/ListenBrainz').then((m) => ({ default: m.ListenBrainz })))
-const Lastfm = lazy(() => import('./screens/Lastfm').then((m) => ({ default: m.Lastfm })))
-const NowPlaying = lazy(() => import('./screens/NowPlaying').then((m) => ({ default: m.NowPlaying })))
-const Stats = lazy(() => import('./screens/Stats').then((m) => ({ default: m.Stats })))
-const Report = lazy(() => import('./screens/Report').then((m) => ({ default: m.Report })))
-const YourYear = lazy(() => import('./screens/YourYear').then((m) => ({ default: m.YourYear })))
-const Wantlist = lazy(() => import('./screens/Wantlist').then((m) => ({ default: m.Wantlist })))
-const Connections = lazy(() => import('./screens/account/Connections').then((m) => ({ default: m.Connections })))
+const About = page(() => import('./screens/About').then((m) => m.About))
+const Crates = page(() => import('./screens/Crates').then((m) => m.Crates))
+const Import = page(() => import('./screens/Import').then((m) => m.Import))
+const Account = page(() => import('./screens/Account').then((m) => m.Account))
+const Admin = page(() => import('./screens/Admin').then((m) => m.Admin))
+const Following = page(() => import('./screens/Following').then((m) => m.Following))
+const Profile = page(() => import('./screens/Profile').then((m) => m.Profile))
+const ProfilePeople = page(() => import('./screens/profile/People').then((m) => m.ProfilePeople))
+const VisitorRelease = page(() => import('./screens/release/Visitor').then((m) => m.VisitorRelease))
+const Setup = page(() => import('./screens/Setup').then((m) => m.Setup))
+const ListenBrainz = page(() => import('./screens/ListenBrainz').then((m) => m.ListenBrainz))
+const Lastfm = page(() => import('./screens/Lastfm').then((m) => m.Lastfm))
+const NowPlaying = page(() => import('./screens/NowPlaying').then((m) => m.NowPlaying))
+const Stats = page(() => import('./screens/Stats').then((m) => m.Stats))
+const Report = page(() => import('./screens/Report').then((m) => m.Report))
+const YourYear = page(() => import('./screens/YourYear').then((m) => m.YourYear))
+const Wantlist = page(() => import('./screens/Wantlist').then((m) => m.Wantlist))
+const Connections = page(() => import('./screens/account/Connections').then((m) => m.Connections))
 
 type Boot = { state: 'loading' } | { state: 'ready'; session: Session | null; error?: string }
 
@@ -166,6 +167,7 @@ function Routes({ error }: { error?: string }) {
           <Shell>
             <ErrorBoundary path={path}>
               <Suspense fallback={<Spinner />}>
+                <Slide />
                 <Switch>
                   <Route path="/" component={Collection} />
                   <Route path="/collection/:id">{(p) => <Record id={p.id} />}</Route>
@@ -213,21 +215,9 @@ function Routes({ error }: { error?: string }) {
   )
 }
 
-// Pages slide in when opened and back out with the Back button. Tabs switch at once, and phones
-// already animate their own swipe back.
-function useSlide(scroller: RefObject<HTMLElement | null>, path: string) {
-  useLayoutEffect(() => {
-    const way = direction(path)
-    if (scroller.current && way) slideIn(scroller.current, way)
-  }, [path])
-}
-
 // Around a profile opened from a shared link by someone without Platter: the app's name, and a
 // way in, where the tabs would be
 function Visitor({ children }: { children: ReactNode }) {
-  const [path] = useLocation()
-  const scroller = useRef<HTMLElement>(null)
-  useSlide(scroller, path)
   return (
     <div className="fixed inset-0 flex flex-col">
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 pt-[env(safe-area-inset-top)] dark:border-stone-800 dark:bg-stone-950">
@@ -239,9 +229,10 @@ function Visitor({ children }: { children: ReactNode }) {
           Try Platter
         </Link>
       </header>
-      <main ref={scroller} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size]">
+      <PageArea>
+        <Slide />
         {children}
-      </main>
+      </PageArea>
     </div>
   )
 }
@@ -278,10 +269,14 @@ function Shell({ children }: { children: ReactNode }) {
   // a profile's Stats counts plays the way the Stats page does, which needs the Discogs fields
   const playIds = usePlayFields()
   useEffect(() => setPlayFields(playIds), [playIds])
+  // once the page that was opened has had its turn
+  useEffect(() => {
+    const t = setTimeout(loadPages, 2000)
+    return () => clearTimeout(t)
+  }, [])
   const { session } = useSession()
   const [path] = useLocation()
   const scroller = useRef<HTMLElement>(null)
-  useSlide(scroller, path)
   useEffect(() => {
     const el = scroller.current
     if (!el) return
@@ -312,15 +307,15 @@ function Shell({ children }: { children: ReactNode }) {
       >
         <SideNav />
         <div className="relative flex min-h-0 flex-1 flex-col print:block">
-          <main
-            ref={scroller}
-            onScroll={(e) => rememberScroll(e.currentTarget.scrollTop)}
+          <PageArea
+            scroller={scroller}
+            onScroll={rememberScroll}
             // the gutter keeps room for a scroll bar that's always shown, so pages don't shift sideways
             // when they grow tall enough to scroll (Collection and Stats, once they load)
-            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size] [scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]"
+            className="[scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]"
           >
             {children}
-          </main>
+          </PageArea>
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--status-lift,0px))] z-30 space-y-2 print:hidden">
             <Toaster />
             <StatusBar />

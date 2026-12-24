@@ -52,6 +52,7 @@ describe('direction', () => {
     history.pushState(null, '', '/crates')
     expect(way()).toBe(1)
     track(nav)
+    expect(way()).toBe(1) // a page that took a moment to load
 
     nav.noteBack()
     history.back()

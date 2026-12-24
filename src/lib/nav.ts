@@ -127,13 +127,19 @@ export const noteBack = () => {
 }
 
 // Which way the page being shown was reached: 1 for deeper in (any page but a tab's first), -1 for
-// the Back button, and 0 for the rest: tabs, swipes, and pages put in place of another. Only known
-// until trackLocation runs.
-export const direction = (path: string) => (goingBack ? -1 : pushed && !state()[RESUME] && !rootOf(path) ? 1 : 0)
+// the Back button, and 0 for the rest: tabs, swipes, and pages put in place of another. trackLocation
+// keeps the answer, for a page that's still loading when it runs.
+let arrived: { path: string; way: 1 | 0 | -1 } = { path: '', way: 0 }
+export function direction(path: string) {
+  if (goingBack) return -1
+  if (pushed) return !state()[RESUME] && !rootOf(path) ? 1 : 0
+  return arrived.path === path ? arrived.way : 0
+}
 
 export function trackLocation(path: string, search: string) {
   const url = path + (search ? `?${search}` : '')
   const s = state()
+  arrived = { path, way: direction(path) }
   const added = pushed
   pushed = false
   goingBack = false
@@ -283,7 +289,8 @@ export const onRoot = (section: Section, path: string) => path === ROOTS[section
 export function tabAgain() {
   const el = scroller()
   el?.scrollTo({ top: 0, behavior: glide() })
-  el?.querySelector<HTMLElement>('[data-tab-focus]')?.focus({ preventScroll: true })
+  // in the page or its header, which is beside the scrolling area
+  el?.parentElement?.querySelector<HTMLElement>('[data-tab-focus]')?.focus({ preventScroll: true })
 }
 
 // Anything else a page wants back when you return to it, like the filters on search results
