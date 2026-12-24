@@ -4,7 +4,7 @@ import wants from '../../tests/fixtures/wants.json'
 import { fakeAuth, fakeClock, json, routeFetch } from '../../tests/helpers'
 import { DiscogsClient, RateLimiter } from '../api/discogs/client'
 import { db, getSetting, type LibraryItem } from '../db/db'
-import { setPlayFields } from './plays'
+import { setPlayFields, trimPlays } from './plays'
 import { isStale, refreshReleases, syncCollection, syncWants } from './sync'
 
 const makeClient = (fn: typeof fetch) => {
@@ -44,6 +44,60 @@ describe('sync', () => {
     expect((await db.plays.toArray()).map((p) => [p.instanceId, p.uid, p.noticed])).toEqual([
       [r.instance_id, `seen:${r.instance_id}:2`, true],
     ])
+  })
+
+  it('keeps what changed here while the pages were loading', async () => {
+    const [kept, removed] = page.releases
+    const started = Date.now()
+    const row = (id: number, releaseId: number, fields: Record<number, string>) =>
+      ({ instanceId: id, releaseId, folderId: 1, rating: 0, title: 'Old', fields }) as unknown as LibraryItem
+    await db.plays.clear()
+    await db.collection.clear()
+    await db.collection.bulkPut([row(kept.instance_id, kept.id, { 8: '1', 3: 'Shelf' }), row(removed.instance_id, removed.id, {})])
+    await db.settings.put({ key: 'collectionSyncedAt', value: started - 60 * 60 * 1000 })
+    const onDiscogs = {
+      ...kept,
+      notes: [
+        { field_id: 8, value: '1' },
+        { field_id: 3, value: 'Moved on Discogs' },
+      ],
+    }
+    const { fn } = routeFetch([['&page=1', () => json({ ...page, releases: [onDiscogs, removed] })]])
+    await syncCollection(makeClient(fn), 'platter-test', () => {
+      // the page has been read, and now a play is logged, a record is removed, and another is added
+      void db.collection.update(kept.instance_id, { rating: 5, fields: { 8: '2', 3: 'Shelf' } })
+      void db.plays.bulkAdd([1, 2].map((n) => ({ instanceId: kept.instance_id, releaseId: kept.id, at: Date.now() - n, before: {} })))
+      void db.collection.delete(removed.instance_id)
+      void db.collection.put(row(999, 5, { 3: 'New' }))
+    })
+
+    const now = await db.collection.toArray()
+    expect(now.map((i) => i.instanceId).sort()).toEqual([999, kept.instance_id].sort())
+    // the play and rating from here, and the rest from Discogs
+    const mine = now.find((i) => i.instanceId === kept.instance_id)!
+    expect(mine).toMatchObject({ rating: 5, fields: { 8: '2', 3: 'Moved on Discogs' } })
+    expect(mine.title).not.toBe('Old')
+    expect(await trimPlays(now, { count: 8, last: 9 }, await getSetting<number>('collectionSyncedAt'))).toBe(0)
+    expect(await db.plays.count()).toBe(2)
+  })
+
+  it('leaves alone plays that arrive from another device while the pages load', async () => {
+    const r = page.releases[0]
+    const { fn } = routeFetch([['&page=1', () => json({ ...page, releases: [{ ...r, notes: [{ field_id: 8, value: '0' }] }] })]])
+    await db.plays.clear()
+    await syncCollection(makeClient(fn), 'platter-test', () => {
+      void db.plays.add({ instanceId: r.instance_id, releaseId: r.id, at: Date.now(), before: {} })
+    })
+    expect(await trimPlays(await db.collection.toArray(), { count: 8, last: 9 }, await getSetting<number>('collectionSyncedAt'))).toBe(0)
+  })
+
+  it('doesn’t bring a collection back after signing out cleared it', async () => {
+    await db.collection.clear()
+    await db.collection.put({ instanceId: 1, releaseId: 1, fields: {} } as unknown as LibraryItem)
+    const { fn } = routeFetch([['&page=1', () => json(page)]])
+    await syncCollection(makeClient(fn), 'platter-test', () => void db.collection.clear().then(() => db.settings.clear()))
+    expect(await db.collection.count()).toBe(0)
+    expect(await getSetting('collectionSyncedAt')).toBeUndefined()
   })
 
   it('fetches just a few added records, when that beats reloading every page', async () => {
