@@ -22,6 +22,7 @@ import { db } from '../../db/db'
 import { useCloud } from '../../hooks/cloud'
 import { useSession } from '../../hooks/session'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
+import { useEdits } from '../../hooks/useEdits'
 import type { Follows } from '../../lib/cloud'
 import { peopleLink, type FollowList } from './Connections'
 
@@ -229,10 +230,10 @@ function CopyChoices({ onError }: { onError: (e: unknown) => void }) {
   const cloud = useCloud()
   const meta = useCollectionMeta()
   const options = [{ id: 'rating', name: 'Rating' }, ...(meta.data?.fields ?? []).map((f) => ({ id: String(f.id), name: f.name }))]
+  const edit = useEdits(cloud.details, cloud.setDetails)
   const toggle = async (id: string) => {
-    const on = cloud.details.includes(id)
     try {
-      await cloud.setDetails(on ? cloud.details.filter((d) => d !== id) : [...cloud.details, id])
+      await edit((list) => (list.includes(id) ? list.filter((d) => d !== id) : [...list, id]))
     } catch (e) {
       onError(e)
     }

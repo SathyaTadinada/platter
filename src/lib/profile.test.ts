@@ -131,15 +131,25 @@ describe('publishing a profile', () => {
     await addRecord(1, 'Rumours', '2026-01-01T00:00:00Z', 4)
     await addRecord(2, 'Tusk', '2026-03-01T00:00:00Z')
     await db.collection.update(2, { fields: { 1: '' } })
-    const choice = { details: ['rating', '2'], names: { 1: 'Location', 2: 'Purchase Price' } }
+    const choice = {
+      details: ['rating', '2'],
+      fields: [
+        { id: 2, name: 'Purchase Price' },
+        { id: 1, name: 'Location' },
+      ],
+    }
     await publishProfile(server.api, ON, {}, 1000, choice)
     const [tusk, rumours] = server.of('item')
     expect(rumours.copy).toEqual({ rating: 4, fields: [['Purchase Price', 'Paid 30']] })
     expect(tusk.copy).toBeUndefined() // nothing chosen is filled in, so nothing goes
     expect(JSON.stringify(server.of('item'))).not.toContain('Shelf B') // Location wasn't chosen
 
+    // in the order the fields show on Discogs, whatever their numbers
+    await publishProfile(server.api, ON, {}, 1500, { ...choice, details: ['1', '2'] })
+    expect(server.of('item')[1].copy?.fields?.map((f) => f[0])).toEqual(['Purchase Price', 'Location'])
+
     // choosing none takes them off again
-    await publishProfile(server.api, ON, {}, 2000, { details: [], names: {} })
+    await publishProfile(server.api, ON, {}, 2000, { details: [], fields: [] })
     expect(server.of('item').every((r) => r.copy === undefined)).toBe(true)
   })
 

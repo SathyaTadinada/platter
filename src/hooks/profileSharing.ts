@@ -4,7 +4,7 @@ import { getFields, getProfile } from '../api/discogs/endpoints'
 import { onTableChange } from '../db/changes'
 import { db, getSetting } from '../db/db'
 import type { About, CloudApi } from '../lib/cloud'
-import { matchFields, type FieldKey, type FieldMap } from '../lib/fields'
+import { matchFields, type FieldMap } from '../lib/fields'
 import { awaitPlayFields } from '../lib/plays'
 import { forgetSent, lastPlayed, publishAbout, publishProfile, type CopyChoice, type ProfileAbout } from '../lib/profile'
 import { useSession } from './session'
@@ -90,20 +90,19 @@ export function useProfileSharing(api: CloudApi | null) {
     let choice: CopyChoice | undefined
     if (chosen.current.length && shared.current.collection === 'public') {
       const fieldIds = chosen.current.filter((d) => d !== 'rating')
-      let names: Record<number, string> = {}
-      let roles: Record<number, FieldKey> = {}
+      let shown: CopyChoice['fields'] = []
       if (fieldIds.length) {
         const fields = await fieldList?.()
         if (!fields) {
           await publishAbout(api, shared.current, about, Date.now(), open.current)
           return false
         }
-        names = Object.fromEntries([...fields].sort((a, b) => a.position - b.position).map((f) => [f.id, f.name]))
         // what each field is for, as Collection fields matched them, so others can match it to theirs
         const matches = matchFields(fields, (await getSetting<FieldMap>('fieldMap')) ?? {})
-        roles = Object.fromEntries(matches.filter((m) => m.field).map((m) => [m.field!.id, m.spec.key]))
+        const roles = new Map(matches.map((m) => [m.field?.id, m.spec.key]))
+        shown = [...fields].sort((a, b) => a.position - b.position).map((f) => ({ id: f.id, name: f.name, role: roles.get(f.id) }))
       }
-      choice = { details: chosen.current, names, roles }
+      choice = { details: chosen.current, fields: shown }
     }
     // Stats waits for the play count fields (Shell hands them over once they load), so without them
     // it goes on the next try

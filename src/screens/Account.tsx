@@ -21,6 +21,7 @@ import { Sheet } from '../components/Sheet'
 import { toast } from '../components/Toaster'
 import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Switch } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
+import { useEdits } from '../hooks/useEdits'
 import { addPasskey, passkeysHere, type AccountInfo, type DeviceInfo, type PasskeyInfo } from '../lib/cloud'
 import { timeAgo } from '../lib/time'
 import { ChangePassword } from './account/ChangePassword'
@@ -92,8 +93,9 @@ function SignedIn() {
       setError(explain(e, 'This device isn’t signed in anymore.'))
     }
   }
+  const editOff = useEdits(cloud.off, cloud.setOff)
   const setCategory = (c: Category, on: boolean) =>
-    attempt(() => cloud.setOff((on ? cloud.off.filter((x) => x !== c) : [...cloud.off, c]).filter((x) => x !== 'catalog')))
+    attempt(() => editOff((off) => (on ? off.filter((x) => x !== c) : [...off, c]).filter((x) => x !== 'catalog')))
   const newCode = () => attempt(async () => setPairing(await cloud.pair()))
   const newPasskey = () =>
     attempt(async () => {

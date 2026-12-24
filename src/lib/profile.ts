@@ -8,7 +8,7 @@ import { libraryItems } from './masters'
 import { knownPlayFields, listening, listeningStats, type Play } from './plays'
 import { byMonth, type MonthTotal } from './value'
 import { reviewYears, yearReview } from './yearReview'
-import { localDate } from './time'
+import { dayAdded, localDate } from './time'
 
 // Publishing a profile: the owner's devices send what each switched-on section shows, and nothing
 // else. Release details are Discogs' catalog data, which can be kept; the owner's own ratings and
@@ -46,19 +46,16 @@ export type ProfileItem = {
 export type CopyDetails = { rating?: number; fields?: CopyField[] }
 type CopyField = [name: string, value: string, role?: FieldKey]
 
-// Which details go up: 'rating' and field ids, with each field's name and any role
-export type CopyChoice = { details: string[]; names: Record<number, string>; roles?: Record<number, FieldKey> }
+// Which details go up: 'rating' and field ids, and the fields in the order they show, with any role
+export type CopyChoice = { details: string[]; fields: { id: number; name: string; role?: FieldKey }[] }
 
 function copyOf(r: LibraryItem, choice?: CopyChoice): CopyDetails | undefined {
   if (!choice?.details.length) return undefined
   const copy: CopyDetails = {}
   if (choice.details.includes('rating') && r.rating) copy.rating = r.rating
-  const fields = Object.keys(choice.names)
-    .map(Number)
-    .filter((id) => choice.details.includes(String(id)) && r.fields[id]?.trim())
-    .map((id): CopyField =>
-      choice.roles?.[id] ? [choice.names[id], r.fields[id].trim(), choice.roles[id]] : [choice.names[id], r.fields[id].trim()],
-    )
+  const fields = choice.fields
+    .filter(({ id }) => choice.details.includes(String(id)) && r.fields[id]?.trim())
+    .map(({ id, name, role }): CopyField => (role ? [name, r.fields[id].trim(), role] : [name, r.fields[id].trim()]))
   if (fields.length) copy.fields = fields
   return copy.rating || copy.fields ? copy : undefined
 }
@@ -175,7 +172,7 @@ function statsRows(items: LibraryItem[], plays: Play[]): Omit<ProfileRow, 'updat
     mostPlayed: s.mostPlayed.slice(0, TOP).map((r) => ({ item: brief(r.item), count: r.count })),
     recent: s.recent.slice(0, TOP).map((r) => ({ item: brief(r.item), at: r.last! })),
     addedByMonth: byMonth(
-      items.map((i) => ({ date: i.dateAdded, amount: 1 })),
+      items.map((i) => ({ date: dayAdded(i), amount: 1 })),
       12,
     ),
     genres: counted(items.flatMap((i) => i.genres)),

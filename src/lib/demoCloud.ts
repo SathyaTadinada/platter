@@ -165,8 +165,8 @@ export function demoReader(
     const { sections, details } = current()
     // the demo's code is only loaded for the demo, and is already in by now
     const { DEMO_FIELDS } = await import('../demo/backend')
-    const names = Object.fromEntries(DEMO_FIELDS.map((f) => [f.id, f.name]))
-    return localProfile(sections, details.length ? { details, names } : undefined)
+    const fields = [...DEMO_FIELDS].sort((a, b) => a.position - b.position)
+    return localProfile(sections, details.length ? { details, fields } : undefined)
   }
   const missing = () => new CloudError(404, 'No profile here')
   return {
