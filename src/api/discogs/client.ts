@@ -272,7 +272,7 @@ export class DiscogsClient {
         }
 
         // an OAuth sign-in in the URL turned down goes back to the header, for this one and the rest
-        if (res.status === 401 && oauth && inUrl !== null && this.shared.oauthInUrl) {
+        if (res.status === 401 && oauth && inUrl !== null) {
           this.shared.oauthInUrl = false
           continue
         }

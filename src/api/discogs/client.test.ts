@@ -129,6 +129,23 @@ describe('DiscogsClient', () => {
     expect((calls[2].init?.headers as Record<string, string>).Authorization).toContain('OAuth ')
   })
 
+  it('goes back to the header for every request already out when one is turned down', async () => {
+    let release = () => {}
+    const bothOut = new Promise<void>((r) => (release = r))
+    const calls: string[] = []
+    const fn = (async (url: string) => {
+      calls.push(url)
+      if (!url.includes('oauth_')) return json(identity)
+      if (calls.length === 2) release()
+      await bothOut
+      return json({}, 401)
+    }) as typeof fetch
+    const clock = fakeClock()
+    const c = new DiscogsClient(oauthAuth, fn, new RateLimiter(55, 60_000, clock.now, clock.sleep), clock.sleep, clock.now)
+    await Promise.all([getIdentity(c), getRelease(c, 1)])
+    expect(calls.map((url) => url.includes('oauth_'))).toEqual([true, true, false, false])
+  })
+
   it("shows the longest wait of all, so one request finishing doesn't hide another's", async () => {
     const clock = fakeClock()
     const sleeps: (() => void)[] = []
