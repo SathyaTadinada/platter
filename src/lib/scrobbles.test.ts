@@ -1,14 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import release from '../../tests/fixtures/release-vinyl.json'
 import { db, setSetting } from '../db/db'
+import { DiscogsError, OfflineError } from '../api/discogs/client'
 import { LastfmError } from '../api/lastfm'
 import { flushScrobbles, LASTFM_SETTING, LISTENBRAINZ_KEY, type Play } from './plays'
 
-const sent = vi.hoisted(() => ({ lb: [] as number[], fm: [] as number[], lbFails: false, fmError: null as Error | null }))
+const sent = vi.hoisted(() => ({
+  lb: [] as number[],
+  fm: [] as number[],
+  lbFails: false,
+  fmError: null as Error | null,
+  releaseError: null as Error | null,
+}))
 
 vi.mock('../api/discogs/endpoints', async (orig) => ({
   ...(await orig<typeof import('../api/discogs/endpoints')>()),
-  getRelease: async () => release,
+  getRelease: async (_: unknown, id: number) => {
+    if (id === 404) throw sent.releaseError
+    return release
+  },
 }))
 vi.mock('../api/listenbrainz', async (orig) => ({
   ...(await orig<typeof import('../api/listenbrainz')>()),
@@ -63,6 +73,24 @@ describe('flushScrobbles', () => {
     await db.plays.add(play({ lastfm: 'pending' }))
     await flushScrobbles(client, 60_000)
     expect((await db.settings.get(LASTFM_SETTING))?.value).toMatchObject({ expired: true })
+    expect((await db.plays.toArray())[0].lastfm).toBe('pending')
+  })
+
+  it('gives up on a release Discogs no longer has, and sends the rest', async () => {
+    sent.releaseError = new DiscogsError(404, 'Release not found.')
+    await db.plays.bulkAdd([play({ releaseId: 404, scrobble: 'pending', lastfm: 'pending' }), play({ lastfm: 'pending' })])
+    await flushScrobbles(client, 60_000)
+    expect(sent.fm).toHaveLength(1)
+    expect((await db.plays.toArray()).map((p) => [p.scrobble, p.lastfm])).toEqual([
+      [undefined, undefined],
+      [undefined, 'done'],
+    ])
+  })
+
+  it('keeps a play waiting when Discogs just isn’t answering', async () => {
+    sent.releaseError = new OfflineError()
+    await db.plays.add(play({ releaseId: 404, lastfm: 'pending' }))
+    await flushScrobbles(client, 60_000).catch(() => {})
     expect((await db.plays.toArray())[0].lastfm).toBe('pending')
   })
 

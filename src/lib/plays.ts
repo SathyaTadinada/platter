@@ -1,4 +1,4 @@
-import type { DiscogsClient } from '../api/discogs/client'
+import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
 import { getRelease, setFieldValue } from '../api/discogs/endpoints'
 import { INVALID_SESSION, LastfmError, scrobble as scrobbleLastfm } from '../api/lastfm'
 import { listensFor, submitListens } from '../api/listenbrainz'
@@ -275,7 +275,18 @@ export async function flushScrobbles(client: DiscogsClient, now = Date.now()) {
   )
   for (const p of pending) {
     if (!toLb && !toFm) break
-    const release = await getRelease(client, p.releaseId)
+    let release
+    try {
+      release = await getRelease(client, p.releaseId)
+    } catch (e) {
+      if (!(e instanceof DiscogsError && e.status === 404)) throw e
+      // gone from Discogs, so there's no tracklist to send now or later
+      await db.plays.update(p.id!, {
+        scrobble: p.scrobble === 'pending' ? undefined : p.scrobble,
+        lastfm: p.lastfm === 'pending' ? undefined : p.lastfm,
+      })
+      continue
+    }
     rememberLength(release)
     const listens = listensFor(release, p.at, p.sides)
     if (toLb && p.scrobble === 'pending') {
