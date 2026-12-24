@@ -56,7 +56,7 @@ Platter also uses [MusicBrainz](https://musicbrainz.org) and the [Cover Art Arch
 ```sh
 npm install
 npm run dev    # http://localhost:5173
-npm test
+npm run check  # types, formatting, tests, and a build
 ```
 
 Locally, sign in with a personal access token or open `/?demo`, which works without Discogs. To re-record test fixtures, put a token in `.env` (see `.env.example`) and run `npm run fixtures`.

@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs",
     "deploy": "npm run build && wrangler deploy",
+    "ship": "node scripts/ship.mjs",
     "fixtures": "node --env-file=.env scripts/record-fixtures.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
