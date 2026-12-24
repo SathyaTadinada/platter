@@ -246,16 +246,23 @@ export async function trimPlays(
   return extra.length
 }
 
-// Puts the fields back the way they were and forgets the play
+// Takes the play back off the fields and forgets it. Plays of the same record logged after it stay.
 export async function undoPlay(client: DiscogsClient, username: string, play: Play, ids: PlayFields) {
   const item = await db.collection.get(play.instanceId)
+  const later = (await db.plays.where('instanceId').equals(play.instanceId).sortBy('at')).find((p) => p.at > play.at && !p.noticed)
+  // as saved, since undoing the play before this one changes the date it goes back to
+  const before = (play.id !== undefined && (await db.plays.get(play.id))?.before) || play.before
   if (item) {
     const values: Record<number, string> = {}
-    if (ids.count !== undefined) values[ids.count] = play.before.count ?? ''
-    if (ids.last !== undefined) values[ids.last] = play.before.last ?? ''
+    if (ids.count !== undefined) {
+      const left = Number(item.fields[ids.count]) - 1
+      values[ids.count] = left > 0 ? String(left) : (before.count ?? '')
+    }
+    if (ids.last !== undefined && !later) values[ids.last] = before.last ?? ''
     await writeFields(client, username, item, values)
     await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
   }
+  if (later) await db.plays.update(later.id!, { before: { ...later.before, last: before.last } })
   if (play.id !== undefined) await db.plays.delete(play.id)
 }
 

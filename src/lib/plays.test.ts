@@ -1,9 +1,23 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeAuth } from '../../tests/helpers'
+import { DiscogsClient } from '../api/discogs/client'
 import { listensFor, parseDuration } from '../api/listenbrainz'
 import type { Release } from '../api/discogs/types'
 import { db, type LibraryItem } from '../db/db'
 import { matchFields } from './fields'
-import { latch, listening, listeningStats, nextPlayValues, noticedPlays, pickToPlay, playFields, trimPlays, type Play } from './plays'
+import {
+  latch,
+  listening,
+  listeningStats,
+  logPlay,
+  nextPlayValues,
+  noticedPlays,
+  pickToPlay,
+  playFields,
+  trimPlays,
+  undoPlay,
+  type Play,
+} from './plays'
 
 const item = (instanceId: number, fields: Record<number, string> = {}) =>
   ({ instanceId, releaseId: instanceId * 10, fields }) as LibraryItem
@@ -61,6 +75,37 @@ describe('listening', () => {
       [2, 2, day('2026-10-12')],
       [3, 0, day('2026-09-01')],
     ])
+  })
+})
+
+describe('undoPlay', () => {
+  it('takes back plays in any order', async () => {
+    const start = { 8: '2', 9: '2026-01-05' }
+    const day = (n: number) => new Date(2026, 1, n, 12).getTime()
+    const sent = vi.fn(async () => new Response(null, { status: 204 }))
+    const ids = { count: 8, last: 9 }
+    const now = async () => (await db.collection.get(1))!
+    for (const order of [
+      [0, 1, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [1, 0, 2],
+    ]) {
+      const client = new DiscogsClient(fakeAuth, sent as unknown as typeof fetch)
+      await db.plays.clear()
+      await db.collection.put({ instanceId: 1, releaseId: 1, folderId: 1, fields: start } as unknown as LibraryItem)
+      const plays: Play[] = []
+      for (const n of [1, 2, 3]) plays.push(await logPlay(client, 'x', await now(), ids, day(n)))
+      expect((await now()).fields).toEqual({ 8: '5', 9: '2026-02-03' })
+      let left = [0, 1, 2]
+      for (const i of order) {
+        await undoPlay(client, 'x', plays[i], ids)
+        left = left.filter((x) => x !== i)
+        const last = left.length ? `2026-02-0${left.at(-1)! + 1}` : start[9]
+        expect((await now()).fields).toEqual({ 8: String(2 + left.length), 9: last })
+      }
+      expect(await db.plays.count()).toBe(0)
+    }
   })
 })
 
