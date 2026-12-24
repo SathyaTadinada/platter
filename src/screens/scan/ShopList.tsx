@@ -12,6 +12,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { formatBarcodeInput } from '../../lib/barcode'
 import { toCard } from '../../lib/format'
 import { lookupBarcode } from '../../lib/lookup'
+import { still } from '../../lib/motion'
 import { shopCheck, type Scanned } from '../../lib/shop'
 import { formatMoney } from '../../lib/value'
 
@@ -25,7 +26,7 @@ export function ShopList({ list, onClear }: { list: Scanned[]; onClear: () => vo
     if (newest !== first.current)
       listRef.current?.firstElementChild?.scrollIntoView({
         block: 'nearest',
-        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        behavior: still() ? 'auto' : 'smooth',
       })
   }, [newest])
 

@@ -1,11 +1,13 @@
 import { CircleCheck, TriangleAlert, X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
+import { still } from '../lib/motion'
 
 type Toast = {
   id: number
   message: string
   tone: 'info' | 'error' | 'success'
   action?: { label: string; onClick: () => void }
+  leaving?: boolean // fading out
 }
 
 let toasts: Toast[] = []
@@ -35,20 +37,29 @@ function hold(id: number, why: 'hover' | 'focus', on: boolean) {
   } else if (!on) start(id)
 }
 
-function dismiss(id: number) {
+function remove(id: number) {
   clearTimeout(timers.get(id)?.handle)
   timers.delete(id)
   toasts = toasts.filter((t) => t.id !== id)
   emit()
 }
 
+function dismiss(id: number) {
+  if (still()) return remove(id)
+  clearTimeout(timers.get(id)?.handle)
+  timers.delete(id)
+  toasts = toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t))
+  emit()
+  setTimeout(() => remove(id), 150)
+}
+
 // Shows a short message at the bottom of the screen. The same message isn't
 // stacked twice; showing it again just restarts its timer.
 export function toast(message: string, opts: { tone?: Toast['tone']; action?: Toast['action'] } = {}) {
   const tone = opts.tone ?? 'info'
-  for (const old of toasts) if (old.message === message) dismiss(old.id)
+  for (const old of toasts) if (old.message === message) remove(old.id)
   const t: Toast = { id: nextId++, message, tone, action: opts.action }
-  for (const old of toasts.slice(0, -2)) dismiss(old.id)
+  for (const old of toasts.slice(0, -2)) remove(old.id)
   toasts = [...toasts, t]
   emit()
   // longer when there's something to read or tap
@@ -79,12 +90,13 @@ export function Toaster() {
       {list.map((t) => (
         <div
           key={t.id}
+          inert={t.leaving}
           role={t.tone === 'error' ? 'alert' : 'status'}
           onPointerEnter={() => hold(t.id, 'hover', true)}
           onPointerLeave={() => hold(t.id, 'hover', false)}
           onFocus={() => hold(t.id, 'focus', true)}
           onBlur={(e) => hold(t.id, 'focus', e.currentTarget.contains(e.relatedTarget))}
-          className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-2xl bg-stone-900 py-2.5 pr-2 pl-4 text-sm text-stone-100 shadow-lg ring-1 ring-white/10 dark:bg-stone-800"
+          className={`pointer-events-auto flex w-full max-w-md animate-toast items-center gap-3 rounded-2xl bg-stone-900 py-2.5 pr-2 pl-4 text-sm text-stone-100 shadow-lg ring-1 ring-white/10 transition duration-150 dark:bg-stone-800 ${t.leaving ? 'translate-y-2 opacity-0' : ''}`}
         >
           {t.tone === 'error' ? (
             <TriangleAlert size={18} className="shrink-0 text-amber-400" aria-hidden />

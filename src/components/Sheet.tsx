@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { leaveCopy } from '../lib/motion'
 
 const widths = { md: 'sm:max-w-md', lg: 'sm:max-w-lg', xl: 'sm:max-w-xl', '3xl': 'sm:max-w-3xl' }
 // "page" is the app's own background, so cards inside stand out from it
@@ -9,6 +10,16 @@ const backgrounds = { plain: 'bg-white dark:bg-stone-900', page: 'bg-stone-50 da
 // Dialogs here close by unmounting, which skips the browser's own focus restore.
 export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = true) {
   const opener = useRef<Element | null>(null)
+  useLayoutEffect(() => {
+    const d = ref.current
+    return () => {
+      if (!d) return
+      // read while it's still in the page; a copy starts out scrolled to the top
+      const scrolls = [...d.querySelectorAll('*')].flatMap((el, i): [number, number][] => (el.scrollTop ? [[i, el.scrollTop]] : []))
+      // still in the page a moment later means a dev-mode remount, not a close
+      queueMicrotask(() => !d.isConnected && leaveCopy(d, scrolls))
+    }
+  }, [])
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) {
@@ -25,6 +36,46 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
       if (lost && to instanceof HTMLElement && to.isConnected) to.focus()
     }
   }, [])
+}
+
+// On phones a sheet can be pulled down by its title bar to close it
+function usePullDown(ref: RefObject<HTMLDialogElement | null>, onClose: () => void) {
+  const drag = useRef<{ id: number; from: number; at: number; by: number } | null>(null)
+  const settle = () => {
+    const d = ref.current
+    if (!d?.style.transform) return
+    d.style.transition = 'transform 200ms ease-out'
+    d.style.transform = ''
+  }
+  return {
+    onPointerDown(e: PointerEvent<HTMLElement>) {
+      if (!e.isPrimary || e.button || matchMedia('(min-width: 40rem)').matches) return
+      if ((e.target as Element).closest('button, a, input')) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      drag.current = { id: e.pointerId, from: e.clientY, at: e.timeStamp, by: 0 }
+    },
+    onPointerMove(e: PointerEvent<HTMLElement>) {
+      const g = drag.current
+      if (!g || g.id !== e.pointerId || !ref.current) return
+      g.by = Math.max(0, e.clientY - g.from)
+      ref.current.style.transition = 'none'
+      ref.current.style.transform = g.by ? `translateY(${g.by}px)` : ''
+    },
+    onPointerUp(e: PointerEvent<HTMLElement>) {
+      const g = drag.current
+      drag.current = null
+      if (!g || g.id !== e.pointerId) return
+      const flicked = g.by > 24 && g.by / (e.timeStamp - g.at) > 0.5
+      if (g.by < 120 && !flicked) return settle()
+      onClose()
+      // back up if it stayed open
+      requestAnimationFrame(() => ref.current?.isConnected && settle())
+    },
+    onPointerCancel() {
+      drag.current = null
+      settle()
+    },
+  }
 }
 
 // A modal that slides up from the bottom on phones and sits in the middle on bigger
@@ -53,6 +104,7 @@ export function Sheet({
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useModal(ref)
+  const pull = usePullDown(ref, onClose)
 
   return (
     <dialog
@@ -62,9 +114,9 @@ export function Sheet({
       onClick={(e) => e.target === ref.current && onClose()}
       onKeyDown={onKeyDown}
       aria-labelledby={titleId}
-      className={`m-0 mt-auto max-h-[90dvh] w-full max-w-none flex-col rounded-t-3xl p-0 text-stone-900 open:flex focus:outline-none sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
+      className={`sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none flex-col rounded-t-3xl p-0 text-stone-900 open:flex focus:outline-none sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
     >
-      <div className="flex items-center gap-1 border-b border-stone-200 px-5 py-3 dark:border-stone-800">
+      <div {...pull} className="flex items-center gap-1 border-b border-stone-200 px-5 py-3 max-sm:touch-none dark:border-stone-800">
         {before}
         <h2 id={titleId} className="min-w-0 flex-1 text-lg font-bold">
           {title}

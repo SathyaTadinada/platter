@@ -8,6 +8,8 @@
 // A tab's icon always opens its first page, as it was left (scroll, filters). The browser's own
 // Back and Forward still work as usual, and the stacks follow along.
 
+import { still } from './motion'
+
 export type Section = 'collection' | 'scan' | 'search' | 'stats' | 'settings'
 
 export const ROOTS: Record<Section, string> = {
@@ -117,6 +119,10 @@ export function sectionFor(path: string): Section {
 
 // The page being shown, as its stack has it
 const entryHere = () => (here ? stacks[here.section].find((e) => e.key === here!.key) : undefined)
+
+// Whether the page being shown was just opened by a tap, rather than gone back to or put in place
+// of another. Only known until trackLocation runs.
+export const justOpened = () => pushed && !state()[RESUME]
 
 export function trackLocation(path: string, search: string) {
   const url = path + (search ? `?${search}` : '')
@@ -256,7 +262,7 @@ export const savedScroll = () => scrolls.get(currentKey()) ?? 0
 const scroller = () => document.querySelector('main')
 
 // Smooth for a tap that asks to go up, unless the device asks for less motion
-export const glide = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
+export const glide = (): ScrollBehavior => (still() ? 'auto' : 'smooth')
 
 // For when a page starts showing something else: another sort, a search, a different view
 export const toTop = () => scroller()?.scrollTo(0, 0)

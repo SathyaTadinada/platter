@@ -1,5 +1,5 @@
 import { Disc3 } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, Spinner } from './components/ui'
 import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
 import { loadSession } from './auth/auth'
@@ -19,7 +19,8 @@ import { SyncProvider } from './hooks/sync'
 import { usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
 import { useNewRecordPrices } from './hooks/prices'
-import { rememberScroll, savedScroll, trackLocation } from './lib/nav'
+import { slideIn } from './lib/motion'
+import { justOpened, rememberScroll, savedScroll, trackLocation } from './lib/nav'
 import { signInWithOAuth } from './lib/signIn'
 import { Batch } from './screens/Batch'
 import { Results } from './screens/Results'
@@ -226,7 +227,7 @@ function Visitor({ children }: { children: ReactNode }) {
           Try Platter
         </Link>
       </header>
-      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-none [container-type:size]">{children}</main>
+      <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size]">{children}</main>
     </div>
   )
 }
@@ -266,6 +267,10 @@ function Shell({ children }: { children: ReactNode }) {
   const { session } = useSession()
   const [path] = useLocation()
   const scroller = useRef<HTMLElement>(null)
+  // only for a tap: phones already animate their own swipe back
+  useLayoutEffect(() => {
+    if (scroller.current && /^\/(collection|release)\//.test(path) && justOpened()) slideIn(scroller.current)
+  }, [path])
   useEffect(() => {
     const el = scroller.current
     if (!el) return
@@ -301,7 +306,7 @@ function Shell({ children }: { children: ReactNode }) {
             onScroll={(e) => rememberScroll(e.currentTarget.scrollTop)}
             // the gutter keeps room for a scroll bar that's always shown, so pages don't shift sideways
             // when they grow tall enough to scroll (Collection and Stats, once they load)
-            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-none [container-type:size] [scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]"
+            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [container-type:size] [scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]"
           >
             {children}
           </main>

@@ -1,15 +1,9 @@
 import type { ReleaseCard } from '../lib/format'
 import type { Ownership } from '../lib/ownership'
-import { Disc3 } from 'lucide-react'
+import { Cover as RecordCover } from './Cover'
 
 export function Cover({ src, size = 'size-20' }: { src?: string; size?: string }) {
-  return src ? (
-    <img src={src} alt="" loading="lazy" className={`${size} shrink-0 rounded-lg bg-stone-200 object-cover dark:bg-stone-800`} />
-  ) : (
-    <div className={`${size} flex shrink-0 items-center justify-center rounded-lg bg-stone-200 text-stone-400 dark:bg-stone-800`}>
-      <Disc3 aria-hidden />
-    </div>
-  )
+  return <RecordCover item={{ thumb: src }} small className={`${size} shrink-0 rounded-lg`} />
 }
 
 function Badges({ own }: { own?: Ownership }) {
