@@ -29,10 +29,11 @@ export type RecordValue = { amount: number; basis: 'suggested' | 'lowest' }
 export const isFresh = (p: Pick<PriceEntry, 'at' | 'currency'>, currency: string, now = Date.now()) =>
   p.currency === currency && now - p.at < DISCOGS_MAX_AGE
 
-// "$1,546.30", "€1.546,30", "1 546,30 kr" -> 1546.3
+// "$1,546.30", "€1.546,30", "1 546,30 kr", "Rs. 1546.30" -> 1546.3
 export function parseMoney(s: string | undefined): number | undefined {
   if (!s) return undefined
-  let t = s.replace(/[^\d.,-]/g, '')
+  // the dot in "Rs." and "kr." belongs to the word
+  let t = s.replace(/\p{L}\./gu, '').replace(/[^\d.,-]/g, '')
   if (!/\d/.test(t)) return undefined
   const lastDot = t.lastIndexOf('.')
   const lastComma = t.lastIndexOf(',')
@@ -45,6 +46,8 @@ export function parseMoney(s: string | undefined): number | undefined {
   } else if (lastDot >= 0 && t.indexOf('.') !== lastDot) {
     t = t.replace(/\.(?=.*\.)/g, '') // 1.234.567 or 1.234.56: only the last dot can be decimal
     if (/\.\d{3}$/.test(t)) t = t.replace('.', '')
+  } else if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(t)) {
+    t = t.replace('.', '') // 1.500: no price has three decimals, so it's thousands
   }
   const n = Number(t)
   return Number.isFinite(n) ? n : undefined
