@@ -54,7 +54,7 @@ const YourYear = page(() => import('./screens/YourYear').then((m) => m.YourYear)
 const Wantlist = page(() => import('./screens/Wantlist').then((m) => m.Wantlist))
 const Connections = page(() => import('./screens/account/Connections').then((m) => m.Connections))
 
-type Boot = { state: 'loading' } | { state: 'ready'; session: Session | null; error?: string }
+type Boot = { state: 'loading' } | { state: 'failed'; error: Error } | { state: 'ready'; session: Session | null; error?: string }
 
 type Ready = Extract<Boot, { state: 'ready' }>
 
@@ -95,14 +95,26 @@ function useBoot(): Boot {
   const [boot, setBoot] = useState<Boot>({ state: 'loading' })
   useEffect(() => {
     booting ??= start()
-    booting.then(setBoot)
+    booting.then(setBoot, (error: Error) => setBoot({ state: 'failed', error }))
   }, [])
   return boot
+}
+
+// For the error screen to show what went wrong while opening
+function Throw({ error }: { error: Error }): never {
+  throw error
 }
 
 export default function App() {
   const boot = useBoot()
   if (boot.state === 'loading') return <Spinner label="Opening Platter" />
+  if (boot.state === 'failed') {
+    return (
+      <ErrorBoundary>
+        <Throw error={boot.error} />
+      </ErrorBoundary>
+    )
+  }
   return (
     <ErrorBoundary>
       <SessionProvider initial={boot.session}>
@@ -170,8 +182,8 @@ function Routes({ error }: { error?: string }) {
                 <Slide />
                 <Switch>
                   <Route path="/" component={Collection} />
-                  <Route path="/collection/:id">{(p) => <Record id={p.id} />}</Route>
-                  <Route path="/release/:id">{(p) => <Release id={p.id} />}</Route>
+                  <Route path="/collection/:id">{(p) => <Record key={p.id} id={p.id} />}</Route>
+                  <Route path="/release/:id">{(p) => <Release key={p.id} id={p.id} />}</Route>
                   <Route path="/scan" component={Scan} />
                   <Route path="/batch" component={Batch} />
                   <Route path="/import" component={Import} />
