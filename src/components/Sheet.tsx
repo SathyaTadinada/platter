@@ -1,13 +1,14 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { leaveCopy } from '../lib/motion'
+import { dimStatusBar, resetStatusBar } from '../lib/statusBar'
 
 const widths = { md: 'sm:max-w-md', lg: 'sm:max-w-lg', xl: 'sm:max-w-xl', '3xl': 'sm:max-w-3xl' }
 // "page" is the app's own background, so cards inside stand out from it
 const backgrounds = { plain: 'bg-white dark:bg-stone-900', page: 'bg-stone-50 dark:bg-stone-950' }
 
-// The dialog itself fills the screen, unseen, and the panel in it is what shows and moves.
-// A tap beside the panel lands on the dialog.
+// The dialog itself fills the screen, unseen, and the panel in it is what shows and moves
+// (see lib/statusBar.ts for why). A tap beside the panel lands on the dialog.
 export const modal = 'm-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 open:flex focus:outline-none'
 
 // Opens a dialog as a modal and puts focus back on whatever opened it once it's gone.
@@ -21,13 +22,18 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
       // read while it's still in the page; a copy starts out scrolled to the top
       const scrolls = [...d.querySelectorAll('*')].flatMap((el, i): [number, number][] => (el.scrollTop ? [[i, el.scrollTop]] : []))
       // still in the page a moment later means a dev-mode remount, not a close
-      queueMicrotask(() => !d.isConnected && leaveCopy(d, scrolls))
+      queueMicrotask(() => {
+        if (d.isConnected) return
+        resetStatusBar()
+        leaveCopy(d, scrolls)
+      })
     }
   }, [])
   useEffect(() => {
     const d = ref.current
     if (d && !d.open) {
       opener.current ??= document.activeElement
+      dimStatusBar(d)
       d.showModal()
       // otherwise the browser focuses the first control, which opens selects on some phones
       if (focusSelf) d.focus()
