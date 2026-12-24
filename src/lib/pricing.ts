@@ -30,11 +30,15 @@ export async function fetchPrice(
   currency: string,
   now = Date.now,
 ): Promise<{ price: PriceEntry; requests: number }> {
-  const stats = await getMarketplaceStats(client, releaseId, currency)
+  const stats = await getMarketplaceStats(client, releaseId, currency).catch((e) => {
+    // gone from Discogs, so there's no price to find
+    if (e instanceof DiscogsError && e.status === 404) return null
+    throw e
+  })
   let requests = 1
   let suggested: Record<string, number> | undefined
   // Discogs only gives suggestions to a signed-in seller, so the demo never asks
-  if (client.auth.kind !== 'demo' && (await suggestionsWorth(now()))) {
+  if (stats && client.auth.kind !== 'demo' && (await suggestionsWorth(now()))) {
     requests++
     try {
       const s = await getPriceSuggestions(client, releaseId)
@@ -53,14 +57,14 @@ export async function fetchPrice(
       else if (e.status >= 500) throw e
     }
   }
-  const lowest = stats.lowest_price
+  const lowest = stats?.lowest_price
   const entry: PriceEntry = {
     releaseId,
     at: now(),
     currency,
     lowest: lowest && lowest.currency === currency ? lowest.value : null,
-    forSale: stats.num_for_sale ?? 0,
-    blocked: stats.blocked_from_sale || undefined,
+    forSale: stats?.num_for_sale ?? 0,
+    blocked: stats?.blocked_from_sale || undefined,
     suggested: suggested && Object.keys(suggested).length ? suggested : undefined,
   }
   await db.prices.put(entry)

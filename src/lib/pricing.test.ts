@@ -71,6 +71,14 @@ describe('fetchPrice', () => {
     expect(calls.filter((x) => x.url.includes('price_suggestions'))).toHaveLength(2)
   })
 
+  it('counts a release gone from Discogs as having no price', async () => {
+    const { fn, calls } = routeFetch([['/marketplace/', () => json({ message: 'Release not found.' }, 404)]])
+    const { price } = await fetchPrice(client(fn), 7, 'USD')
+    expect(price).toMatchObject({ lowest: null, forSale: 0 })
+    expect(await db.prices.get(7)).toEqual(price)
+    expect(calls).toHaveLength(1)
+  })
+
   it('ignores a listing in another currency', async () => {
     const { fn } = routeFetch([
       ['/marketplace/stats/', () => json({ ...stats, lowest_price: { value: 3, currency: 'EUR' } })],
