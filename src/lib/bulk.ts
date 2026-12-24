@@ -6,11 +6,9 @@ export async function runBulk<T>(
   items: T[],
   fn: (item: T) => Promise<unknown>,
   onProgress?: (done: number, total: number) => void,
-  shouldStop?: () => boolean,
 ): Promise<BulkResult<T>> {
   const result: BulkResult<T> = { done: [], failed: [] }
   for (const [i, item] of items.entries()) {
-    if (shouldStop?.()) break
     try {
       await fn(item)
       result.done.push(item)

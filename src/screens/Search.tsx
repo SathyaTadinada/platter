@@ -10,6 +10,7 @@ import { Button, buttonClass, List, Screen, Section, Segmented } from '../compon
 import { db } from '../db/db'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
 import { catnoCandidates } from '../lib/catno'
+import { discogsCollection } from '../lib/format'
 import { replaceAddress } from '../lib/nav'
 import { clearSearches, RECENT_SEARCHES_KEY, type RecentSearch } from '../lib/recent'
 import { Cover } from '../components/Cover'
@@ -302,7 +303,7 @@ function RecentlyAdded() {
           ))}
         </List>
         <p className="mt-2 px-1">
-          <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+          <DiscogsCredit url={discogsCollection(username)} />
         </p>
       </Section>
     </div>

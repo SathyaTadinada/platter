@@ -9,6 +9,7 @@ import { useAsync } from '../hooks/useAsync'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useFieldState } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
+import { discogsCollection } from '../lib/format'
 import { libraryItems } from '../lib/masters'
 import { recordCollectionValue } from '../lib/pricing'
 import { valueLayout, type ValueKey } from '../lib/statsLayout'
@@ -142,7 +143,7 @@ export function ValueStats() {
       <PriceCoverage items={items} prices={prices} currency={currency} />
       <ChartColumns store={valueLayout} sections={sections} first={first} />
       <footer className="mt-2 text-sm">
-        <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+        <DiscogsCredit url={discogsCollection(username)} />
       </footer>
     </>
   )

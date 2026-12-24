@@ -9,7 +9,7 @@ import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { useFieldMatches } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
-import { shortGrade } from '../lib/format'
+import { discogsCollection, shortGrade } from '../lib/format'
 import { collectionReport } from '../lib/report'
 import { libraryItems } from '../lib/masters'
 import { recordCollectionValue } from '../lib/pricing'
@@ -159,7 +159,7 @@ export function Report() {
         {report.unpriced > 0 && ` Records without a price (${report.unpriced}) aren’t in the total.`}
       </p>
       <p className="mt-2">
-        <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+        <DiscogsCredit url={discogsCollection(username)} />
       </p>
     </Screen>
   )

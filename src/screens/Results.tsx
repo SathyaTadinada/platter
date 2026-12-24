@@ -141,10 +141,9 @@ export function Results() {
   // in runout order once something has been typed (right after a filter changes, the order can still
   // have ones it took out)
   // digital releases are rarely the one in your hands, so they go last
-  const ordered = (ranked ? ranked.flatMap((r) => cards.find((c) => c.id === r.item.id) ?? []) : cards)
-    .map((c, i) => ({ c, i, file: isDigital(c) }))
-    .sort((a, b) => Number(a.file) - Number(b.file) || a.i - b.i)
-    .map(({ c }) => c)
+  const ordered = (ranked ? ranked.flatMap((r) => cards.find((c) => c.id === r.item.id) ?? []) : [...cards]).sort(
+    (a, b) => Number(isDigital(a)) - Number(isDigital(b)),
+  )
 
   // badges come from the local index, so they update live after an add
   const own = useLiveQuery(async () => {

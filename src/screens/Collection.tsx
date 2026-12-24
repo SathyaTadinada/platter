@@ -47,7 +47,7 @@ import {
 } from '../lib/library'
 import { fieldFor } from '../lib/fields'
 import { toTop } from '../lib/nav'
-import { plural } from '../lib/format'
+import { discogsCollection, plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
 import { applyFields, runBulk } from '../lib/bulk'
@@ -466,7 +466,7 @@ export function Collection() {
         ))}
         {filtered.length > limit && <LoadMore onVisible={() => setLimit((n) => n + PAGE)} />}
         <footer className="mt-4 text-sm">
-          <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+          <DiscogsCredit url={discogsCollection(username)} />
         </footer>
       </>
     )

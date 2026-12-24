@@ -105,12 +105,10 @@ export function PaidVsNow({
             )}
           </>
         ) : (
-          <>
-            <Link href={EACH} className="-m-2 block rounded-xl p-2 hover:bg-stone-50 dark:hover:bg-stone-800/50">
-              <p className="text-2xl font-bold tabular-nums">{money(paid.total)}</p>
-              <p className="text-sm text-stone-500">paid for {plural(paid.count, 'record')}</p>
-            </Link>
-          </>
+          <Link href={EACH} className="-m-2 block rounded-xl p-2 hover:bg-stone-50 dark:hover:bg-stone-800/50">
+            <p className="text-2xl font-bold tabular-nums">{money(paid.total)}</p>
+            <p className="text-sm text-stone-500">paid for {plural(paid.count, 'record')}</p>
+          </Link>
         )}
       </Card>
       {gains.length > 0 && <Movers title="Biggest gains" rows={gains.slice(0, 3)} money={money} />}

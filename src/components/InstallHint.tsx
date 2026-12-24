@@ -62,12 +62,10 @@ export function InstallHint() {
     <Card className="space-y-2 lg:hidden">
       <p className="font-semibold">Add Platter to your home screen</p>
       {ios ? (
-        <>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
-            Tap <Share className="inline align-text-bottom" size={16} aria-label="Share" />, then <b>Add to Home Screen</b>. Otherwise iOS
-            may clear Platter’s data and sign you out if you don’t open it for a while.
-          </p>
-        </>
+        <p className="text-sm text-stone-600 dark:text-stone-400">
+          Tap <Share className="inline align-text-bottom" size={16} aria-label="Share" />, then <b>Add to Home Screen</b>. Otherwise iOS may
+          clear Platter’s data and sign you out if you don’t open it for a while.
+        </p>
       ) : (
         <Button className="w-full" onClick={() => install!().then(dismiss)}>
           Install

@@ -4,8 +4,7 @@ import { Link } from 'wouter'
 import { getProfile } from '../api/discogs/endpoints'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
-
-const profileUrl = (username: string) => `https://www.discogs.com/user/${encodeURIComponent(username)}`
+import { discogsUser } from '../lib/format'
 
 export function useProfile() {
   const { client, username } = useSignedIn()
@@ -78,7 +77,7 @@ export function ProfileLink({
     )
   }
   return (
-    <a href={profileUrl(username)} target="_blank" rel="noopener" title={title} className={classes}>
+    <a href={discogsUser(username)} target="_blank" rel="noopener" title={title} className={classes}>
       {inner}
     </a>
   )

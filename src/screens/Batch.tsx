@@ -18,7 +18,7 @@ import { useSignedIn } from '../hooks/session'
 import { SHARED_KEY, useQueue } from '../hooks/queue'
 import { useFieldMatches } from '../hooks/useFields'
 import type { Metadata } from '../lib/metadata'
-import { plural, shortGrade } from '../lib/format'
+import { discogsCollection, plural, shortGrade } from '../lib/format'
 import { addingElsewhere, chooseRelease, retryFailed, takeOver } from '../lib/queue'
 import { Row } from './batch/BatchRow'
 import { DetailsSheet } from './batch/DetailsSheet'
@@ -367,7 +367,7 @@ export function Batch() {
         />
       )}
       <p className="mt-6">
-        <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+        <DiscogsCredit url={discogsCollection(username)} />
       </p>
     </Screen>
   )

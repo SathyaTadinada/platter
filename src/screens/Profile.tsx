@@ -30,7 +30,8 @@ import {
 import type { Section as ProfileSection } from '../../worker/profile'
 import { Tick } from './collection/RecordTiles'
 import { AddSheet } from './profile/AddSheet'
-import { discogsUser, ProfileHeader } from './profile/Header'
+import { discogsCollection, discogsUser } from '../lib/format'
+import { ProfileHeader } from './profile/Header'
 import { StatsView, YearView } from './profile/Summaries'
 import { OwnRecords } from './profile/recordHref'
 
@@ -487,7 +488,7 @@ export function Profile({ username }: { username: string }) {
               </>
             )}
             <p className="mt-4">
-              <DiscogsCredit url={`${discogsUser(head.username)}/collection`} />
+              <DiscogsCredit url={discogsCollection(head.username)} />
             </p>
           </Section>
         </div>

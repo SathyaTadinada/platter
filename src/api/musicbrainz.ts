@@ -23,7 +23,6 @@ export type MbRelease = {
   title: string
   artist: string
   date?: string
-  country?: string
 }
 
 type MbSearchResponse = {
@@ -32,7 +31,6 @@ type MbSearchResponse = {
     id: string
     title: string
     date?: string
-    country?: string
     'artist-credit'?: { name: string; joinphrase?: string }[]
   }[]
 }
@@ -43,7 +41,6 @@ export function parseMbSearch(data: MbSearchResponse): MbRelease[] {
     title: r.title,
     artist: (r['artist-credit'] ?? []).map((a) => a.name + (a.joinphrase ?? '')).join(''),
     date: r.date,
-    country: r.country,
   }))
 }
 

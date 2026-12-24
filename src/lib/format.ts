@@ -82,6 +82,9 @@ export const shortGrade = <T extends string | undefined>(condition: T): T =>
 // Messages as sentences, for listing after one of our own: "Value too long" -> "Value too long."
 export const sentences = (messages: string[]) => messages.map((m) => (/[.!?]$/.test(m.trim()) ? m.trim() : `${m.trim()}.`)).join(' ')
 
+export const discogsUser = (name: string) => `https://www.discogs.com/user/${encodeURIComponent(name)}`
+export const discogsCollection = (name: string) => `${discogsUser(name)}/collection`
+
 // "1 record", "1,204 records"
 export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
 

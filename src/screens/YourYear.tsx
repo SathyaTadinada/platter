@@ -13,7 +13,7 @@ import { useCurrency } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { useFieldMatches } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
-import { hoursText, plural } from '../lib/format'
+import { discogsCollection, hoursText, plural } from '../lib/format'
 import { libraryItems } from '../lib/masters'
 import { replaceAddress } from '../lib/nav'
 import { DAYS, formatDay, localDate } from '../lib/time'
@@ -167,7 +167,7 @@ function Review({ r, currency, username }: { r: YearReview; currency: string; us
 
       <ChartColumns store={yearLayout} sections={sections} />
       <p className="mt-2">
-        <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+        <DiscogsCredit url={discogsCollection(username)} />
       </p>
     </div>
   )

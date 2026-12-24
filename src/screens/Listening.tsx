@@ -6,7 +6,7 @@ import { ChartColumns, MonthBars, RecordList, Tile } from '../components/stats'
 import { buttonClass, Card, Notice, Section, Spinner } from '../components/ui'
 import { useListening, usePlayFields } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
-import { plural } from '../lib/format'
+import { discogsCollection, plural } from '../lib/format'
 import { listeningStats } from '../lib/plays'
 import { dayAgo, localDate } from '../lib/time'
 import { byMonth } from '../lib/value'
@@ -111,7 +111,7 @@ export function ListeningStats() {
   return (
     <ChartColumns store={listeningLayout} sections={sections} first={nudge && <div className="mb-4">{nudge}</div>}>
       <p className="lg:col-span-2">
-        <DiscogsCredit url={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`} />
+        <DiscogsCredit url={discogsCollection(username)} />
       </p>
     </ChartColumns>
   )

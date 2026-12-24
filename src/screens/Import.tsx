@@ -7,7 +7,7 @@ import { useSignedIn } from '../hooks/session'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { parseDiscogsExport, planImport, type ImportPlan, type ParsedImport } from '../lib/csv'
 import { enqueueCsv, planFills, waitingInBatch } from '../lib/queue'
-import { plural } from '../lib/format'
+import { discogsCollection, plural } from '../lib/format'
 
 type Loaded = {
   name: string
@@ -86,11 +86,7 @@ export function Import() {
           Add records from your Discogs export or someone else’s. Ratings are copied, along with crates and fields that match yours by name.
         </p>
         <p className="text-sm text-stone-500">
-          To get one, open your{' '}
-          <ExternalLink href={`https://www.discogs.com/user/${encodeURIComponent(username)}/collection`}>
-            collection on Discogs
-          </ExternalLink>{' '}
-          and use Export.
+          To get one, open your <ExternalLink href={discogsCollection(username)}>collection on Discogs</ExternalLink> and use Export.
         </p>
       </Section>
 

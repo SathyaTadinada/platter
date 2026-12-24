@@ -23,7 +23,6 @@ const part = "flex min-w-0 items-center whitespace-nowrap before:w-4 before:shri
 // badges shown before the rest fold into +N
 const SHOWN = 3
 
-export const discogsUser = (name: string) => `https://www.discogs.com/user/${encodeURIComponent(name)}`
 const joined = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
 
 // The top of a profile. On the left, the picture and beside it the name (with Follow, or Edit profile on

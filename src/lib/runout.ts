@@ -114,11 +114,8 @@ export function rankByRunout<T>(
   })
   const tier = (r: RunoutResult) => (r.kind === 'pending' ? 1 : r.kind === 'nodata' ? 2 : confidence(r.score) === 'none' ? 3 : 0)
   const score = (r: RunoutResult) => (r.kind === 'scored' ? r.score : 0)
-  // stable sort keeps Discogs' own order within a tier
-  return ranked
-    .map((r, i) => ({ ...r, i }))
-    .sort((a, b) => tier(a.result) - tier(b.result) || score(b.result) - score(a.result) || a.i - b.i)
-    .map(({ item, result }) => ({ item, result }))
+  // ties keep Discogs' own order
+  return ranked.sort((a, b) => tier(a.result) - tier(b.result) || score(b.result) - score(a.result))
 }
 
 // Text fragments from OCR that look worth trying as a runout: anything with

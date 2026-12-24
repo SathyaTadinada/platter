@@ -1,7 +1,9 @@
 // What this browser calls itself in the account's device list, like "Safari on iPhone", and what
 // sort of thing it's running on, which picks the icon and survives a rename
 
-export type DeviceKind = 'phone' | 'tablet' | 'computer'
+import type { DeviceKind } from '../../worker/sync'
+
+export type { DeviceKind }
 
 export function deviceKind(ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1): DeviceKind {
   if (/iPhone|iPod/.test(ua) || (/Android/.test(ua) && /Mobile/.test(ua))) return 'phone'

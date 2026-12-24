@@ -63,7 +63,6 @@ function Chart({ series, money }: { series: ValueSnapshot[]; money: (n: number) 
   const first = series[0]
   const shown = series[hover ?? series.length - 1]
   const rising = series.at(-1)!.median >= first.median
-  const color = rising ? 'emerald' : 'red'
   const point = hover !== null ? paths.points[hover] : null
   // between the whole amounts shown, so a few cents don't read as +$0 or −$0
   const moved = change(Math.round(first.median), Math.round(shown.median))
@@ -106,7 +105,7 @@ function Chart({ series, money }: { series: ValueSnapshot[]; money: (n: number) 
           <path d={paths.area} fill="url(#value-fill)" />
           <path
             d={paths.line}
-            className={`fill-none ${color === 'emerald' ? 'stroke-emerald-500' : 'stroke-red-500'}`}
+            className={`fill-none ${rising ? 'stroke-emerald-500' : 'stroke-red-500'}`}
             strokeWidth={2}
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"

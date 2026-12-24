@@ -1,7 +1,11 @@
 import type { Badge, BadgeColor, BadgeIcon, BadgeLook } from '../../worker/badges'
 import { categoryOf, type Category } from '../../worker/categories'
-import type { About, Pinned, Sections, Section, Setup, Who } from '../../worker/profile'
-import type { Links } from '../../worker/links'
+import type { DeviceInfo } from '../../worker/account'
+import type { Member } from '../../worker/admin'
+import type { Login } from '../../worker/confirm'
+import type { Person } from '../../worker/follow'
+import type { PasskeyInfo } from '../../worker/passkeys'
+import type { About, Found, ProfileHead, ProfileRow, Sections, Section, Who } from '../../worker/profile'
 import { quiet, setCapture, SPECS, SYNCED_SETTINGS, type Kind } from '../db/capture'
 import { db, getSetting, setSetting, type OutboxEntry, type QueueItem } from '../db/db'
 import {
@@ -15,13 +19,18 @@ import {
 } from '@simplewebauthn/browser'
 import { applyAccent } from './accent'
 import { showChoice } from './covers'
-import { deviceKind, deviceName, type DeviceKind } from './deviceName'
+import { deviceKind, deviceName } from './deviceName'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
 import { applyTheme } from './theme'
 import { noteRecords } from './seenRecords'
 
-export type { About, Pinned, SetupSlot } from '../../worker/profile'
+export type { DeviceInfo } from '../../worker/account'
+export type { Member } from '../../worker/admin'
+export type { Login } from '../../worker/confirm'
+export type { Person } from '../../worker/follow'
+export type { PasskeyInfo } from '../../worker/passkeys'
+export type { About, Found, Pinned, ProfileHead, ProfileRow, SetupSlot } from '../../worker/profile'
 export type { Badge } from '../../worker/badges'
 
 // Cloud sync: what you save in Platter follows you to every device. It's the first thing the Platter
@@ -100,9 +109,6 @@ async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promi
   return res.json() as Promise<T>
 }
 
-// A Discogs login as the server needs it to confirm whose it is: a personal token alone, or an OAuth
-// token and secret. Sent only for that check, never kept.
-export type Login = { token: string; tokenSecret?: string }
 export type WaysIn = { exists: boolean; password: boolean; passkeys: boolean }
 export type AccountInfo = {
   name: string
@@ -113,56 +119,7 @@ export type AccountInfo = {
   badges: string[]
   requests: number // waiting to follow you
 }
-export type DeviceInfo = {
-  id: string
-  name: string | null
-  kind: DeviceKind | null
-  createdAt: number
-  lastSeenAt: number | null
-  current: boolean
-}
-export type PasskeyInfo = { id: string; name: string; createdAt: number; lastUsedAt: number | null }
-export type Member = {
-  id: string
-  name: string
-  discogsId: number | null
-  createdAt: number
-  lastSeenAt: number | null
-  devices: number
-  passkeys: number
-  password: boolean
-  admin: boolean
-  badges: string[]
-  profile: Who
-  hidden: boolean
-  about: boolean // has written a bio or setup
-}
 type Challenge<T> = { id: string; options: T }
-
-export type ProfileRow = { kind: string; key: string; value: string; updatedAt: number }
-// following: whether you follow them, when you're signed in
-export type Found = { username: string; about: string | null; publishedAt: number | null; following?: 'none' | 'pending' | 'accepted' }
-type Relation = { following: 'none' | 'pending' | 'accepted'; followsYou: boolean; blocked: boolean }
-export type ProfileHead = {
-  locked: boolean // a Followers profile the viewer isn't approved for
-  relation?: Relation
-  username: string
-  badges: BadgeLook[]
-  memberSince: number
-  publishedAt: number | null
-  sections: Section[]
-  about: string | null
-  followers: number
-  following: number
-  bio: string
-  pronouns: string
-  // empty on a locked profile
-  setup: Setup
-  links: Links
-  location: string
-  pinned: Pinned | null
-}
-export type Person = { username: string; about: string | null; since: number; status?: 'pending' | 'accepted' }
 export type Follows = { followers: Person[]; following: Person[]; requests: Person[]; blocked: Person[] }
 type Page = { rows: { key: string; value: string; updatedAt: number }[]; more: boolean }
 
