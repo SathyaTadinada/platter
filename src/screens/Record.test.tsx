@@ -93,3 +93,22 @@ it('keeps a newer edit to the same detail when the older one fails', async () =>
   await eventually(() => expect(host.textContent).toContain('No luck'))
   expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Rough Trade' })
 })
+
+it('puts a detail back on Escape instead of saving it', async () => {
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="Shop"]')!
+  const sent = api.setFieldValue.mock.calls.length
+  await act(async () => {
+    input.focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Amoeba')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(input.value).toBe('Amoeba')
+  await act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+  await eventually(() => expect(input.value).toBe(''))
+  expect(document.activeElement).not.toBe(input)
+  expect((await db.collection.get(9))?.fields).toEqual({})
+  // leaving it again after typing something new still saves
+  api.setFieldValue.mockResolvedValueOnce(null)
+  await type('Shop', 'Rough Trade')
+  expect(api.setFieldValue).toHaveBeenCalledTimes(sent + 1)
+})

@@ -115,6 +115,7 @@ export function Field({
   const [draft, setDraft] = useState(value)
   const [saved, setSaved] = useState(false)
   const notesRef = useRef<HTMLTextAreaElement>(null)
+  const cancelled = useRef(false)
   useEffect(() => setDraft(value), [value])
   useEffect(() => {
     if (!saved) return
@@ -136,10 +137,17 @@ export function Field({
     if (await onSave(v)) setSaved(true)
   }
 
+  // Escape leaves the field too, and what was typed isn't gone from the draft until the next render
+  const commitOnBlur = (v: string) => {
+    if (!cancelled.current) commit(v)
+    cancelled.current = false
+  }
+
   const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') e.currentTarget.blur()
     if (e.key === 'Escape') {
       setDraft(value)
+      cancelled.current = true
       e.currentTarget.blur()
     }
   }
@@ -239,7 +247,7 @@ export function Field({
             aria-label={field.name}
             value={draft}
             onChange={setDraft}
-            onBlur={() => commit(formatPrice(draft, currency) ?? '')}
+            onBlur={() => commitOnBlur(formatPrice(draft, currency) ?? '')}
             onKeyDown={blurOnEnter}
           />
         </Row>
@@ -253,7 +261,7 @@ export function Field({
             value={draft}
             placeholder="Add"
             onChange={(e) => setDraft(e.target.value)}
-            onBlur={() => commit(draft.trim())}
+            onBlur={() => commitOnBlur(draft.trim())}
             onKeyDown={blurOnEnter}
             list={suggestions.length ? `${id}-s` : undefined}
             autoComplete="off"
