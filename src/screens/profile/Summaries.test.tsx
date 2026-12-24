@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
+import { eventually } from '../../../tests/helpers'
 import { db } from '../../db/db'
 import type { ProfileStats, ProfileYear } from '../../lib/profile'
 import { byMonth } from '../../lib/value'
@@ -60,8 +61,7 @@ describe('StatsView', () => {
         </OwnRecords>,
       ),
     )
-    await act(() => new Promise((r) => setTimeout(r, 50)))
-    expect(host.querySelector('a[href="/collection/20"]')).not.toBeNull()
+    await eventually(() => expect(host.querySelector('a[href="/collection/20"]')).not.toBeNull())
     expect(host.querySelector('a[href="/release/1"]')).not.toBeNull()
     await db.collection.clear()
   })

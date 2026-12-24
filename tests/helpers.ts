@@ -1,3 +1,5 @@
+import { act } from 'react'
+import { vi } from 'vitest'
 import type { Auth } from '../src/auth/types'
 
 export const fakeAuth: Auth = {
@@ -34,3 +36,10 @@ export function fakeClock(start = 1_000_000) {
     },
   }
 }
+
+// Lets React and IndexedDB catch up until the check passes, however busy the computer is
+export const eventually = (check: () => void | Promise<void>) =>
+  vi.waitFor(async () => {
+    await act(() => new Promise((r) => setTimeout(r, 10)))
+    await check()
+  })

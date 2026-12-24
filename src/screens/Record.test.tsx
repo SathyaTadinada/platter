@@ -1,6 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { eventually } from '../../tests/helpers'
 import { db, type LibraryItem } from '../db/db'
 import { Record } from './Record'
 
@@ -14,21 +15,24 @@ vi.mock('../hooks/useCollectionMeta', () => ({ useCollectionMeta: () => meta, in
 vi.mock('../hooks/useFields', () => ({ useFieldMatches: () => null, useFieldSuggestions: () => [[], [], []] }))
 vi.mock('../components/Profile', () => ({ useProfile: () => undefined }))
 vi.mock('../components/MarketPrice', () => ({ MarketPrice: () => null }))
-vi.mock('../components/PlayButton', () => ({ PlayButton: () => null }))
+// says what the page has for the record, which comes back from the database a moment after an edit
+vi.mock('../components/PlayButton', () => ({
+  PlayButton: ({ item }: { item: LibraryItem }) => <i data-fields={Object.values(item.fields).join()} />,
+}))
 vi.mock('../lib/barcodes', () => ({ rememberRelease: () => {} }))
 vi.mock('../lib/stylus', () => ({ rememberLength: () => {} }))
 
 let root: Root
 let host: HTMLElement
-const settle = () => act(() => new Promise((r) => setTimeout(r, 50)))
 async function type(label: string, value: string) {
   const input = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+  const sent = api.setFieldValue.mock.calls.length
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await act(async () => void input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
-  await settle()
+  await eventually(() => expect(api.setFieldValue).toHaveBeenCalledTimes(sent + 1))
 }
 const ticks = () => host.querySelectorAll('[aria-label="Saved"]').length
 
@@ -50,7 +54,7 @@ beforeEach(async () => {
   document.body.append(host)
   root = createRoot(host)
   await act(async () => root.render(<Record id="9" />))
-  await settle()
+  await eventually(() => expect(host.querySelector('input[aria-label="Shop"]')).not.toBeNull())
 })
 afterEach(async () => {
   await act(async () => root.unmount())
@@ -61,11 +65,11 @@ afterEach(async () => {
 it('ticks a detail only once Discogs has it', async () => {
   api.setFieldValue.mockResolvedValueOnce(null)
   await type('Shop', 'Amoeba')
-  expect(ticks()).toBe(1)
+  await eventually(() => expect(ticks()).toBe(1))
   api.setFieldValue.mockRejectedValueOnce(new Error('No luck'))
   await type('Shelf', 'Top')
+  await eventually(() => expect(host.textContent).toContain('No luck'))
   expect(ticks()).toBe(1)
-  expect(host.textContent).toContain('No luck')
   expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Amoeba' })
 })
 
@@ -75,7 +79,7 @@ it('keeps another edit made while one that fails was saving', async () => {
   await type('Shop', 'Amoeba')
   await type('Shelf', 'Top')
   await act(async () => fail(new Error('No luck')))
-  await settle()
+  await eventually(() => expect(host.textContent).toContain('No luck'))
   expect((await db.collection.get(9))?.fields).toEqual({ 5: 'Top' })
 })
 
@@ -83,8 +87,9 @@ it('keeps a newer edit to the same detail when the older one fails', async () =>
   let fail = (_: Error) => {}
   api.setFieldValue.mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockResolvedValueOnce(null)
   await type('Shop', 'Amoeba')
+  await eventually(() => expect(host.querySelector('[data-fields="Amoeba"]')).not.toBeNull())
   await type('Shop', 'Rough Trade')
   await act(async () => fail(new Error('No luck')))
-  await settle()
+  await eventually(() => expect(host.textContent).toContain('No luck'))
   expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Rough Trade' })
 })
