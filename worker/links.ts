@@ -44,16 +44,43 @@ const PATTERNS: Partial<Record<LinkService, RegExp>> = {
   mastodon: /^[A-Za-z0-9_]{1,30}@[A-Za-z0-9.-]{3,60}$/, // name@server
 }
 
-// Takes a username however it was typed: with an @ in front, or a whole profile link pasted in
+// Where each service puts the name in a profile's address. Nothing when it's some other page.
+function nameIn(service: LinkService, url: URL): string | undefined {
+  const parts = url.pathname.split('/').filter(Boolean)
+  const after = (...words: string[]) => parts[parts.findIndex((p) => words.includes(p)) + 1 || Infinity]
+  const at = parts.find((p) => p.startsWith('@'))?.slice(1)
+  switch (service) {
+    case 'mastodon':
+      return at && `${at}@${url.hostname}` // https://server/@name
+    case 'tiktok':
+    case 'threads':
+      return at
+    case 'youtube':
+      return at ?? after('c', 'user') ?? (parts.length === 1 && !url.search ? parts[0] : undefined)
+    case 'bluesky':
+      return after('profile')
+    case 'reddit':
+      return after('user', 'u')
+    case 'spotify':
+    case 'lastfm':
+      return after('user')
+    case 'facebook':
+      return ['profile.php', 'people'].includes(parts[0]) ? undefined : parts[0]
+    case 'bandcamp':
+      // an artist's page is at an address of its own, a fan's is under bandcamp.com
+      return /^(www\.)?bandcamp\.com$/i.test(url.hostname) ? parts[0] : url.hostname
+    default:
+      return parts[0]
+  }
+}
+
+// Takes a username however it was typed: with an @ in front, or a whole profile link pasted in. A link
+// without a name in it comes back as it was, which isn't a valid one.
 export function handleFrom(service: LinkService, raw: string): string {
   let text = raw.trim()
   if (/^https?:\/\//i.test(text)) {
     try {
-      const url = new URL(text)
-      const parts = url.pathname.split('/').filter(Boolean)
-      const last = parts.at(-1) ?? ''
-      // a Mastodon profile is https://server/@name
-      text = service === 'mastodon' && last.startsWith('@') ? `${last.slice(1)}@${url.hostname}` : last
+      text = nameIn(service, new URL(text)) ?? text
     } catch {
       return text
     }
@@ -95,7 +122,7 @@ export function linkFor(service: LinkService, handle: string): string {
     case 'soundcloud':
       return `https://soundcloud.com/${h}`
     case 'bandcamp':
-      return `https://bandcamp.com/${h}`
+      return handle.endsWith('.bandcamp.com') ? `https://${h}` : `https://bandcamp.com/${h}`
   }
 }
 
