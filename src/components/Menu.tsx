@@ -1,4 +1,4 @@
-import { Check, MoreHorizontal } from 'lucide-react'
+import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 
 // checkedMark: shown on the checked item in place of the tick, e.g. which way a sort runs
@@ -11,6 +11,11 @@ export type MenuItem = {
   checkedMark?: ReactNode
   danger?: boolean
 }
+
+// For a menu's own button: points down, and up while the menu is open
+export const MenuArrow = ({ className = '' }: { className?: string }) => (
+  <ChevronDown size={16} aria-hidden className={`transition-transform group-aria-expanded/menu:rotate-180 ${className}`} />
+)
 
 // Small dropdown, behind a "more" button unless given its own. Arrow keys move through it;
 // it closes on Escape, an outside click, or focus moving elsewhere.
@@ -79,7 +84,10 @@ export function Menu({
         maxHeight: Math.min(240, up ? r.top - 12 : below),
       })
     }
-    if (open) byPointer.current = false
+    if (open) {
+      byPointer.current = false
+      trigger.current?.focus()
+    }
     setOpen(!open)
   }
 
@@ -113,8 +121,10 @@ export function Menu({
         aria-haspopup="menu"
         aria-expanded={open}
         onPointerDown={() => (byPointer.current = true)}
+        // Safari would move focus to the sheet it's in, which closes the menu just before the click opens it again
+        onMouseDown={(e) => open && e.preventDefault()}
         onClick={toggle}
-        className={buttonClassName}
+        className={`group/menu ${buttonClassName}`}
       >
         {button ?? <MoreHorizontal size={20} />}
       </button>

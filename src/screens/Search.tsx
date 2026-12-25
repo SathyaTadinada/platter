@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, History, Music2, ScanBarcode, Tag, type LucideIcon } from 'lucide-react'
+import { History, Music2, ScanBarcode, Tag, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { ReadPhotoButton } from '../components/ReadPhotoButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { useSignedIn } from '../hooks/session'
-import { Menu } from '../components/Menu'
+import { Menu, MenuArrow } from '../components/Menu'
 import { Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
 import { db } from '../db/db'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
@@ -235,7 +235,7 @@ function SearchBy({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void 
         <>
           <Icon size={16} aria-hidden />
           {label}
-          <ChevronDown size={16} aria-hidden className="text-stone-500" />
+          <MenuArrow className="text-stone-500" />
         </>
       }
       items={modes.map((m) => ({

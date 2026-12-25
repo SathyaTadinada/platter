@@ -1,4 +1,4 @@
-import { ChevronDown, Disc3 } from 'lucide-react'
+import { Disc3 } from 'lucide-react'
 import type { Track } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { useListening, useLogPlay } from '../hooks/plays'
@@ -6,7 +6,7 @@ import type { PlayedSides } from '../lib/plays'
 import { discsOf, hasSides, sidesOf } from '../lib/sides'
 import { recordSeconds } from '../lib/stylus'
 import { dayAgo } from '../lib/time'
-import { Menu } from './Menu'
+import { Menu, MenuArrow } from './Menu'
 
 // "Played 3 times, last yesterday"
 function usePlaySummary(item: LibraryItem) {
@@ -50,7 +50,7 @@ export function SidesMenu({
       align={inSheet ? 'right' : 'left'}
       short={inSheet}
       buttonClassName={`inline-flex items-center border-l border-white/20 dark:border-black/15 ${pill} ${className}`}
-      button={<ChevronDown size={16} aria-hidden />}
+      button={<MenuArrow />}
       items={
         tracklist
           ? [...discsOf(sides), ...sides.map((s) => [s])].map((s) => ({
