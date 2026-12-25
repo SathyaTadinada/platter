@@ -1,4 +1,5 @@
 import type { Track } from '../api/discogs/types'
+import type { Play } from './plays'
 
 // Tracks that take up time on the record (not headings)
 export const isTrack = (t: Track) => !t.type_ || t.type_ === 'track' || t.type_ === 'index'
@@ -28,4 +29,25 @@ export function sidesLabel(sides: string[]): string {
   if (sides.length === 1) return `side ${sides[0]}`
   const last = sides.at(-1)
   return `sides ${sides.length === 2 ? `${sides[0]} and ${last}` : `${sides.slice(0, -1).join(', ')}, and ${last}`}`
+}
+
+const DAY = 24 * 60 * 60 * 1000
+
+// Plays to count, given the log. Sides of a record logged one at a time are one play of it, until a side
+// comes around again, the whole record is played, or a day has passed since the first. Only that first
+// one is returned.
+export function wholePlays<P extends Pick<Play, 'instanceId' | 'at' | 'sides' | 'noticed'>>(plays: P[]): P[] {
+  const open = new Map<number, { at: number; sides: string[] }>()
+  const more = new Set<P>()
+  for (const p of [...plays].sort((a, b) => a.at - b.at)) {
+    const started = open.get(p.instanceId)
+    if (!p.sides) {
+      // a noticed play's time is a guess, so it doesn't say what came between
+      if (!p.noticed) open.delete(p.instanceId)
+    } else if (started && p.at - started.at < DAY && !p.sides.some((s) => started.sides.includes(s))) {
+      started.sides.push(...p.sides)
+      more.add(p)
+    } else open.set(p.instanceId, { at: p.at, sides: [...p.sides] })
+  }
+  return plays.filter((p) => !more.has(p))
 }

@@ -32,16 +32,16 @@ describe('stylusUse', () => {
 
   it('counts each play as the whole record, from the day the stylus went on', () => {
     const plays = [
-      { releaseId: 1, at: 5 },
-      { releaseId: 2, at: 10 },
-      { releaseId: 1, at: 20 },
+      { instanceId: 1, releaseId: 1, at: 5 },
+      { instanceId: 2, releaseId: 2, at: 10 },
+      { instanceId: 1, releaseId: 1, at: 20 },
     ]
     expect(stylusUse(plays, lengths)).toEqual({ hours: 2.5, plays: 3, estimated: false })
     expect(stylusUse(plays, lengths, 10)).toEqual({ hours: 1.5, plays: 2, estimated: false })
   })
 
   it('says when a length was guessed', () => {
-    expect(stylusUse([{ releaseId: 3, at: 1 }], lengths)).toMatchObject({ hours: 2400 / 3600, estimated: true })
+    expect(stylusUse([{ instanceId: 3, releaseId: 3, at: 1 }], lengths)).toMatchObject({ hours: 2400 / 3600, estimated: true })
   })
 })
 

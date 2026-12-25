@@ -109,6 +109,48 @@ describe('undoPlay', () => {
   })
 })
 
+describe('sides logged one at a time', () => {
+  const HOUR = 60 * 60 * 1000
+  const start = day('2026-12-20')
+  const side = (at: number, ...sides: string[]): Play => ({ ...play(1, at), sides, seconds: 1200 })
+  const count = (...plays: Play[]) => listening([item(1)], plays, ids)[0].count
+
+  it('count as one play until a side repeats, the whole record is played, or a day passes', () => {
+    expect(count(side(start, 'A'), side(start + HOUR, 'B'))).toBe(1)
+    expect(count(side(start, 'A', 'B'), side(start + HOUR, 'C'), side(start + 2 * HOUR, 'D'))).toBe(1)
+    expect(count(side(start, 'A'), side(start + HOUR, 'B'), side(start + 2 * HOUR, 'A'))).toBe(2)
+    expect(count(side(start, 'A'), play(1, start + HOUR), side(start + 2 * HOUR, 'B'))).toBe(3)
+    expect(count(side(start, 'A'), side(start + 25 * HOUR, 'B'))).toBe(2)
+  })
+
+  it('raise the count on Discogs once, and undo in any order', async () => {
+    const now = async () => (await db.collection.get(1))!
+    for (const order of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      const client = new DiscogsClient(fakeAuth, (async () => new Response(null, { status: 204 })) as unknown as typeof fetch)
+      await db.plays.clear()
+      await db.collection.put({ instanceId: 1, releaseId: 1, folderId: 1, fields: {} } as unknown as LibraryItem)
+      const plays: Play[] = []
+      for (const s of ['A', 'B'])
+        plays.push(await logPlay(client, 'x', await now(), ids, start + plays.length * HOUR, { sides: [s], seconds: 1200 }))
+      expect((await now()).fields[8]).toBe('1')
+      await undoPlay(client, 'x', plays[order[0]], ids)
+      expect((await now()).fields[8]).toBe('1')
+      await undoPlay(client, 'x', plays[order[1]], ids)
+      expect((await now()).fields[8]).toBe('')
+    }
+  })
+
+  it('stay in the log when the count on Discogs is for the whole play', async () => {
+    await db.plays.clear()
+    await db.plays.bulkAdd([side(start, 'A'), side(start + HOUR, 'B')])
+    expect(await trimPlays([item(1, { 8: '1' })], ids)).toBe(0)
+    expect(await trimPlays([item(1, { 8: '0' })], ids)).toBe(2)
+  })
+})
+
 describe('trimPlays', () => {
   beforeEach(() => db.plays.clear())
 

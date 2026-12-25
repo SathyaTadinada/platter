@@ -6,6 +6,7 @@ import type { CloudApi, ProfileRow, SetupSlot } from './cloud'
 import { byArtist, byTitle, decadeOf, DESCENDING, fold, SORTS, wordsOf, yearOf, type SortKey } from './library'
 import { libraryItems } from './masters'
 import { knownPlayFields, listening, listeningStats, type Play } from './plays'
+import { wholePlays } from './sides'
 import { byMonth, type MonthTotal } from './value'
 import { reviewYears, yearReview } from './yearReview'
 import { dayAdded, localDate } from './time'
@@ -166,7 +167,7 @@ function statsRows(items: LibraryItem[], plays: Play[]): Omit<ProfileRow, 'updat
     records: items.length,
     played: s.mostPlayed.length,
     playsByMonth: byMonth(
-      plays.map((p) => ({ date: localDate(p.at), amount: 1 })),
+      wholePlays(plays).map((p) => ({ date: localDate(p.at), amount: 1 })),
       12,
     ),
     mostPlayed: s.mostPlayed.slice(0, TOP).map((r) => ({ item: brief(r.item), count: r.count })),

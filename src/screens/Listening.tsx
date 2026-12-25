@@ -8,6 +8,7 @@ import { useListening, usePlayFields } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
 import { discogsCollection, plural } from '../lib/format'
 import { listeningStats } from '../lib/plays'
+import { wholePlays } from '../lib/sides'
 import { dayAgo, localDate } from '../lib/time'
 import { byMonth } from '../lib/value'
 import { PlayPicker } from './collection/PlayPicker'
@@ -24,7 +25,8 @@ export function ListeningStats() {
   const [picking, setPicking] = useState(false)
   if (!data) return <Spinner />
 
-  const { rows, plays } = data
+  const { rows } = data
+  const plays = wholePlays(data.plays)
   const stats = listeningStats(rows)
   const months = byMonth(
     plays.map((p) => ({ date: localDate(p.at), amount: 1 })),

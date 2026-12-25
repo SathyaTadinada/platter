@@ -6,10 +6,12 @@ import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
 import { oneTabAtATime } from './lock'
 import { fieldFor, type FieldMatch } from './fields'
+import { wholePlays } from './sides'
 import { rememberLength } from './stylus'
 import { localDate } from './time'
 
-// One logged spin, kept on the device
+// One logged spin, kept on the device. Sides logged one at a time each get their own, and count as one
+// play together (see wholePlays).
 export type Play = {
   id?: number
   instanceId: number
@@ -103,7 +105,7 @@ const MOST_NOTICED = 3
 export function noticedPlays(
   before: Pick<LibraryItem, 'instanceId' | 'fields'>[],
   after: Pick<LibraryItem, 'instanceId' | 'releaseId' | 'fields'>[],
-  plays: Pick<Play, 'instanceId' | 'uid'>[],
+  plays: Pick<Play, 'instanceId' | 'uid' | 'at' | 'sides' | 'noticed'>[],
   ids: PlayFields,
   since: number, // when the previous refresh was
   now = Date.now(),
@@ -112,7 +114,7 @@ export function noticedPlays(
   if (countId === undefined) return []
   const old = new Map(before.map((i) => [i.instanceId, i]))
   const logged = new Map<number, number>()
-  for (const p of plays) logged.set(p.instanceId, (logged.get(p.instanceId) ?? 0) + 1)
+  for (const p of wholePlays(plays)) logged.set(p.instanceId, (logged.get(p.instanceId) ?? 0) + 1)
   const uids = new Set(plays.map((p) => p.uid))
   const out: Play[] = []
   for (const item of after) {
@@ -145,9 +147,10 @@ export function noticedPlays(
 // The fields can include plays logged elsewhere, so the larger count wins.
 export function listening(items: LibraryItem[], plays: Play[], ids: PlayFields): Listening[] {
   const local = new Map<number, { n: number; last: number }>()
+  const counted = new Set(wholePlays(plays))
   for (const p of plays) {
     const l = local.get(p.instanceId) ?? { n: 0, last: 0 }
-    local.set(p.instanceId, { n: l.n + 1, last: Math.max(l.last, p.at) })
+    local.set(p.instanceId, { n: l.n + (counted.has(p) ? 1 : 0), last: Math.max(l.last, p.at) })
   }
   return items.map((item) => {
     const l = local.get(item.instanceId)
@@ -183,6 +186,9 @@ async function writeFields(client: DiscogsClient, username: string, item: Librar
   for (const [id, value] of Object.entries(values)) await setFieldValue(client, username, target, Number(id), value)
 }
 
+// How many plays this one adds to the others of its record
+const addedBy = (play: Play, others: Play[]) => wholePlays([...others, play]).length - wholePlays(others).length
+
 // Logs a play locally and bumps the Discogs fields. If Discogs says no, nothing is kept.
 export async function logPlay(
   client: DiscogsClient,
@@ -192,7 +198,6 @@ export async function logPlay(
   now = Date.now(),
   sides?: PlayedSides,
 ) {
-  const values = nextPlayValues(item, ids, now)
   const [lb, fm] = await Promise.all([getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY), getSetting<LastfmSettings>(LASTFM_SETTING)])
   const play: Play = {
     instanceId: item.instanceId,
@@ -207,6 +212,9 @@ export async function logPlay(
     device: deviceId(),
     ...sides,
   }
+  // another side of the play already counted only moves the date
+  const counts = addedBy(play, await db.plays.where('instanceId').equals(item.instanceId).toArray()) > 0
+  const values = nextPlayValues(item, counts ? ids : { last: ids.last }, now)
   await writeFields(client, username, item, values)
   await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
   play.id = await db.plays.add(play)
@@ -237,11 +245,10 @@ export async function trimPlays(
   }
   const extra: number[] = []
   for (const [instanceId, list] of each) {
-    const over = list.length - limit.get(instanceId)!
-    if (over <= 0) continue
+    const most = limit.get(instanceId)!
     const newest = [...list].reverse()
-    const order = [...newest.filter((p) => p.noticed), ...newest.filter((p) => !p.noticed)]
-    extra.push(...order.slice(0, over).map((p) => p.id!))
+    const left = [...newest.filter((p) => p.noticed), ...newest.filter((p) => !p.noticed)]
+    while (wholePlays(left).length > most) extra.push(left.shift()!.id!)
   }
   if (extra.length) await db.plays.bulkDelete(extra)
   return extra.length
@@ -250,20 +257,22 @@ export async function trimPlays(
 // Takes the play back off the fields and forgets it. Plays of the same record logged after it stay.
 export async function undoPlay(client: DiscogsClient, username: string, play: Play, ids: PlayFields) {
   const item = await db.collection.get(play.instanceId)
-  const later = (await db.plays.where('instanceId').equals(play.instanceId).sortBy('at')).find((p) => p.at > play.at && !p.noticed)
-  // as saved, since undoing the play before this one changes the date it goes back to
+  const others = (await db.plays.where('instanceId').equals(play.instanceId).sortBy('at')).filter((p) => p.id !== play.id)
+  const later = others.find((p) => p.at > play.at && !p.noticed)
+  const counted = addedBy(play, others)
+  // as saved, since undoing the play before this one changes what it goes back to
   const before = (play.id !== undefined && (await db.plays.get(play.id))?.before) || play.before
   if (item) {
     const values: Record<number, string> = {}
-    if (ids.count !== undefined) {
-      const left = Number(item.fields[ids.count]) - 1
+    if (ids.count !== undefined && counted) {
+      const left = Number(item.fields[ids.count]) - counted
       values[ids.count] = left > 0 ? String(left) : (before.count ?? '')
     }
     if (ids.last !== undefined && !later) values[ids.last] = before.last ?? ''
     await writeFields(client, username, item, values)
     await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
   }
-  if (later) await db.plays.update(later.id!, { before: { ...later.before, last: before.last } })
+  if (later) await db.plays.update(later.id!, { before })
   if (play.id !== undefined) await db.plays.delete(play.id)
 }
 
