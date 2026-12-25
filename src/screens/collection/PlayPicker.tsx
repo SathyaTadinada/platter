@@ -1,7 +1,10 @@
 import { ArrowUpRight, Clock, Dices, Disc3 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
+import { getRelease } from '../../api/discogs/endpoints'
+import type { Release } from '../../api/discogs/types'
 import { Cover } from '../../components/Cover'
+import { SidesMenu } from '../../components/PlayButton'
 import { Sheet } from '../../components/Sheet'
 import { Button } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
@@ -9,12 +12,16 @@ import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { recordHref } from '../../lib/household'
 import { yearOf } from '../../lib/library'
 import { useListening, useLogPlay } from '../../hooks/plays'
-import { pickToPlay } from '../../lib/plays'
+import { useSignedIn } from '../../hooks/session'
+import { pickToPlay, type PlayedSides } from '../../lib/plays'
+import { sidesOf } from '../../lib/sides'
+import { rememberLength } from '../../lib/stylus'
 import { dayAgo } from '../../lib/time'
 
 // A random pick from the dice button: a pick from the records showing (so it
 // follows search and filters), leaning toward ones that haven't been on in a while
 export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; scope?: string; onClose: () => void }) {
+  const { client } = useSignedIn()
   const listening = useListening()
   const folders = useCollectionMeta().data?.folders
   const { log, busy } = useLogPlay()
@@ -35,9 +42,32 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   }, [ready]) // just the first pick, once plays have loaded
   const pick = rows.find((r) => r.item.instanceId === pickId)
 
-  async function putOn() {
+  // for picking sides. A moment after a roll, so rolling through a few doesn't look every one of them up.
+  const releaseId = pick?.item.releaseId
+  const [found, setFound] = useState<Release>()
+  useEffect(() => {
+    if (!releaseId) return
+    let gone = false
+    const t = setTimeout(() => {
+      getRelease(client, releaseId).then(
+        (r) => {
+          rememberLength(r)
+          if (!gone) setFound(r)
+        },
+        () => {}, // the whole record can still be played
+      )
+    }, 300)
+    return () => {
+      gone = true
+      clearTimeout(t)
+    }
+  }, [client, releaseId])
+  const tracklist = found?.id === releaseId ? found?.tracklist : undefined
+  const split = sidesOf(tracklist).length > 0
+
+  async function putOn(sides?: PlayedSides) {
     if (!pick) return
-    await log(pick.item)
+    await log(pick.item, sides)
     onClose()
   }
 
@@ -64,10 +94,13 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
             <Dices size={18} aria-hidden />
             Roll again
           </Button>
-          <Button onClick={putOn} disabled={!pick || busy}>
-            <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
-            Play it
-          </Button>
+          <div className="flex">
+            <Button onClick={() => putOn()} disabled={!pick || busy} className={`min-w-0 flex-1 ${split ? 'rounded-r-none' : ''}`}>
+              <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
+              Play it
+            </Button>
+            <SidesMenu tracklist={tracklist} disabled={busy} onPick={putOn} className="h-full rounded-r-xl px-3" inSheet />
+          </div>
         </div>
       }
     >

@@ -1,6 +1,5 @@
 import { Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { addWant, removeWant } from '../api/discogs/endpoints'
 import { useHouseholdNote } from '../components/HouseholdCopies'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { RecordRow, statList } from '../components/stats'
@@ -12,6 +11,7 @@ import { checkPrices, useCurrency, useFreshPrices, usePriceCheck } from '../hook
 import { useSignedIn } from '../hooks/session'
 import { formatMoney } from '../lib/value'
 import { syncWants } from '../lib/sync'
+import { editWant, sendUnsent } from '../lib/unsent'
 
 // What you're looking for, with the cheapest copy for sale now. Each one opens its release
 // page, where it can be added to the collection; the heart takes it off the list.
@@ -40,21 +40,11 @@ export function Wantlist() {
   }, [missing, client, username])
 
   async function remove(w: WantItem) {
-    try {
-      await removeWant(client, username, w.releaseId)
-      await db.wants.delete(w.releaseId)
-      toast(`Took ${w.title ?? 'it'} off your wantlist`, {
-        action: {
-          label: 'Undo',
-          onClick: () =>
-            addWant(client, username, w.releaseId)
-              .then(() => db.wants.put(w))
-              .catch((e) => toast((e as Error).message, { tone: 'error' })),
-        },
-      })
-    } catch (e) {
-      toast((e as Error).message, { tone: 'error' })
-    }
+    await editWant(w, false)
+    void sendUnsent()
+    toast(`Took ${w.title ?? 'it'} off your wantlist`, {
+      action: { label: 'Undo', onClick: () => void editWant(w, true).then(sendUnsent) },
+    })
   }
 
   // prices come in the background, like the collection's, a moment after the page opens. Once

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Heart, House, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
-import { addWant, getOwnedInstances, getRelease, removeWant } from '../api/discogs/endpoints'
+import { getOwnedInstances, getRelease } from '../api/discogs/endpoints'
 import { AddForm, type Added } from '../components/AddForm'
 import { HouseholdCopies } from '../components/HouseholdCopies'
 import { MarketPrice } from '../components/MarketPrice'
@@ -17,6 +17,7 @@ import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { cleanLabel, discogsUrl, sentences } from '../lib/format'
 import { joinArtists, wantFromRelease } from '../lib/library'
+import { editWant, sendUnsent } from '../lib/unsent'
 import { TheirCopy, useTheirCopy } from './release/TheirCopy'
 
 // A Discogs release you looked up: everything the record page shows, plus adding it
@@ -25,8 +26,6 @@ export function Release({ id }: { id: string }) {
   const { client, username } = useSignedIn()
   const back = useBack('/search')
   const release = useAsync(() => getRelease(client, releaseId, { photos: true }), [client, releaseId])
-  const [wantBusy, setWantBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const published = useTheirCopy(Number(id))
   const [, navigate] = useLocation()
   const search = new URLSearchParams(useSearch())
@@ -57,31 +56,17 @@ export function Release({ id }: { id: string }) {
 
   async function toggleWant() {
     if (!r) return
-    setWantBusy(true)
-    setError(null)
-    try {
-      if (own?.wanted) {
-        await removeWant(client, username, releaseId)
-        await db.wants.delete(releaseId)
-        toast(`Took ${r.title} off your wantlist`, {
-          action: {
-            label: 'Undo',
-            onClick: () =>
-              addWant(client, username, releaseId)
-                .then(() => db.wants.put(wantFromRelease(r)))
-                .catch((e) => toast((e as Error).message, { tone: 'error' })),
-          },
-        })
-      } else {
-        await addWant(client, username, releaseId)
-        await db.wants.put(wantFromRelease(r))
-        toast('Added to your wantlist', { tone: 'success' })
-      }
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setWantBusy(false)
-    }
+    // as it is now, since a quick second tap comes before the heart has changed
+    const wanted = await db.wants.get(releaseId)
+    const want = wanted ?? wantFromRelease(r)
+    const on = !wanted
+    await editWant(want, on)
+    void sendUnsent()
+    if (on) toast('Added to your wantlist', { tone: 'success' })
+    else
+      toast(`Took ${r.title} off your wantlist`, {
+        action: { label: 'Undo', onClick: () => void editWant(want, true).then(sendUnsent) },
+      })
   }
 
   const their = theirs && shared ? { owner: theirs.owner!, copy: shared } : published
@@ -138,7 +123,7 @@ export function Release({ id }: { id: string }) {
           <IconButton
             label={own?.wanted ? 'Remove from wantlist' : 'Add to wantlist'}
             aria-pressed={own?.wanted}
-            disabled={wantBusy || !r}
+            disabled={!r}
             onClick={toggleWant}
           >
             <Heart size={20} className={own?.wanted ? 'fill-current text-red-500' : ''} />
@@ -193,7 +178,6 @@ export function Release({ id }: { id: string }) {
             {theirs && <PlayButton item={theirs} tracklist={r?.tracklist} />}
           </>
         }
-        error={error}
         url={url}
       >
         {/* opened from someone's profile, their copy first */}

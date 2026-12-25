@@ -11,6 +11,7 @@ import { recheckSession } from '../lib/signIn'
 import { changedElsewhere, isStale, syncCollection, syncWants } from '../lib/sync'
 import { RETRY_AFTER, useOnReturn } from './onReturn'
 import { useSession } from './session'
+import { useSendUnsent } from './unsent'
 
 type SyncState = { running: boolean; label: string; done: number; total: number; error: string | null }
 type Ctx = SyncState & { sync: (force?: boolean) => Promise<void>; refresh: () => Promise<void> }
@@ -37,6 +38,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       who.current = null
     }
   }, [session?.username])
+  useSendUnsent(useCallback((username) => who.current === username, []))
 
   const sync = useCallback(
     // quiet: a forced one nobody asked for, so it says nothing if it fails

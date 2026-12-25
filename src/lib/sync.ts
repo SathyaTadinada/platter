@@ -4,6 +4,7 @@ import { db, getSetting, setSetting, type LibraryItem, type WantItem } from '../
 import { applyCoverChoices } from './covers'
 import { toLibraryItem, wantFromApi } from './library'
 import { awaitPlayFields, noticedPlays } from './plays'
+import { copiesWithUnsent, wantsWithUnsent } from './unsent'
 
 export const SYNC_MAX_AGE = 6 * 60 * 60 * 1000
 // how long a refresh waits for the play count fields before it stops looking for plays logged elsewhere
@@ -64,6 +65,8 @@ export async function syncCollection(client: DiscogsClient, username: string, on
   // needs to know the play count fields; they usually arrive while the pages load
   const fields = awaitPlayFields(FIELDS_WAIT)
   const started = Date.now()
+  // changes sent while the pages load may be too late for them, so what's unsent now counts as well as what is then
+  const unsent = await db.unsent.toArray()
   const was = await db.collection.toArray()
   const items = await allPages<LibraryItem>(async (page) => {
     const r = await getCollectionPage(client, username, page)
@@ -72,11 +75,12 @@ export async function syncCollection(client: DiscogsClient, username: string, on
   const withCovers = await applyCoverChoices(items)
   const ids = await fields
   const since = (await getSetting<number>('collectionSyncedAt')) ?? 0
-  await db.transaction('rw', db.collection, db.plays, db.settings, async () => {
+  await db.transaction('rw', [db.collection, db.plays, db.settings, db.unsent], async () => {
     if (!still()) return
     const now = await db.collection.toArray()
     if (was.length && !now.length) return // signed out, so there's nothing to keep up to date
-    const latest = keepChanges(was, now, withCovers, (i) => i.instanceId)
+    const kept = keepChanges(was, now, copiesWithUnsent(withCovers, unsent), (i) => i.instanceId)
+    const latest = copiesWithUnsent(kept, await db.unsent.toArray())
     const found = ids && since ? noticedPlays(now, latest, await db.plays.toArray(), ids, since) : []
     await db.collection.clear()
     await db.collection.bulkPut(latest)
@@ -108,18 +112,21 @@ export async function refreshReleases(client: DiscogsClient, username: string, r
   if (releaseIds.length >= pages) return false
   for (const id of releaseIds) {
     const here = () => db.collection.where('releaseId').equals(id).toArray()
+    const unsent = await db.unsent.toArray()
     const was = await here()
     const r = await getOwnedInstances(client, username, id)
     const items = await applyCoverChoices(r.releases.map(toLibraryItem))
-    await db.transaction('rw', db.collection, async () => {
+    await db.transaction('rw', db.collection, db.unsent, async () => {
       if (!still()) return
-      await db.collection.bulkPut(keepChanges(was, await here(), items, (i) => i.instanceId))
+      const kept = keepChanges(was, await here(), copiesWithUnsent(items, unsent), (i) => i.instanceId)
+      await db.collection.bulkPut(copiesWithUnsent(kept, await db.unsent.toArray()))
     })
   }
   return true
 }
 
 export async function syncWants(client: DiscogsClient, username: string, onProgress?: Progress, still: Still = () => true) {
+  const unsent = await db.unsent.toArray()
   const was = await db.wants.toArray()
   const items = await allPages<WantItem>(async (page) => {
     const r = await getWantsPage(client, username, page)
@@ -128,9 +135,10 @@ export async function syncWants(client: DiscogsClient, username: string, onProgr
       items: r.wants.map(wantFromApi),
     }
   }, onProgress)
-  await db.transaction('rw', db.wants, db.settings, async () => {
+  await db.transaction('rw', db.wants, db.settings, db.unsent, async () => {
     if (!still()) return
-    const latest = keepChanges(was, await db.wants.toArray(), items, (w) => w.releaseId)
+    const kept = keepChanges(was, await db.wants.toArray(), wantsWithUnsent(items, unsent), (w) => w.releaseId)
+    const latest = wantsWithUnsent(kept, await db.unsent.toArray())
     await db.wants.clear()
     await db.wants.bulkPut(latest)
     await setSetting('wantsSyncedAt', Date.now())

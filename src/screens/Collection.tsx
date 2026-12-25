@@ -27,6 +27,7 @@ import { useSync } from '../hooks/sync'
 import { useFieldMatches } from '../hooks/useFields'
 import { useListening, useLogPlay } from '../hooks/plays'
 import { dayAgo } from '../lib/time'
+import { forgetCopy, sendUnsent, targetOf } from '../lib/unsent'
 import { useExportCollection } from '../hooks/exportCollection'
 import { usePriceBasis } from '../hooks/priceBasis'
 import { useCurrency, useFreshPrices } from '../hooks/prices'
@@ -67,8 +68,6 @@ const VIEW_KEY = 'platter.libraryView'
 const PAGE = 120 // items rendered at a time; more load as you scroll
 
 const loadView = () => readChoice<View>(VIEW_KEY, ['grid', 'list'], 'grid')
-// which copy Discogs should change
-const instanceOf = (i: LibraryItem) => ({ folderId: i.folderId, releaseId: i.releaseId, instanceId: i.instanceId })
 
 export function Collection() {
   const { client, username, session } = useSignedIn()
@@ -291,14 +290,17 @@ export function Collection() {
   const chosenCount = chosen.length
 
   async function bulk(kind: 'remove' | 'move', folderId?: number, onProgress?: (d: number, t: number) => void) {
+    // edits still on their way go first, or they'd land on top of this
+    if (kind === 'move') await sendUnsent()
     const r = await runBulk(
       chosen,
       async (i) => {
         if (kind === 'remove') {
-          await deleteInstance(client, username, instanceOf(i))
+          await deleteInstance(client, username, await targetOf(i))
           await db.collection.delete(i.instanceId)
+          await forgetCopy(i.instanceId)
         } else {
-          await editInstance(client, username, instanceOf(i), { folder_id: folderId })
+          await editInstance(client, username, await targetOf(i), { folder_id: folderId })
           await db.collection.update(i.instanceId, { folderId })
         }
       },
@@ -313,13 +315,14 @@ export function Collection() {
 
   async function editFields(changes: Record<number, string>, onProgress: (d: number, t: number) => void) {
     let changed = 0
+    await sendUnsent()
     const r = await runBulk(
       chosen,
       async (i) => {
         const wrote = await applyFields(
           i.fields,
           changes,
-          (id, v) => setFieldValue(client, username, instanceOf(i), id, v),
+          async (id, v) => setFieldValue(client, username, await targetOf(i), id, v),
           (written) => db.collection.update(i.instanceId, (row) => void Object.assign(row.fields, written)),
         )
         if (wrote) changed++

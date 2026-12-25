@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '../components/Toaster'
-import { db, getSetting, type LibraryItem } from '../db/db'
+import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
 import {
   latch,
@@ -16,9 +16,18 @@ import {
   type PlayFields,
 } from '../lib/plays'
 import { sidesLabel } from '../lib/sides'
+import { sendUnsent } from '../lib/unsent'
 import { useHousehold } from './household'
 import { useSignedIn } from './session'
 import { useFieldMatches, useFieldState } from './useFields'
+
+// Which fields those were last time, for a play logged before they load, or with no connection
+const PLAY_FIELDS = 'playFields'
+export function useKeepPlayFields(ids: PlayFields | null) {
+  useEffect(() => {
+    if (ids) setSetting(PLAY_FIELDS, ids).catch(() => {})
+  }, [ids])
+}
 
 // The Play Count and Last Played field ids, or null while they load
 export function usePlayFields() {
@@ -38,11 +47,13 @@ export function useTrimPlays() {
   }, [items, ids])
 }
 
-// Logging a play from anywhere: writes the fields, shows a toast with Undo,
-// and queues the scrobble if ListenBrainz is on. A play logged before the
-// fields have loaded waits for them.
+// how long the button stays busy, so a double tap is one play
+const SETTLE = 600
+
+// Logging a play from anywhere: counts it, shows a toast with Undo, and queues the scrobble if ListenBrainz
+// is on. A play logged before the fields have loaded goes by the ones from last time, or waits for them.
 export function useLogPlay() {
-  const { client, username } = useSignedIn()
+  const { client } = useSignedIn()
   const { matches, error } = useFieldState()
   const ids = useMemo(() => playFields(matches), [matches])
   const [fields] = useState(() => latch<PlayFields | Error>())
@@ -58,16 +69,19 @@ export function useLogPlay() {
     async (item: LibraryItem, sides?: PlayedSides): Promise<Play | null> => {
       setBusy(true)
       try {
-        const known = await fields.get()
+        const known = ids ?? (await getSetting<PlayFields>(PLAY_FIELDS)) ?? (await fields.get())
         if (known instanceof Error) throw known
-        const play = await logPlay(client, username, item, known, Date.now(), sides)
+        const play = await logPlay(item, known, Date.now(), sides)
+        void sendUnsent()
         scheduleScrobbles(client)
         toast(sides ? `Logged ${sidesLabel(sides.sides)} of ${item.title}` : `Logged a play of ${item.title}`, {
           tone: 'success',
           action: {
             label: 'Undo',
             onClick: () =>
-              undoPlay(client, username, play, known).catch((e) => toast(`Couldn’t undo: ${(e as Error).message}`, { tone: 'error' })),
+              undoPlay(play, known)
+                .then(sendUnsent)
+                .catch((e) => toast(`Couldn’t undo: ${(e as Error).message}`, { tone: 'error' })),
           },
         })
         return play
@@ -75,10 +89,10 @@ export function useLogPlay() {
         toast(`Couldn’t log the play: ${(e as Error).message}`, { tone: 'error' })
         return null
       } finally {
-        setBusy(false)
+        setTimeout(() => setBusy(false), SETTLE)
       }
     },
-    [client, username, fields],
+    [client, ids, fields],
   )
   return { log, busy }
 }

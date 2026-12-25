@@ -2,13 +2,17 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { eventually } from '../../tests/helpers'
+import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
 import { db, type LibraryItem } from '../db/db'
+import { setSender } from '../lib/unsent'
 import { Record } from './Record'
 
 const api = vi.hoisted(() => ({ setFieldValue: vi.fn(), editInstance: vi.fn() }))
 const notes = { id: 3, name: 'Notes', type: 'textarea', lines: 3, position: 3, public: false }
 const text = (id: number, name: string) => ({ id, name, type: 'textarea', lines: 1, position: id, public: false })
 const signedIn = { client: {}, username: 'me' }
+const refused = vi.fn()
+const no = () => new DiscogsError(422, 'No luck')
 const meta = { data: { folders: [{ id: 1, name: 'Uncategorized', count: 1 }], fields: [notes, text(4, 'Shop'), text(5, 'Shelf')] } }
 vi.mock('../api/discogs/endpoints', async (original) => ({ ...(await original<object>()), ...api, getRelease: async () => undefined }))
 vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn }))
@@ -39,6 +43,9 @@ const ticks = () => host.querySelectorAll('[aria-label="Saved"]').length
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  refused.mockReset()
+  await db.unsent.clear()
+  setSender({ client: signedIn.client as DiscogsClient, username: 'me', still: () => true, refused, done: () => {} })
   await db.collection.put({
     instanceId: 9,
     releaseId: 7,
@@ -67,32 +74,11 @@ it('ticks a detail only once Discogs has it', async () => {
   api.setFieldValue.mockResolvedValueOnce(null)
   await type('Shop', 'Amoeba')
   await eventually(() => expect(ticks()).toBe(1))
-  api.setFieldValue.mockRejectedValueOnce(new Error('No luck'))
+  api.setFieldValue.mockRejectedValueOnce(no())
   await type('Shelf', 'Top')
-  await eventually(() => expect(host.textContent).toContain('No luck'))
+  await eventually(() => expect(refused).toHaveBeenCalledTimes(1))
   expect(ticks()).toBe(1)
-  expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Amoeba' })
-})
-
-it('keeps another edit made while one that fails was saving', async () => {
-  let fail = (_: Error) => {}
-  api.setFieldValue.mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockResolvedValueOnce(null)
-  await type('Shop', 'Amoeba')
-  await type('Shelf', 'Top')
-  await act(async () => fail(new Error('No luck')))
-  await eventually(() => expect(host.textContent).toContain('No luck'))
-  expect((await db.collection.get(9))?.fields).toEqual({ 5: 'Top' })
-})
-
-it('keeps a newer edit to the same detail when the older one fails', async () => {
-  let fail = (_: Error) => {}
-  api.setFieldValue.mockReturnValueOnce(new Promise((_, reject) => (fail = reject))).mockResolvedValueOnce(null)
-  await type('Shop', 'Amoeba')
-  await eventually(() => expect(host.querySelector('[data-fields="Amoeba"]')).not.toBeNull())
-  await type('Shop', 'Rough Trade')
-  await act(async () => fail(new Error('No luck')))
-  await eventually(() => expect(host.textContent).toContain('No luck'))
-  expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Rough Trade' })
+  expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Amoeba', 5: '' })
 })
 
 it('puts a detail back on Escape instead of saving it', async () => {
@@ -124,7 +110,7 @@ it('leaves notes that didn’t save in the field, to try again', async () => {
   })
   await act(async () => void field.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
   await eventually(() => expect(host.querySelector('[data-fields="A long note"]')).not.toBeNull())
-  await act(async () => fail(new Error('No luck')))
+  await act(async () => fail(no()))
   await eventually(() => expect(host.querySelector('[data-fields=""]')).not.toBeNull())
   expect(field.value).toBe('A long note')
   api.setFieldValue.mockResolvedValueOnce(null)

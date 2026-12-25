@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { categoryOf, type Category } from '../../worker/categories'
-import { db, getSetting, setSetting, type QueueItem } from '../db/db'
+import { db, getSetting, setSetting, type LibraryItem, type QueueItem } from '../db/db'
 import { quiet } from '../db/capture'
 import {
   capture,
@@ -19,6 +19,7 @@ import {
   takeNeedCandidates,
   type Row,
 } from './cloud'
+import { logPlay } from './plays'
 import { readPref, writePref } from './prefs'
 
 // The server's rules in memory, behind fetch: accounts by name and password proof, device keys,
@@ -134,6 +135,20 @@ beforeEach(async () => {
 afterEach(() => {
   capture(false)
   vi.unstubAllGlobals()
+})
+
+it('holds a play back until Discogs has its count', async () => {
+  await signIn('tadinada', PASSWORD)
+  const item = { instanceId: 1, releaseId: 1, folderId: 1, title: 'T', rating: 0, fields: {} } as unknown as LibraryItem
+  await db.collection.put(item)
+  const play = await logPlay(item, { count: 8 })
+  await wait()
+  const there = () => server.accounts[0].rows.has(`play:${play.uid}`)
+  await syncNow(api())
+  expect(there()).toBe(false)
+  await db.unsent.clear()
+  await syncNow(api())
+  expect(there()).toBe(true)
 })
 
 describe('noting changes', () => {

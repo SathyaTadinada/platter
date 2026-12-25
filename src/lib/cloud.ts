@@ -25,6 +25,7 @@ import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
 import { applyTheme } from './theme'
 import { noteRecords } from './seenRecords'
+import { unsentPlays } from './unsent'
 
 export type { DeviceInfo } from '../../worker/account'
 export type { Member } from '../../worker/admin'
@@ -303,6 +304,8 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
 // ---- noting changes ----
 
 let onChange = () => {}
+// Something held back can go now (see pushAll)
+export const nudge = () => onChange()
 let applyingPrefs = false
 // categories switched off on the Sync page: not noted, not sent
 let off = new Set<Category>()
@@ -469,7 +472,13 @@ async function applyRows(rows: Row[]) {
 
 async function pushAll(api: CloudApi) {
   for (;;) {
-    const entries = await db.outbox.orderBy('at').limit(200).toArray()
+    // a play goes once Discogs has its count, or another device reloading first would drop it as one too many
+    const held = await unsentPlays()
+    const entries = await db.outbox
+      .orderBy('at')
+      .filter((e) => !(e.kind === 'play' && held.has(e.key)))
+      .limit(200)
+      .toArray()
     if (!entries.length) return
     const rows: Row[] = await Promise.all(
       entries.map(async (e) => {

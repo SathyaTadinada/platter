@@ -1,6 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fakeAuth } from '../../tests/helpers'
-import { DiscogsClient } from '../api/discogs/client'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { listensFor, parseDuration } from '../api/listenbrainz'
 import type { Release } from '../api/discogs/types'
 import { db, type LibraryItem } from '../db/db'
@@ -82,7 +80,6 @@ describe('undoPlay', () => {
   it('takes back plays in any order', async () => {
     const start = { 8: '2', 9: '2026-01-05' }
     const day = (n: number) => new Date(2026, 1, n, 12).getTime()
-    const sent = vi.fn(async () => new Response(null, { status: 204 }))
     const ids = { count: 8, last: 9 }
     const now = async () => (await db.collection.get(1))!
     for (const order of [
@@ -91,15 +88,14 @@ describe('undoPlay', () => {
       [2, 0, 1],
       [1, 0, 2],
     ]) {
-      const client = new DiscogsClient(fakeAuth, sent as unknown as typeof fetch)
       await db.plays.clear()
       await db.collection.put({ instanceId: 1, releaseId: 1, folderId: 1, fields: start } as unknown as LibraryItem)
       const plays: Play[] = []
-      for (const n of [1, 2, 3]) plays.push(await logPlay(client, 'x', await now(), ids, day(n)))
+      for (const n of [1, 2, 3]) plays.push(await logPlay(await now(), ids, day(n)))
       expect((await now()).fields).toEqual({ 8: '5', 9: '2026-02-03' })
       let left = [0, 1, 2]
       for (const i of order) {
-        await undoPlay(client, 'x', plays[i], ids)
+        await undoPlay(plays[i], ids)
         left = left.filter((x) => x !== i)
         const last = left.length ? `2026-02-0${left.at(-1)! + 1}` : start[9]
         expect((await now()).fields).toEqual({ 8: String(2 + left.length), 9: last })
@@ -129,16 +125,14 @@ describe('sides logged one at a time', () => {
       [0, 1],
       [1, 0],
     ]) {
-      const client = new DiscogsClient(fakeAuth, (async () => new Response(null, { status: 204 })) as unknown as typeof fetch)
       await db.plays.clear()
       await db.collection.put({ instanceId: 1, releaseId: 1, folderId: 1, fields: {} } as unknown as LibraryItem)
       const plays: Play[] = []
-      for (const s of ['A', 'B'])
-        plays.push(await logPlay(client, 'x', await now(), ids, start + plays.length * HOUR, { sides: [s], seconds: 1200 }))
+      for (const s of ['A', 'B']) plays.push(await logPlay(await now(), ids, start + plays.length * HOUR, { sides: [s], seconds: 1200 }))
       expect((await now()).fields[8]).toBe('1')
-      await undoPlay(client, 'x', plays[order[0]], ids)
+      await undoPlay(plays[order[0]], ids)
       expect((await now()).fields[8]).toBe('1')
-      await undoPlay(client, 'x', plays[order[1]], ids)
+      await undoPlay(plays[order[1]], ids)
       expect((await now()).fields[8]).toBe('')
     }
   })

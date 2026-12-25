@@ -1,7 +1,8 @@
 import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
-import { getRelease, setFieldValue } from '../api/discogs/endpoints'
+import { getRelease } from '../api/discogs/endpoints'
 import { INVALID_SESSION, LastfmError, scrobble as scrobbleLastfm } from '../api/lastfm'
 import { listensFor, submitListens } from '../api/listenbrainz'
+import { newUid } from '../db/capture'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
 import { oneTabAtATime } from './lock'
@@ -9,6 +10,7 @@ import { fieldFor, type FieldMatch } from './fields'
 import { wholePlays } from './sides'
 import { rememberLength } from './stylus'
 import { localDate } from './time'
+import { editCopy } from './unsent'
 
 // One logged spin, kept on the device. Sides logged one at a time each get their own, and count as one
 // play together (see wholePlays).
@@ -181,46 +183,42 @@ export type LastfmSettings = { session: string; user: string; enabled: boolean; 
 export const LASTFM_SETTING = 'lastfm'
 const sendsTo = (s: { enabled: boolean; expired?: boolean } | undefined) => Boolean(s?.enabled && !s.expired)
 
-async function writeFields(client: DiscogsClient, username: string, item: LibraryItem, values: Record<number, string>) {
-  const target = { folderId: item.folderId, releaseId: item.releaseId, instanceId: item.instanceId }
-  for (const [id, value] of Object.entries(values)) await setFieldValue(client, username, target, Number(id), value)
-}
-
 // How many plays this one adds to the others of its record
 const addedBy = (play: Play, others: Play[]) => wholePlays([...others, play]).length - wholePlays(others).length
 
-// Logs a play locally and bumps the Discogs fields. If Discogs says no, nothing is kept.
-export async function logPlay(
-  client: DiscogsClient,
-  username: string,
-  item: LibraryItem,
-  ids: PlayFields,
-  now = Date.now(),
-  sides?: PlayedSides,
-) {
+// Logs a play here and adds to the Discogs fields, which are sent after (see unsent.ts). If Discogs says
+// no, the play goes too.
+export async function logPlay(item: LibraryItem, ids: PlayFields, now = Date.now(), sides?: PlayedSides) {
   const [lb, fm] = await Promise.all([getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY), getSetting<LastfmSettings>(LASTFM_SETTING)])
+  const uid = newUid()
   const play: Play = {
     instanceId: item.instanceId,
     releaseId: item.releaseId,
     at: now,
-    before: {
-      count: ids.count !== undefined ? item.fields[ids.count] : undefined,
-      last: ids.last !== undefined ? item.fields[ids.last] : undefined,
-    },
+    before: {},
     scrobble: sendsTo(lb) ? 'pending' : undefined,
     lastfm: sendsTo(fm) ? 'pending' : undefined,
     device: deviceId(),
+    uid,
     ...sides,
   }
-  // a housemate's record: the play is yours, and their collection isn't touched
-  if (!item.owner) {
-    // another side of the play already counted only moves the date
-    const counts = addedBy(play, await db.plays.where('instanceId').equals(item.instanceId).toArray()) > 0
-    const values = nextPlayValues(item, counts ? ids : { last: ids.last }, now)
-    await writeFields(client, username, item, values)
-    await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
-  }
-  play.id = await db.plays.add(play)
+  await db.transaction('rw', db.collection, db.plays, db.unsent, async () => {
+    // a housemate's record: the play is yours, and their collection isn't touched
+    if (!item.owner) {
+      // as it is now, in case the page showing it is a moment behind
+      const { fields } = (await db.collection.get(item.instanceId)) ?? item
+      play.before = {
+        count: ids.count !== undefined ? fields[ids.count] : undefined,
+        last: ids.last !== undefined ? fields[ids.last] : undefined,
+      }
+      // another side of the play already counted only moves the date
+      const counts = addedBy(play, await db.plays.where('instanceId').equals(item.instanceId).toArray()) > 0
+      const values = nextPlayValues({ fields }, counts ? ids : { last: ids.last }, now)
+      if (counts && ids.count !== undefined) await editCopy(item.instanceId, { fields: { [ids.count]: values[ids.count] } }, uid)
+      if (ids.last !== undefined) await editCopy(item.instanceId, { fields: { [ids.last]: values[ids.last] } }, uid)
+    }
+    play.id = await db.plays.add(play)
+  })
   return play
 }
 
@@ -258,25 +256,27 @@ export async function trimPlays(
 }
 
 // Takes the play back off the fields and forgets it. Plays of the same record logged after it stay.
-export async function undoPlay(client: DiscogsClient, username: string, play: Play, ids: PlayFields) {
-  const item = await db.collection.get(play.instanceId)
-  const others = (await db.plays.where('instanceId').equals(play.instanceId).sortBy('at')).filter((p) => p.id !== play.id)
-  const later = others.find((p) => p.at > play.at && !p.noticed)
-  const counted = addedBy(play, others)
-  // as saved, since undoing the play before this one changes what it goes back to
-  const before = (play.id !== undefined && (await db.plays.get(play.id))?.before) || play.before
-  if (item) {
-    const values: Record<number, string> = {}
-    if (ids.count !== undefined && counted) {
-      const left = Number(item.fields[ids.count]) - counted
-      values[ids.count] = left > 0 ? String(left) : (before.count ?? '')
+export async function undoPlay(play: Play, ids: PlayFields) {
+  await db.transaction('rw', db.collection, db.plays, db.unsent, async () => {
+    // as saved, since undoing the play before this one changes what it goes back to
+    const saved = play.id !== undefined ? await db.plays.get(play.id) : undefined
+    if (!saved) return // Discogs turned it down, or it was undone already
+    const item = await db.collection.get(play.instanceId)
+    const others = (await db.plays.where('instanceId').equals(play.instanceId).sortBy('at')).filter((p) => p.id !== play.id)
+    const later = others.find((p) => p.at > play.at && !p.noticed)
+    const counted = addedBy(play, others)
+    if (item) {
+      const values: Record<number, string> = {}
+      if (ids.count !== undefined && counted) {
+        const left = Number(item.fields[ids.count]) - counted
+        values[ids.count] = left > 0 ? String(left) : (saved.before.count ?? '')
+      }
+      if (ids.last !== undefined && !later) values[ids.last] = saved.before.last ?? ''
+      await editCopy(item.instanceId, { fields: values })
     }
-    if (ids.last !== undefined && !later) values[ids.last] = before.last ?? ''
-    await writeFields(client, username, item, values)
-    await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
-  }
-  if (later) await db.plays.update(later.id!, { before })
-  if (play.id !== undefined) await db.plays.delete(play.id)
+    if (later) await db.plays.update(later.id!, { before: saved.before })
+    await db.plays.delete(play.id!)
+  })
 }
 
 // Sends plays waiting for ListenBrainz and Last.fm. Recent ones wait a little, in case they get

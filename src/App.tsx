@@ -19,7 +19,7 @@ import { useLogoSpin } from './hooks/logoSpin'
 import { SessionProvider, useSession } from './hooks/session'
 import { QueueProvider } from './hooks/queue'
 import { SyncProvider } from './hooks/sync'
-import { usePlayFields, useTrimPlays } from './hooks/plays'
+import { useKeepPlayFields, usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
 import { useNewRecordPrices } from './hooks/prices'
 import { loadPages, page } from './lib/page'
@@ -288,6 +288,7 @@ function Shell({ children }: { children: ReactNode }) {
   // a profile's Stats counts plays the way the Stats page does, which needs the Discogs fields
   const playIds = usePlayFields()
   useEffect(() => setPlayFields(playIds), [playIds])
+  useKeepPlayFields(playIds)
   // once the page that was opened has had its turn
   useEffect(() => {
     const t = setTimeout(loadPages, 2000)

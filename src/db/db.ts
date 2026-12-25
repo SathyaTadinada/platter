@@ -125,6 +125,19 @@ export type QueueItem = {
 // date ("1973-03-24" or "1973-03") from its main release when known
 export type MasterYear = { masterId: number; year: number; date?: string; main?: number; at: number }
 
+// A change Discogs doesn't have yet (see lib/unsent.ts). value is what it's going to be, and before is what
+// Discogs had. rev changes with every edit, so one made while the last is on its way isn't lost.
+type UnsentBase = { key: string; at: number; rev: string; tries: number; releaseId: number }
+export type UnsentCopy = UnsentBase & {
+  kind: 'copy'
+  instanceId: number
+  what: 'rating' | 'folder' | number // or a field's id
+  value: string | number
+  before: string | number
+  plays?: string[] // uids of the plays that made this change
+}
+export type Unsent = UnsentCopy | (UnsentBase & { kind: 'want'; item: WantItem; value: boolean; before: boolean })
+
 export class PlatterDB extends Dexie {
   session!: EntityTable<Session, 'id'>
   cache!: EntityTable<CacheEntry, 'key'>
@@ -141,6 +154,7 @@ export class PlatterDB extends Dexie {
   lengths!: EntityTable<RecordLength, 'releaseId'>
   outbox!: Table<OutboxEntry, [Kind, string]>
   housemates!: Table<HousemateItem, [string, number]>
+  unsent!: EntityTable<Unsent, 'key'>
 
   constructor(name = 'platter') {
     super(name)
@@ -180,6 +194,8 @@ export class PlatterDB extends Dexie {
       })
     // what the people in your household share
     this.version(11).stores({ housemates: '[owner+instanceId], owner, instanceId, releaseId, masterId' })
+    // changes on their way to Discogs
+    this.version(12).stores({ unsent: 'key, at' })
     this.use(captureMiddleware)
     this.use(changesMiddleware)
   }

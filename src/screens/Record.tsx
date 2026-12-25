@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useLocation } from 'wouter'
-import { deleteInstance, editInstance, getRelease, removeWant, setFieldValue } from '../api/discogs/endpoints'
+import { deleteInstance, getRelease } from '../api/discogs/endpoints'
 import type { CollectionField } from '../api/discogs/types'
 import { CopyDetails } from '../components/CopyDetails'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -23,17 +23,7 @@ import { fieldFor } from '../lib/fields'
 import { discogsUrl } from '../lib/format'
 import { rememberRelease } from '../lib/barcodes'
 import { rememberLength } from '../lib/stylus'
-
-type Edit = Partial<Pick<LibraryItem, 'rating' | 'folderId' | 'fields'>>
-
-// Undoes an edit that didn't save, leaving alone anything changed again since
-function putBack<T extends object>(now: T, sent: Partial<T>, before: T) {
-  for (const key of Object.keys(sent) as (keyof T)[]) {
-    if (now[key] !== sent[key]) continue
-    if (before[key] === undefined) delete now[key]
-    else now[key] = before[key]
-  }
-}
+import { copySaved, editCopy, editWant, forgetCopy, sendUnsent, targetOf, type CopyEdit } from '../lib/unsent'
 
 export function Record({ id }: { id: string }) {
   const instanceId = Number(id)
@@ -84,35 +74,15 @@ export function Record({ id }: { id: string }) {
     )
   }
 
-  const target = { folderId: item.folderId, releaseId: item.releaseId, instanceId: item.instanceId }
-
-  // Optimistic: update locally, roll back if Discogs says no. Resolves to whether it saved.
-  async function save({ fields = {}, ...rest }: Edit, send: () => Promise<unknown>) {
-    const before = item!
+  // Shows at once, and Discogs gets it after. Resolves to whether it saved.
+  async function save(edit: CopyEdit) {
     setError(null)
-    await db.collection.update(instanceId, (i) => {
-      Object.assign(i, rest)
-      Object.assign(i.fields, fields)
-    })
-    try {
-      await send()
-      return true
-    } catch (e) {
-      await db.collection.update(instanceId, (i) => {
-        putBack(i, rest, before)
-        putBack(i.fields, fields, before.fields)
-      })
-      setError((e as Error).message)
-      return false
-    }
+    await editCopy(instanceId, edit)
+    return copySaved(instanceId, edit)
   }
 
-  const setRating = (rating: number) => save({ rating }, () => editInstance(client, username, target, { rating }))
-  const moveTo = (folderId: number) =>
-    save({ folderId }, async () => {
-      await editInstance(client, username, target, { folder_id: folderId })
-      invalidateCollectionMeta()
-    })
+  const setRating = (rating: number) => save({ rating })
+  const moveTo = (folderId: number) => save({ folderId }).then(invalidateCollectionMeta)
   const lastPlayed = matches ? fieldFor(matches, 'lastPlayed')?.id : undefined
   const setField = (field: CollectionField, value: string) => {
     const changes: Record<number, string> = { [field.id]: value }
@@ -124,17 +94,16 @@ export function Record({ id }: { id: string }) {
       item.fields[lastPlayed]
     )
       changes[lastPlayed] = ''
-    return save({ fields: changes }, async () => {
-      for (const [id, v] of Object.entries(changes)) await setFieldValue(client, username, target, Number(id), v)
-    })
+    return save({ fields: changes })
   }
 
   async function remove() {
     setError(null)
     setRemoving(true)
     try {
-      await deleteInstance(client, username, target)
+      await deleteInstance(client, username, await targetOf(item!))
       await db.collection.delete(instanceId)
+      await forgetCopy(instanceId)
       invalidateCollectionMeta()
       navigate('/', { replace: true })
     } catch (e) {
@@ -155,13 +124,10 @@ export function Record({ id }: { id: string }) {
   const where = [r?.country, when].filter(Boolean).join(' · ')
 
   async function dropWant() {
-    setError(null)
-    try {
-      await removeWant(client, username, item!.releaseId)
-      await db.wants.delete(item!.releaseId)
-    } catch (e) {
-      setError((e as Error).message)
-    }
+    const want = await db.wants.get(item!.releaseId)
+    if (!want) return
+    await editWant(want, false)
+    void sendUnsent()
   }
 
   return (

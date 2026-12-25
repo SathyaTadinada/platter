@@ -47,6 +47,10 @@ import { LASTFM_SETTING, LISTENBRAINZ_KEY, type LastfmSettings, type ListenBrain
 import { libraryItems } from '../lib/masters'
 import { timeAgo } from '../lib/time'
 import { plural } from '../lib/format'
+import { sendUnsent } from '../lib/unsent'
+
+// how long signing out waits for changes to reach Discogs
+const SEND_WAIT = 15_000
 
 const BACKED_UP_KEY = 'backedUpAt'
 const shortDay = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -88,10 +92,18 @@ export function Settings() {
 
   // Syncing devices send what's left and leave sync first. If that fails, say so rather than lose it.
   async function confirmSignOut() {
+    if (!unsent && (await db.unsent.count())) {
+      setLeaving('Saving…')
+      if (!(await Promise.race([sendUnsent(), new Promise((r) => setTimeout(r, SEND_WAIT, false))]))) {
+        setUnsent(true)
+        setLeaving(null)
+        return
+      }
+    }
     if (cloud.enabled) {
       setLeaving('Syncing…')
       try {
-        if (unsent) await cloud.leave()
+        if (unsent) await cloud.beforeSignOut().catch(cloud.leave)
         else await cloud.beforeSignOut()
       } catch {
         setUnsent(true)
@@ -146,7 +158,7 @@ export function Settings() {
                 ? 'This clears Platter’s data from this browser. Your synced data stays in your Platter account.'
                 : 'This deletes your plays and other Platter data from this browser. Your Discogs collection stays the same.'}
             </p>
-            {unsent && <Notice tone="error">Your latest changes couldn’t be synced. If you sign out now, you’ll lose them.</Notice>}
+            {unsent && <Notice tone="error">Your latest changes couldn’t be sent. If you sign out now, you’ll lose them.</Notice>}
             {onlyHere && (
               <Button
                 variant="secondary"

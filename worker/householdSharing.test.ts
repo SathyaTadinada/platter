@@ -235,9 +235,9 @@ describe('showing theirs', () => {
   })
 
   it('logs a play of theirs without touching either collection', async () => {
-    // any request would throw
-    const play = await logPlay({} as Parameters<typeof logPlay>[0], 'ana', record(5, { owner: 'ben' }), { count: 8, last: 9 })
+    const play = await logPlay(record(5, { owner: 'ben' }), { count: 8, last: 9 })
     expect(await db.plays.get(play.id!)).toMatchObject({ instanceId: 5, releaseId: 50 })
     expect(await db.collection.count()).toBe(0)
+    expect(await db.unsent.count()).toBe(0)
   })
 })

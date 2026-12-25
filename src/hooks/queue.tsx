@@ -23,6 +23,7 @@ import { useCloud } from './cloud'
 import { useSession } from './session'
 import { useSync } from './sync'
 import { plural } from '../lib/format'
+import { sendUnsent } from '../lib/unsent'
 
 type Run = { kind: 'lookup' | 'add'; done: number; total: number; left?: number } | null
 // at: when it started, before anything that cut it short
@@ -121,6 +122,8 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       busy.current = true
       const release = holdBackground()
       const u = session.username
+      // edits still on their way go first, or they'd land on top of what this fills in
+      await sendUnsent()
       const still = () => who.current === u
       const deps: AddDeps = {
         addToFolder: async (folderId, releaseId) => (await addToFolder(client, u, folderId, releaseId)).instance_id,
