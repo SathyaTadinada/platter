@@ -9,7 +9,8 @@ import { Menu } from './Menu'
 
 // "Played 3 times, last yesterday"
 function usePlaySummary(item: LibraryItem) {
-  const row = useListening()?.rows.find((r) => r.item.instanceId === item.instanceId)
+  const plays = useListening()
+  const row = (item.owner ? plays?.theirs : plays?.rows)?.find((r) => r.item.instanceId === item.instanceId)
   return row?.count
     ? `Played ${row.count === 1 ? 'once' : `${row.count} times`}${row.last ? `, last ${dayAgo(row.last)}` : ''}`
     : row?.last

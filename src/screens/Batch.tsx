@@ -3,6 +3,7 @@ import { Disc3 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'wouter'
 import { pickDefaultFolder } from '../components/AddForm'
+import { useHouseholdNote } from '../components/HouseholdCopies'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CrateSelect } from '../components/CrateSelect'
 import { inline } from '../components/CopyDetails'
@@ -18,13 +19,10 @@ import { useSignedIn } from '../hooks/session'
 import { SHARED_KEY, useQueue } from '../hooks/queue'
 import { useFieldMatches } from '../hooks/useFields'
 import type { Metadata } from '../lib/metadata'
-import { discogsCollection, plural, shortGrade } from '../lib/format'
+import { andList, discogsCollection, plural, shortGrade } from '../lib/format'
 import { addingElsewhere, chooseRelease, retryFailed, takeOver } from '../lib/queue'
 import { Row } from './batch/BatchRow'
 import { DetailsSheet } from './batch/DetailsSheet'
-
-// "A", "A and B", "A, B, and C"
-const andList = (names: string[]) => (names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : names.join(' and '))
 
 const needsYou = (i: QueueItem) => i.status === 'choose' || i.status === 'notfound' || i.status === 'failed'
 const inFlight = (i: QueueItem) => i.status === 'pending' || i.status === 'looking'
@@ -32,6 +30,7 @@ const inFlight = (i: QueueItem) => i.status === 'pending' || i.status === 'looki
 export function Batch() {
   const { username } = useSignedIn()
   const items = useLiveQuery(() => db.queue.orderBy('createdAt').toArray(), [])
+  const atHome = useHouseholdNote()
   const owned = useLiveQuery(async () => {
     const all = await db.collection.toArray()
     return {
@@ -240,6 +239,7 @@ export function Batch() {
                     key={i.id}
                     item={i}
                     dupe={dupes.has(i.barcode ?? '')}
+                    atHome={i.release && atHome(i.release.id, i.release.masterId)}
                     ownedExact={Boolean(i.release && owned?.releases.has(i.release.id))}
                     ownedOther={Boolean(
                       i.release?.masterId && owned?.masters.has(i.release.masterId) && !owned?.releases.has(i.release.id),

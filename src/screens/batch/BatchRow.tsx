@@ -21,6 +21,7 @@ type RowProps = {
   ownedExact?: boolean
   ownedOther?: boolean
   wanted?: boolean
+  atHome?: string // which housemates have it
   onResolve?: () => void
   onRemove?: () => void
   onRetry?: () => void
@@ -43,6 +44,7 @@ export function Row({
   ownedExact,
   ownedOther,
   wanted,
+  atHome,
   onResolve,
   onRemove,
   onRetry,
@@ -137,10 +139,11 @@ export function Row({
         {item.meta && hasMetadata(item.meta) && item.status !== 'added' && (
           <p className="truncate text-xs text-stone-600 dark:text-stone-400">{metaSummary(item.meta, currency)}</p>
         )}
-        {(dupe || ownedExact || ownedOther || wanted || item.source === 'csv') && item.status !== 'added' && (
+        {(dupe || ownedExact || ownedOther || atHome || wanted || item.source === 'csv') && item.status !== 'added' && (
           <div className="mt-1 flex flex-wrap gap-1">
             {ownedExact && !item.fill && <Badge tone="warn">Already in collection</Badge>}
             {ownedOther && <Badge tone="plain">Own another pressing</Badge>}
+            {atHome && !item.fill && <Badge tone="plain">{atHome}</Badge>}
             {wanted && <Badge tone="good">On your wantlist</Badge>}
             {dupe && <Badge tone="warn">Scanned twice</Badge>}
             {item.source === 'csv' && <Badge tone="plain">{item.from ? `From ${item.from}` : 'Imported'}</Badge>}

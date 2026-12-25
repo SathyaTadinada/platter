@@ -190,6 +190,7 @@ export function ProfileArea({ onError }: { onError: (e: unknown) => void }) {
 // Nothing while it's Private, since there's no profile to put anything on.
 export function ProfileShows({ onError }: { onError: (e: unknown) => void }) {
   const cloud = useCloud()
+  const edit = useEdits(cloud.details, cloud.setDetails)
   if (!cloud.enabled || !cloud.sections || cloud.who === 'private') return null
   const set = async (id: ProfileSection, next: boolean) => {
     try {
@@ -217,28 +218,34 @@ export function ProfileShows({ onError }: { onError: (e: unknown) => void }) {
           Synced data is under Sync */}
       {cloud.sections.collection === 'public' && (
         <List>
-          <CopyChoices onError={onError} />
+          <CopyChoices details={cloud.details} onChange={edit} onError={onError} />
         </List>
       )}
     </Section>
   )
 }
 
-// Details about each copy anyone can see with your records: your rating, and the fields from your
+// Details about each copy that go with your records, on your profile or to your household: your rating, and the fields from your
 // Discogs collection one by one. None to start with.
-function CopyChoices({ onError }: { onError: (e: unknown) => void }) {
-  const cloud = useCloud()
+export function CopyChoices({
+  details,
+  onChange,
+  onError,
+}: {
+  details: string[]
+  onChange: (change: (details: string[]) => string[]) => Promise<unknown>
+  onError: (e: unknown) => void
+}) {
   const meta = useCollectionMeta()
   const options = [{ id: 'rating', name: 'Rating' }, ...(meta.data?.fields ?? []).map((f) => ({ id: String(f.id), name: f.name }))]
-  const edit = useEdits(cloud.details, cloud.setDetails)
   const toggle = async (id: string) => {
     try {
-      await edit((list) => (list.includes(id) ? list.filter((d) => d !== id) : [...list, id]))
+      await onChange((list) => (list.includes(id) ? list.filter((d) => d !== id) : [...list, id]))
     } catch (e) {
       onError(e)
     }
   }
-  const on = options.filter((o) => cloud.details.includes(o.id)).map((o) => o.name)
+  const on = options.filter((o) => details.includes(o.id)).map((o) => o.name)
   return (
     <ExpandRow
       icon={<ListChecks size={20} />}
@@ -254,7 +261,7 @@ function CopyChoices({ onError }: { onError: (e: unknown) => void }) {
     >
       <div className="flex flex-wrap gap-2 p-4">
         {options.map((o) => {
-          const on = cloud.details.includes(o.id)
+          const on = details.includes(o.id)
           return (
             <ToggleChip key={o.id} on={on} onClick={() => toggle(o.id)}>
               {o.name}

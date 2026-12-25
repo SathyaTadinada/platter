@@ -4,24 +4,28 @@ import { Link } from 'wouter'
 import { Stars } from '../../components/Stars'
 import type { LibraryItem } from '../../db/db'
 import { Cover } from '../../components/Cover'
+import { recordHref } from '../../lib/household'
 
-type Selectable = { selected?: boolean; onSelect?: () => void }
+// off: a housemate's, which can't be selected
+type Selectable = { selected?: boolean; onSelect?: () => void; off?: boolean }
 
 // In select mode a tap toggles the record instead of opening it
 function Tap({
   item,
   onSelect,
   selected,
+  off,
   className,
   children,
 }: Selectable & { item: LibraryItem; className: string; children: React.ReactNode }) {
+  if (off) return <div className={`opacity-35 ${className}`}>{children}</div>
   return onSelect ? (
     <button type="button" onClick={onSelect} aria-pressed={selected} className={`w-full text-left ${className}`}>
       {children}
     </button>
   ) : (
     // a record is a place to go, not a link to drag out (Safari starts a drag on press-and-move)
-    <Link href={`/collection/${item.instanceId}`} draggable={false} className={className}>
+    <Link href={recordHref(item)} draggable={false} className={className}>
       {children}
     </Link>
   )
@@ -46,6 +50,7 @@ type TileProps = {
   note?: string
   noteDetail?: string
   lentTo?: string
+  owner?: string // a housemate's, when others are shown too
   onPlay?: () => void
   playing?: boolean
 } & Selectable
@@ -67,23 +72,23 @@ function QuickPlay({ title, onPlay, playing, className }: { title: string; onPla
   )
 }
 
-export function GridTile({ item, note, lentTo, onPlay, playing, selected, onSelect }: TileProps) {
+export function GridTile({ item, note, lentTo, owner, onPlay, playing, selected, onSelect, off }: TileProps) {
   return (
     <li className="group/tile relative min-w-0">
-      <Tap item={item} selected={selected} onSelect={onSelect} className="group block">
+      <Tap item={item} selected={selected} onSelect={onSelect} off={off} className="group block">
         <div className="relative">
           <Cover
             item={item}
             className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 transition group-active:scale-[0.98] ${selected ? 'opacity-70 ring-4 ring-accent' : ''}`}
           />
-          {onSelect && (
+          {onSelect && !off && (
             <span className="absolute top-2 right-2">
               <Tick on={selected} />
             </span>
           )}
-          {lentTo && (
+          {(owner || lentTo) && (
             <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
-              Lent to {lentTo}
+              {owner ?? `Lent to ${lentTo}`}
             </span>
           )}
         </div>
@@ -106,7 +111,7 @@ export function GridTile({ item, note, lentTo, onPlay, playing, selected, onSele
   )
 }
 
-export function ListRow({ item, note, noteDetail, lentTo, onPlay, playing, selected, onSelect }: TileProps) {
+export function ListRow({ item, note, noteDetail, lentTo, owner, onPlay, playing, selected, onSelect, off }: TileProps) {
   const meta = [item.year || null, item.format].filter(Boolean).join(' · ')
   return (
     // the whole row lights up on hover, the play button with it, so it reads as part of the row
@@ -115,15 +120,18 @@ export function ListRow({ item, note, noteDetail, lentTo, onPlay, playing, selec
         item={item}
         selected={selected}
         onSelect={onSelect}
+        off={off}
         className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 active:bg-stone-100 dark:active:bg-stone-800 ${selected ? 'bg-accent-50 dark:bg-accent/10' : ''}`}
       >
-        {onSelect && <Tick on={selected} />}
+        {onSelect && (off ? <span className="size-6 shrink-0" /> : <Tick on={selected} />)}
         <Cover item={item} small className="size-14 shrink-0 rounded-lg" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{item.title}</p>
           <p className="truncate text-sm text-stone-600 dark:text-stone-400">{item.artist}</p>
           {meta && <p className="truncate text-xs text-stone-500">{meta}</p>}
-          {lentTo && <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">Lent to {lentTo}</p>}
+          {(owner || lentTo) && (
+            <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">{owner ?? `Lent to ${lentTo}`}</p>
+          )}
         </div>
         {note ? (
           <span className="shrink-0 text-right tabular-nums">

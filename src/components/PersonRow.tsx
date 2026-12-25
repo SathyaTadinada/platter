@@ -26,12 +26,14 @@ export function PersonRow({
   detail,
   action,
   link = true,
+  href = profilePath(username),
 }: {
   username: string
   about: string | null
   detail?: string
   action?: ReactNode
   link?: boolean
+  href?: string // somewhere other than their profile
 }) {
   const who = (
     <>
@@ -47,7 +49,7 @@ export function PersonRow({
     <li className="flex items-center gap-2 select-none">
       {link ? (
         <Link
-          href={profilePath(username)}
+          href={href}
           draggable={false}
           className={`${row} ${action ? '' : 'pr-4'} hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800`}
         >

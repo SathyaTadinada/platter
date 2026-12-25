@@ -24,6 +24,7 @@ import { rememberLength } from '../lib/stylus'
 import { toCard, type ReleaseCard } from '../lib/format'
 import { currentKey } from '../lib/nav'
 import type { Play } from '../lib/plays'
+import { housemateCopies, recordHref } from '../lib/household'
 import { itemFromRelease } from '../lib/library'
 import { lookupBarcode } from '../lib/lookup'
 
@@ -96,7 +97,9 @@ function Playing({ barcode }: { barcode: string }) {
     // a barcode seen before can be matched to the collection without asking Discogs
     const known = await releasesWithBarcode(barcode)
     const mine = known.length ? await db.collection.where('releaseId').anyOf(known).toArray() : []
-    if (mine.length) return { results: [] as SearchResult[], copies: mine, pressings: [] as LibraryItem[] }
+    // a housemate's record, when it isn't one of yours
+    const theirs = mine.length ? mine : await housemateCopies('releaseId', known)
+    if (theirs.length) return { results: [] as SearchResult[], copies: theirs, pressings: [] as LibraryItem[] }
 
     const lookup = await lookupBarcode(barcode, {
       searchDiscogs: (p) => searchReleases(client, p).then((r) => r.results),
@@ -107,10 +110,9 @@ function Playing({ barcode }: { barcode: string }) {
       barcode,
       results.map((r) => r.id),
     )
-    const copies = await db.collection
-      .where('releaseId')
-      .anyOf(results.map((r) => r.id))
-      .toArray()
+    const ids = results.map((r) => r.id)
+    const own = await db.collection.where('releaseId').anyOf(ids).toArray()
+    const copies = own.length ? own : await housemateCopies('releaseId', ids)
     // barcodes differ between pressings, so the record in hand may be another pressing of an
     // album that's in the collection
     const masters = results.map((r) => r.master_id).filter((m): m is number => Boolean(m))
@@ -149,7 +151,10 @@ function Playing({ barcode }: { barcode: string }) {
     play(copies[0])
   }, [copies, barcode]) // play only needs to run once per barcode
 
-  const item = useLiveQuery(() => (chosen ? db.collection.get(chosen) : undefined), [chosen])
+  const item = useLiveQuery(
+    async () => (chosen ? ((await db.collection.get(chosen)) ?? (await housemateCopies('instanceId', [chosen]))[0]) : undefined),
+    [chosen],
+  )
   // undone from the toast: the play is gone
   const undone = useLiveQuery(async () => (playId ? !(await db.plays.get(playId)) : false), [playId])
 
@@ -216,7 +221,7 @@ function Playing({ barcode }: { barcode: string }) {
               {failed ? 'Try again' : 'Log it again'}
             </Button>
           ) : (
-            <Link href={`/collection/${item.instanceId}`} className={buttonClass('secondary')}>
+            <Link href={recordHref(item)} className={buttonClass('secondary')}>
               Open record
             </Link>
           )}
@@ -233,13 +238,18 @@ function Playing({ barcode }: { barcode: string }) {
   } else if (copies && copies.length > 1) {
     backdrop = copies[0].cover ?? copies[0].thumb
     body = (
-      <Layout cover={copies[0]} title={copies[0].title} artist={copies[0].artist} status="You have more than one copy">
+      <Layout
+        cover={copies[0]}
+        title={copies[0].title}
+        artist={copies[0].artist}
+        status={copies[0].owner ? 'There’s more than one copy' : 'You have more than one copy'}
+      >
         <div className="mt-6">
           <Section title="Which one’s on?">
             <ul className={statList}>
               {copies.map((c) => (
                 <li key={c.instanceId}>
-                  <RecordRow item={c} detail={[c.format, c.year || null].filter(Boolean).join(' · ')} onClick={() => play(c)} />
+                  <RecordRow item={c} detail={[c.owner, c.format, c.year || null].filter(Boolean).join(' · ')} onClick={() => play(c)} />
                 </li>
               ))}
             </ul>

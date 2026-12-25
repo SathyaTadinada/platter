@@ -1,5 +1,5 @@
 import { Check, MoreHorizontal } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 
 // checkedMark: shown on the checked item in place of the tick, e.g. which way a sort runs
 export type MenuItem = {
@@ -44,6 +44,12 @@ export function Menu({
   // the first item is
   const byPointer = useRef(false)
   const menuItems = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]:not(:disabled)') ?? [])]
+
+  // a button near the right edge of a phone would open its menu past it
+  useLayoutEffect(() => {
+    const over = panel.current ? panel.current.getBoundingClientRect().right - (document.documentElement.clientWidth - 8) : 0
+    if (align === 'left' && over > 0) panel.current!.style.marginLeft = `${-over}px`
+  }, [open, align])
 
   useEffect(() => {
     if (!open) return

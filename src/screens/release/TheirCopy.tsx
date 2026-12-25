@@ -37,9 +37,17 @@ export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDeta
 
 // Their copy in the same rows as your own copy's details, so the two read as one kind of thing. Long
 // values (notes, usually) go under their name rather than beside it.
-export function TheirCopy({ owner, copy }: { owner: string; copy: CopyDetails }) {
+export function TheirCopy({
+  owner,
+  copy,
+  link = { label: 'View profile', href: `/u/${encodeURIComponent(owner)}` },
+}: {
+  owner: string
+  copy: CopyDetails
+  link?: { label: string; href: string }
+}) {
   return (
-    <Section title={`${owner}’s copy`} link={{ label: 'View profile', href: `/u/${encodeURIComponent(owner)}` }}>
+    <Section title={`${owner}’s copy`} link={link}>
       <List>
         {copy.rating ? (
           <Row label="Rating">

@@ -21,6 +21,7 @@ import { Button, buttonClass, IconButton, List, Notice, Screen, SearchField, Spi
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { isCurrent, useLibrary } from '../hooks/library'
+import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useSync } from '../hooks/sync'
 import { useFieldMatches } from '../hooks/useFields'
@@ -36,6 +37,7 @@ import {
   groupItems,
   parseQuery,
   saveSort,
+  saveWhose,
   serializeQuery,
   SORTS,
   sortItems,
@@ -58,6 +60,7 @@ import { GridTile, ListRow, LoadMore } from './collection/RecordTiles'
 import { ActiveFilters } from './collection/ActiveFilters'
 import { BulkBar } from './collection/BulkBar'
 import { PlayPicker } from './collection/PlayPicker'
+import { WhosePill } from './collection/WhosePill'
 
 type View = 'grid' | 'list'
 const VIEW_KEY = 'platter.libraryView'
@@ -72,10 +75,10 @@ export function Collection() {
   const sync = useSync()
   const search = useSearch()
   const [, navigate] = useLocation()
-  // the saved sort isn't in the URL, so picking one needs its own nudge to re-read the query
-  const [sortPicked, setSortPicked] = useState(0)
-  // sortPicked isn't read inside; it's listed so parseQuery runs again after the saved sort changes
-  const query = useMemo(() => parseQuery(search), [search, sortPicked])
+  // the saved sort and whose records show aren't in the URL, so picking one needs its own nudge to re-read the query
+  const [picked, setPicked] = useState(0)
+  // picked isn't read inside; it's listed so parseQuery runs again after a saved choice changes
+  const query = useMemo(() => parseQuery(search), [search, picked])
   const [text, setText] = useState(query.q)
   // a link can ask for the list, as Stats does for what was paid; otherwise the last one picked
   const [view, setView] = useState<View>(() => (new URLSearchParams(location.search).get('view') === 'list' ? 'list' : loadView()))
@@ -85,7 +88,16 @@ export function Collection() {
   const meta = useCollectionMeta()
 
   const library = useLibrary()
-  const items = library?.items
+  // yours, and your housemates' beside them. A crate is one of yours, so with one picked only yours count.
+  const { others, items: theirItems } = useHousehold()
+  const together = others.length > 0
+  const me = username.toLowerCase()
+  const asked = query.filters.folder !== undefined ? me : query.whose?.toLowerCase()
+  const whose = together && (asked === me || others.some((m) => m.username === asked)) ? asked : undefined
+  const items = useMemo(() => {
+    if (!library || !theirItems.length || whose === me) return library?.items
+    return whose ? theirItems.filter((i) => i.owner === whose) : [...library.items, ...theirItems]
+  }, [library, theirItems, whose, me])
 
   // a different list of records, so from its start
   const setQuery = (next: LibraryQuery) => {
@@ -121,7 +133,7 @@ export function Collection() {
   const paidField = matches ? fieldFor(matches, 'purchasePrice')?.id : undefined
   const basis = usePriceBasis()
   const sortCtx = useMemo<SortContext>(() => {
-    const byInstance = new Map(listened?.rows.map((r) => [r.item.instanceId, r]))
+    const byInstance = new Map(listened && [...listened.rows, ...listened.theirs].map((r) => [r.item.instanceId, r]))
     return {
       value: prices ? (i) => valueOf(prices.get(i.releaseId), mediaField ? i.fields[mediaField] : undefined, basis)?.amount : undefined,
       money: currency ? (n) => formatMoney(n, currency, { whole: true }) : undefined,
@@ -171,9 +183,17 @@ export function Collection() {
   )
   function sortBy(sort: SortKey, reversed: boolean) {
     saveSort(sort, reversed)
-    setSortPicked((n) => n + 1)
+    setPicked((n) => n + 1)
     setQuery({ ...query, sort, reversed })
   }
+  function showWhose(next?: string) {
+    saveWhose(next)
+    setPicked((n) => n + 1)
+    const { folder, ...rest } = query.filters
+    setQuery({ ...query, whose: next, filters: next === me ? query.filters : { ...rest, folder: undefined } })
+  }
+  // only your own can be changed, exported, or priced
+  const own = useMemo(() => (together ? filtered.filter((i) => !i.owner) : filtered), [filtered, together])
   // headings only help when groups are reasonably full; sparse ones just break up the grid
   const groups = useMemo(() => {
     const shown = filtered.slice(0, limit)
@@ -183,8 +203,16 @@ export function Collection() {
   }, [filtered, limit, query.sort, sortCtx])
   const facets = useMemo(
     () =>
-      items ? buildFacets(items, query, folders, fields, currency ? (n) => formatMoney(n, currency, { whole: true }) : undefined) : null,
-    [items, query, folders, fields, currency],
+      items
+        ? buildFacets(
+            items,
+            query,
+            whose && whose !== me ? [] : folders,
+            fields,
+            currency ? (n) => formatMoney(n, currency, { whole: true }) : undefined,
+          )
+        : null,
+    [items, query, folders, fields, currency, whose, me],
   )
 
   const fresh = isCurrent(library?.syncedAt)
@@ -209,7 +237,11 @@ export function Collection() {
   }
   const shuffle = () => filtered.length && setPicking(true)
   // what the picker is choosing from, when it's not the whole collection
-  const pickScope = onlyCrate ? crateName : searching ? plural(filtered.length, 'record') : undefined
+  const pickScope = onlyCrate
+    ? crateName
+    : searching
+      ? plural(filtered.length, 'record')
+      : whose && (whose === me ? 'your own records' : `${whose}’s records`)
 
   const exportCsv = useExportCollection()
 
@@ -234,6 +266,7 @@ export function Collection() {
           <SlidersHorizontal size={16} aria-hidden />
           Filters{nFilters ? ` · ${nFilters}` : ''}
         </button>
+        {together && <WhosePill me={me} others={others} whose={whose} onChange={showWhose} />}
         {items && (
           <span className="ml-auto text-sm text-stone-500 tabular-nums">
             {searching ? `${filtered.length} of ${items.length}` : items.length}
@@ -254,7 +287,7 @@ export function Collection() {
     })
 
   // only what's still in the collection, so the count drops as records are removed
-  const chosen = selected ? filtered.filter((i) => selected.has(i.instanceId)) : []
+  const chosen = selected ? own.filter((i) => selected.has(i.instanceId)) : []
   const chosenCount = chosen.length
 
   async function bulk(kind: 'remove' | 'move', folderId?: number, onProgress?: (d: number, t: number) => void) {
@@ -305,10 +338,10 @@ export function Collection() {
     <>
       <button
         type="button"
-        onClick={() => setSelected(new Set(chosenCount === filtered.length ? [] : filtered.map((i) => i.instanceId)))}
+        onClick={() => setSelected(new Set(chosenCount === own.length ? [] : own.map((i) => i.instanceId)))}
         className="rounded-lg px-2 py-1.5 text-sm font-medium"
       >
-        {chosenCount === filtered.length ? 'Select none' : 'Select all'}
+        {chosenCount === own.length ? 'Select none' : 'Select all'}
       </button>
       <button type="button" onClick={() => setSelected(null)} className="rounded-lg px-2 py-1.5 text-sm font-semibold">
         Done
@@ -316,11 +349,11 @@ export function Collection() {
     </>
   )
 
-  const exportLabel = searching ? `Export these ${filtered.length}` : 'Export collection'
+  const exportLabel = searching ? `Export these ${own.length}` : 'Export collection'
 
   // everything less frequent goes in the More menu; refresh has its own button on desktop
   const more = [
-    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(filtered), disabled: !filtered.length },
+    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(own), disabled: !own.length },
     { label: 'Print collection', icon: <Printer size={18} />, onSelect: () => navigate('/report') },
   ]
   const refresh = {
@@ -343,7 +376,7 @@ export function Collection() {
       <IconButton label="Wantlist" onClick={() => navigate('/wantlist')}>
         <Heart size={20} />
       </IconButton>
-      <IconButton label="Select records" onClick={() => setSelected(new Set())} disabled={!filtered.length}>
+      <IconButton label="Select records" onClick={() => setSelected(new Set())} disabled={!own.length}>
         <SquareCheckBig size={20} />
       </IconButton>
       <IconButton label="Refresh from Discogs" onClick={() => sync.refresh()} disabled={sync.running} className="hidden lg:block">
@@ -377,6 +410,8 @@ export function Collection() {
         <Button onClick={() => sync.refresh()}>Refresh now</Button>
       </div>
     )
+  } else if (!items.length && whose && whose !== me) {
+    body = <p className="py-16 text-center text-lg font-semibold">Nothing from {whose} yet</p>
   } else if (!items.length) {
     body = (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -419,7 +454,7 @@ export function Collection() {
     body = (
       <>
         <FieldNudge className="mb-4" />
-        {byValue && currency && prices && <PriceCoverage items={filtered} prices={prices} currency={currency} />}
+        {byValue && currency && prices && <PriceCoverage items={own} prices={prices} currency={currency} />}
         {groups.map((g) => (
           <section key={g.key} className="mb-6">
             {g.label && (
@@ -436,10 +471,12 @@ export function Collection() {
                     item={i}
                     note={noteOf(i)}
                     lentTo={lentTo(i)}
+                    owner={whose ? undefined : i.owner}
                     onPlay={() => quickPlay(i)}
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
                     onSelect={selected ? () => toggle(i.instanceId) : undefined}
+                    off={Boolean(selected && i.owner)}
                   />
                 ))}
               </ul>
@@ -452,10 +489,12 @@ export function Collection() {
                     note={noteOf(i)}
                     noteDetail={nowOf(i)}
                     lentTo={lentTo(i)}
+                    owner={whose ? undefined : i.owner}
                     onPlay={() => quickPlay(i)}
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
                     onSelect={selected ? () => toggle(i.instanceId) : undefined}
+                    off={Boolean(selected && i.owner)}
                   />
                 ))}
               </List>
@@ -476,7 +515,7 @@ export function Collection() {
       width="full"
       actions={actions}
       // its space is kept while records load, so they don't jump down when it shows
-      toolbar={(!items || (items.length > 0 && fresh)) && <div className={items ? '' : 'invisible'}>{toolbar}</div>}
+      toolbar={(!items || ((items.length > 0 || together) && fresh)) && <div className={items ? '' : 'invisible'}>{toolbar}</div>}
     >
       {body}
       {selected && chosenCount > 0 && (

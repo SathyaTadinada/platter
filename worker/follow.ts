@@ -5,6 +5,7 @@
 // Blocking takes them off your followers and stops them following or seeing a Followers profile. It
 // can't keep a Link only or Public profile from someone signed out, since nobody is checked there.
 
+import { partWays } from './household'
 import { SyncError, type DB } from './sync'
 
 export type Status = 'pending' | 'accepted'
@@ -18,7 +19,7 @@ const parseName = (x: unknown) => {
 }
 
 // Someone by their Discogs username, if their account is tied to Discogs
-async function idOf(db: DB, username: unknown): Promise<string | null> {
+export async function idOf(db: DB, username: unknown): Promise<string | null> {
   const r = await db
     .prepare('SELECT id FROM accounts WHERE name = ?1 AND discogs_id IS NOT NULL')
     .bind(parseName(username))
@@ -26,7 +27,7 @@ async function idOf(db: DB, username: unknown): Promise<string | null> {
   return r?.id ?? null
 }
 
-async function tied(db: DB, account: string) {
+export async function tied(db: DB, account: string) {
   const r = await db.prepare('SELECT discogs_id FROM accounts WHERE id = ?1').bind(account).first<{ discogs_id: number | null }>()
   if (r?.discogs_id == null) throw new SyncError(403, 'Log in with Discogs on this device first')
 }
@@ -123,6 +124,7 @@ export async function block(db: DB, me: string, username: unknown, now = Date.no
     db.prepare('INSERT INTO blocks (blocker, blocked, created_at) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING').bind(me, them, now),
     db.prepare('DELETE FROM follows WHERE (follower = ?1 AND followee = ?2) OR (follower = ?2 AND followee = ?1)').bind(me, them),
   ])
+  await partWays(db, me, them)
 }
 
 export async function unblock(db: DB, me: string, username: unknown) {

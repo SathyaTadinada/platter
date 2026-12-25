@@ -1,6 +1,7 @@
 import { Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { addWant, removeWant } from '../api/discogs/endpoints'
+import { useHouseholdNote } from '../components/HouseholdCopies'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { RecordRow, statList } from '../components/stats'
 import { toast } from '../components/Toaster'
@@ -22,6 +23,7 @@ export function Wantlist() {
   const currency = useCurrency()
   const prices = useFreshPrices(currency)
   const check = usePriceCheck()
+  const atHome = useHouseholdNote()
   const owned = useKept(
     'owned',
     async () => {
@@ -71,7 +73,11 @@ export function Wantlist() {
 
   const sorted = [...(wants ?? [])].sort((a, b) => (b.dateAdded ?? '').localeCompare(a.dateAdded ?? ''))
   const note = (w: WantItem) =>
-    owned?.releases.has(w.releaseId) ? 'You own this one' : owned?.masters.has(w.masterId) ? 'You own another pressing' : undefined
+    owned?.releases.has(w.releaseId)
+      ? 'You own this one'
+      : owned?.masters.has(w.masterId)
+        ? 'You own another pressing'
+        : atHome(w.releaseId, w.masterId)
 
   return (
     // loading and the empty state center on the whole page, like the other empty states

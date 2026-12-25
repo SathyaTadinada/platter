@@ -10,6 +10,7 @@ import { ShareSheet } from '../components/ShareSheet'
 import { Card, IconButton, Screen, Section, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { useCurrency } from '../hooks/prices'
+import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useFieldMatches } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
@@ -28,6 +29,7 @@ export function YourYear({ year: asked }: { year?: string }) {
   const [year, setYear] = useState(Number(asked) || thisYear)
   const { username } = useSignedIn()
   const currency = useCurrency()
+  const { items: theirs } = useHousehold()
   const matches = useFieldMatches()
   const [sharing, setSharing] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -39,8 +41,8 @@ export function YourYear({ year: asked }: { year?: string }) {
   const paid = matches ? fieldFor(matches, 'purchasePrice')?.id : undefined
   const date = matches ? fieldFor(matches, 'purchaseDate')?.id : undefined
   const r = useMemo(
-    () => (data ? yearReview(year, data.items, data.plays, data.lengths, { paid, date }) : undefined),
-    [data, year, paid, date],
+    () => (data ? yearReview(year, data.items, data.plays, data.lengths, { paid, date }, theirs) : undefined),
+    [data, year, paid, date, theirs],
   )
   const empty = !r || (!r.added.length && !r.plays)
   const card = useMemo(() => {

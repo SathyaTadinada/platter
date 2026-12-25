@@ -4,6 +4,7 @@ import { changesMiddleware } from './changes'
 import type { SearchResult } from '../api/discogs/types'
 import type { Metadata } from '../lib/metadata'
 import type { Play } from '../lib/plays'
+import type { CopyDetails } from '../lib/profile'
 import type { RecordLength } from '../lib/stylus'
 import type { PriceEntry, ValueSnapshot } from '../lib/value'
 
@@ -43,7 +44,10 @@ export type LibraryItem = OwnedItem & {
   originalThumb?: string
   originalYear?: number // when the album first came out, from its master; merged in when read (see masters.ts)
   originalDate?: string // the same, to the month or day when known
+  owner?: string // whose it is, for a housemate's record. Never set on your own.
 }
+// A record someone in your household shares, with the details of their copy they chose to show
+export type HousemateItem = Omit<LibraryItem, 'folderId' | 'rating' | 'fields'> & { owner: string; copy?: CopyDetails }
 export type WantItem = {
   releaseId: number
   masterId: number
@@ -136,6 +140,7 @@ export class PlatterDB extends Dexie {
   barcodes!: EntityTable<{ barcode: string; releaseIds: number[] }, 'barcode'>
   lengths!: EntityTable<RecordLength, 'releaseId'>
   outbox!: Table<OutboxEntry, [Kind, string]>
+  housemates!: Table<HousemateItem, [string, number]>
 
   constructor(name = 'platter') {
     super(name)
@@ -173,6 +178,8 @@ export class PlatterDB extends Dexie {
           .toCollection()
           .modify((q) => void (q.uid ??= newUid()))
       })
+    // what the people in your household share
+    this.version(11).stores({ housemates: '[owner+instanceId], owner, instanceId, releaseId, masterId' })
     this.use(captureMiddleware)
     this.use(changesMiddleware)
   }

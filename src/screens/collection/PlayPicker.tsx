@@ -6,6 +6,7 @@ import { Sheet } from '../../components/Sheet'
 import { Button } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
+import { recordHref } from '../../lib/household'
 import { yearOf } from '../../lib/library'
 import { useListening, useLogPlay } from '../../hooks/plays'
 import { pickToPlay } from '../../lib/plays'
@@ -21,7 +22,7 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   const [pickId, setPickId] = useState<number | null>(null)
 
   const ids = new Set(items.map((i) => i.instanceId))
-  const rows = listening?.rows.filter((r) => ids.has(r.item.instanceId)) ?? []
+  const rows = listening ? [...listening.rows, ...listening.theirs].filter((r) => ids.has(r.item.instanceId)) : []
   const next = () => {
     const r = pickToPlay(rows, offered)
     if (!r) return
@@ -49,7 +50,7 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   const about = pick && [
     yearOf(pick.item) || undefined,
     pick.item.format.split(', ').slice(0, 2).join(', '),
-    folders?.find((f) => f.id === pick.item.folderId && f.id !== 1)?.name,
+    pick.item.owner ?? folders?.find((f) => f.id === pick.item.folderId && f.id !== 1)?.name,
   ]
 
   return (
@@ -74,7 +75,7 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
         <div className="text-center">
           {/* the cover opens the record */}
           <Link
-            href={`/collection/${pick.item.instanceId}`}
+            href={recordHref(pick.item)}
             onClick={onClose}
             aria-label={`Open ${pick.item.title}`}
             className="relative mx-auto block w-full max-w-64"

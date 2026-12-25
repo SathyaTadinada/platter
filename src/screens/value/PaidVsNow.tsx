@@ -7,10 +7,8 @@ import { change, paidTotal, parseMoney } from '../../lib/value'
 import { RecordRow, statCard } from '../../components/stats'
 import { down, up, type Money, type Valued } from './shared'
 import { Delta } from './ValueChart'
+import { useSignedIn } from '../../hooks/session'
 import { plural } from '../../lib/format'
-
-// Collection, by what was paid, as a list with the amounts
-const EACH = '/?sort=paid&view=list'
 
 export function PaidVsNow({
   items,
@@ -26,6 +24,8 @@ export function PaidVsNow({
   money: Money
 }) {
   const paid = paidTotal(items, paidField)
+  // Collection, by what was paid, as a list with the amounts. Only yours, as here.
+  const each = `/?sort=paid&view=list&whose=${encodeURIComponent(useSignedIn().username)}`
   const [listing, setListing] = useState(false)
   if (fields !== 'ready')
     return (
@@ -83,7 +83,7 @@ export function PaidVsNow({
             <Delta {...change(spent, worth)} money={money} />
             {/* the bar opens the collection by what each record cost */}
             <Link
-              href={EACH}
+              href={each}
               aria-label="What you paid for each record"
               className="-mx-2 mt-2 block rounded-xl px-2 pt-0.5 pb-2 hover:bg-stone-50 dark:hover:bg-stone-800/50"
             >
@@ -105,7 +105,7 @@ export function PaidVsNow({
             )}
           </>
         ) : (
-          <Link href={EACH} className="-m-2 block rounded-xl p-2 hover:bg-stone-50 dark:hover:bg-stone-800/50">
+          <Link href={each} className="-m-2 block rounded-xl p-2 hover:bg-stone-50 dark:hover:bg-stone-800/50">
             <p className="text-2xl font-bold tabular-nums">{money(paid.total)}</p>
             <p className="text-sm text-stone-500">paid for {plural(paid.count, 'record')}</p>
           </Link>

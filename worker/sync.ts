@@ -5,6 +5,7 @@
 // of its own, and a device that's in can hand out a short pairing code to let another one in.
 
 import { categoryOf, parseOff, type Category } from './categories'
+import { forgetHousehold } from './household'
 
 // The parts of D1 used here, so tests can run the same code on SQLite
 export type Stmt = {
@@ -164,9 +165,10 @@ export async function leave(db: DB, device: string) {
     .run()
 }
 
-// Everything kept for the account: its rows, devices, codes, passkeys, profile, follows both ways, and
-// the account itself
+// Everything kept for the account: its rows, devices, codes, passkeys, profile, follows both ways, place in
+// a household, and the account itself
 export async function forget(db: DB, account: string) {
+  await forgetHousehold(db, account)
   await db.batch([
     db.prepare('DELETE FROM profile_rows WHERE account = ?1').bind(account),
     db.prepare('DELETE FROM follows WHERE follower = ?1 OR followee = ?1').bind(account),

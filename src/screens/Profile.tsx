@@ -16,6 +16,7 @@ import { rememberPage, rememberTitle, savedPage } from '../lib/nav'
 import { enqueueFromProfile, waitingInBatch } from '../lib/queue'
 import { CloudError, type ProfileHead } from '../lib/cloud'
 import { useCloud } from '../hooks/cloud'
+import { useHousehold } from '../hooks/household'
 import type { SortKey } from '../lib/library'
 import {
   arrangeShelf,
@@ -69,6 +70,7 @@ export function Profile({ username }: { username: string }) {
   const { api, reader, who } = useCloud()
   const [unfollowing, setUnfollowing] = useState(false)
   const [blocking, setBlocking] = useState(false)
+  const { others, refresh } = useHousehold()
   const [, navigate] = useLocation()
   // records picked to add to your own collection, by their row; null when not picking
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -339,12 +341,14 @@ export function Profile({ username }: { username: string }) {
             setBlocking(false)
             await attempt(async () => {
               await api!.block(head.username)
+              refresh().catch(() => {})
               back()
             })
           }}
           onCancel={() => setBlocking(false)}
         >
           They’ll stop following you and can’t follow you again.
+          {others.some((m) => m.username === head.username.toLowerCase()) && ' You’ll also leave the household you share.'}
         </ConfirmDialog>
       )}
 

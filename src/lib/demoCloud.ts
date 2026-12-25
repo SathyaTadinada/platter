@@ -1,6 +1,15 @@
 import type { Section, Sections, Who } from '../../worker/profile'
 import { db } from '../db/db'
-import { CloudError, type About, type CloudApi, type DeviceInfo, type PasskeyInfo, type ProfileReader } from './cloud'
+import {
+  CloudError,
+  type About,
+  type CloudApi,
+  type DeviceInfo,
+  type HouseholdRow,
+  type HouseholdState,
+  type PasskeyInfo,
+  type ProfileReader,
+} from './cloud'
 import { lastPlayed, localProfile } from './profile'
 
 const DEMO_USER = 'demo'
@@ -47,6 +56,24 @@ export function demoCloudApi(): CloudApi {
   let sections: Sections = { collection: 'public', wantlist: 'off', stats: 'off', year: 'off' }
   let who: Who = 'public'
   let details: string[] = []
+  // an invitation to try a household with. Accepting it brings in a housemate's records.
+  let home: HouseholdState = {
+    members: [],
+    sent: [],
+    invites: [{ id: 'sam', username: 'sam', picture: null, since: now - 2 * 86_400_000 }],
+    sharing: { details: [], hiddenCrates: [] },
+  }
+  let theirs: HouseholdRow[] = []
+  const housemate = (username: string, you: boolean, records: number) => ({
+    username,
+    picture: null,
+    joinedAt: you ? Date.now() : now - 2 * 86_400_000,
+    seq: records,
+    records,
+    publishedAt: Date.now(),
+    you,
+  })
+  const alone = () => home.members.length < 2 && !home.sent.length
   const pause = () => new Promise<void>((r) => setTimeout(r, 300))
   const nothing = async () => {
     await pause()
@@ -64,7 +91,16 @@ export function demoCloudApi(): CloudApi {
     setOff: async (off) => ({ off }),
     leave: nothing,
     forget: nothing,
-    account: async () => ({ name: 'demo', discogsId: 1, password, passkeys: passkeys.length, admin: false, badges: [], requests: 0 }),
+    account: async () => ({
+      name: 'demo',
+      discogsId: 1,
+      password,
+      passkeys: passkeys.length,
+      admin: false,
+      badges: [],
+      requests: 0,
+      invites: home.invites.length,
+    }),
     link: nothing,
     devices: async () => ({ devices }),
     renameDevice: async (id, name) => {
@@ -140,6 +176,46 @@ export function demoCloudApi(): CloudApi {
     unblock: nothing,
     follows: async () => ({ followers: [], following: [], requests: [], blocked: [] }),
     feed: async () => ({ items: [], more: false }),
+    household: async () => home,
+    householdRows: async (username, after) => ({ rows: username === DEMO_USER || after ? [] : theirs, seq: theirs.length, more: false }),
+    inviteHousemate: async (username) => {
+      await pause()
+      const members = home.members.length ? home.members : [housemate(DEMO_USER, true, await db.collection.count())]
+      const sent = home.sent.filter((s) => s.username !== username.toLowerCase())
+      home = { ...home, members, sent: [...sent, { username: username.toLowerCase(), since: Date.now() }] }
+      return {}
+    },
+    cancelInvite: async (username) => {
+      await pause()
+      home = { ...home, sent: home.sent.filter((s) => s.username !== username) }
+      if (alone()) home = { ...home, members: [] }
+      return {}
+    },
+    respondHousehold: async (id, accept) => {
+      await pause()
+      home = { ...home, invites: home.invites.filter((i) => i.id !== id) }
+      if (!accept) return {}
+      const { DEMO_HOUSEMATE, housemateRows } = await import('../demo/household')
+      theirs = housemateRows()
+      home = {
+        ...home,
+        members: [housemate(DEMO_HOUSEMATE, false, theirs.length), housemate(DEMO_USER, true, await db.collection.count())],
+        sent: [],
+      }
+      return {}
+    },
+    leaveHousehold: async () => {
+      await pause()
+      home = { ...home, members: [], sent: [] }
+      return {}
+    },
+    removeHousemate: nothing,
+    setSharing: async (sharing) => {
+      await pause()
+      home = { ...home, sharing }
+      return sharing
+    },
+    publishHousehold: async (rows) => ({ saved: rows.length }),
     members: async () => ({ members: [] }),
     setBadge: async () => ({ badges: [] }),
     clearWaysIn: nothing,

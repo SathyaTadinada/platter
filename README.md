@@ -27,7 +27,7 @@ No Discogs account? [The demo](https://platter.tadinada.com/?demo) has a sample 
 - **Value:** Discogs prices per record, value over time, paid vs. now, and charts you can rearrange.
 - **Listening:** log plays, see what you play most and what you haven't touched in a year, and optionally scrobble to ListenBrainz and Last.fm.
 - **Import and export:** Discogs CSVs in and out, plus a backup of everything Platter keeps locally.
-- **Platter account:** optional. Syncs your plays and settings between devices, and gives you a profile you can share and people to follow.
+- **Platter account:** optional. Syncs your plays and settings between devices, and gives you a profile you can share and people to follow. A household shows the records of the people you live with beside yours.
 
 ## How it works
 
@@ -40,6 +40,7 @@ The account lives in a Cloudflare D1 database:
 - **Sign-in:** your Discogs username and user ID, a hash of your password's proof (the password is stretched in the browser and never sent), passkeys' public keys, and each device's name, type, and when it was last seen. Device keys and pairing codes are stored as hashes.
 - **Synced data:** plays, value history, covers you picked, the Batch queue, settings, and album years, record lengths, and barcodes. ListenBrainz and Last.fm sign-ins are encrypted. Switching a category off deletes it from the server.
 - **Profile:** private until you change it. It holds what you choose to show (collection, wantlist, stats, bio, setup, links, location, pronouns), plus who you follow and block. Ratings and other fields of your copies only show if you pick them.
+- **Household:** off until you invite someone or join. The others in it see your records, except crates you hide, and only the details of your copies you pick. Leaving deletes them from the server.
 
 To confirm a new account or device belongs to your Discogs account, the Worker asks Discogs who you are through [Browser Run](https://developers.cloudflare.com/browser-rendering/), since Discogs blocks Cloudflare's own servers. That's the only time a personal access token reaches the server, and nothing from the check is kept but your username and user ID.
 
@@ -83,7 +84,7 @@ The `LASTFM_KEY` under `vars` is this site's. To scrobble to Last.fm from your c
 
 ### With Platter accounts
 
-Sync between devices, profiles, and following, for you and anyone using your copy. Accounts live on your server only, so they can't follow people on another copy. Do the steps above, but keep `browser` and set up the database instead of removing it:
+Sync between devices, profiles, following, and households, for you and anyone using your copy. Accounts live on your server only, so they can't follow people on another copy. Do the steps above, but keep `browser` and set up the database instead of removing it:
 
 1. `npx wrangler d1 create platter`, and put the `database_id` it prints in `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply platter --remote`, and again after updates that add migrations.

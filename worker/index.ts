@@ -19,6 +19,19 @@ import { clearAbout, clearWaysIn, deleteMember, members, requireAdmin, setBadge,
 import { createBadge, deleteBadge, editBadge, listBadges, moveBadge } from './badges'
 import { browserRun, confirm, parseLogin } from './confirm'
 import { block, feed, follow, lists as followLists, removeFollower, respond, unblock, unfollow, waiting as waitingFollows } from './follow'
+import {
+  cancelInvite,
+  invite as inviteHousemate,
+  invitesWaiting,
+  leave as leaveHousehold,
+  parseRows as parseHouseholdRows,
+  publish as publishToHousehold,
+  remove as removeHousemate,
+  respond as respondHousehold,
+  rows as householdRows,
+  setSharing,
+  state as householdState,
+} from './household'
 import { lastfmSig, validLastfmParams } from './lastfm'
 import { header, signParams } from './oauth'
 import {
@@ -254,6 +267,16 @@ const SYNC_ACTIONS = [
   'unblock',
   'follows',
   'feed',
+  // the household
+  'household',
+  'household-rows',
+  'household-invite',
+  'household-cancel',
+  'household-respond',
+  'household-leave',
+  'household-remove',
+  'household-sharing',
+  'household-publish',
   // admin only
   'admin-members',
   'admin-badge',
@@ -375,7 +398,7 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'account': {
         await nameDevice(db, input.device, about)
         const { id: _id, ...rest } = (await accountById(db, account))!
-        return ok({ ...rest, requests: await waitingFollows(db, account) })
+        return ok({ ...rest, requests: await waitingFollows(db, account), invites: await invitesWaiting(db, account) })
       }
       case 'link':
         return await done(link(db, account, await confirmed(input.login)))
@@ -439,6 +462,25 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return ok(await followLists(db, account))
       case 'feed':
         return ok(await feed(db, account, input.after))
+
+      case 'household':
+        return ok(await householdState(db, account))
+      case 'household-rows':
+        return ok(await householdRows(db, account, input.username, input.after))
+      case 'household-invite':
+        return await done(inviteHousemate(db, account, input.username))
+      case 'household-cancel':
+        return await done(cancelInvite(db, account, input.username))
+      case 'household-respond':
+        return await done(respondHousehold(db, account, input.id, input.accept === true))
+      case 'household-leave':
+        return await done(leaveHousehold(db, account))
+      case 'household-remove':
+        return await done(removeHousemate(db, account, input.username))
+      case 'household-sharing':
+        return ok(await setSharing(db, account, input.sharing))
+      case 'household-publish':
+        return ok(await publishToHousehold(db, account, parseHouseholdRows(input.rows), { picture: input.picture }))
 
       case 'admin-members':
         return ok({ members: await members(db) })

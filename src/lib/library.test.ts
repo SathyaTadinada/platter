@@ -12,6 +12,7 @@ import {
   joinArtists,
   parseQuery,
   saveSort,
+  saveWhose,
   serializeQuery,
   parseSort,
   sortItems,
@@ -269,6 +270,17 @@ describe('query in the URL', () => {
     saveSort('year', true)
     expect(parseQuery('')).toMatchObject({ sort: 'year', reversed: true })
     localStorage.clear()
+  })
+
+  it('remembers whose records show, and keeps a link to someone else’s', () => {
+    expect(parseQuery('').whose).toBeUndefined()
+    expect(serializeQuery(parseQuery('whose=sam'))).toBe('whose=sam')
+    saveWhose('me')
+    expect(parseQuery('').whose).toBe('me')
+    expect(serializeQuery(parseQuery(''))).toBe('')
+    // everyone's, over the saved choice
+    expect(parseQuery(serializeQuery(q())).whose).toBeUndefined()
+    saveWhose()
   })
 })
 

@@ -5,6 +5,7 @@ import { deleteInstance, editInstance, getRelease, removeWant, setFieldValue } f
 import type { CollectionField } from '../api/discogs/types'
 import { CopyDetails } from '../components/CopyDetails'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { HouseholdCopies } from '../components/HouseholdCopies'
 import { MarketPrice } from '../components/MarketPrice'
 import { PlayButton } from '../components/PlayButton'
 import { RecordLayout, YourCopies } from '../components/RecordLayout'
@@ -240,6 +241,7 @@ export function Record({ id }: { id: string }) {
           releaseId={item.releaseId}
           same="Another copy of this pressing"
         />
+        <HouseholdCopies releaseId={item.releaseId} masterId={item.masterId} />
       </RecordLayout>
       {confirmRemove && (
         <ConfirmDialog

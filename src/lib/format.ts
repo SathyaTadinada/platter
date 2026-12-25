@@ -90,3 +90,7 @@ export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word
 
 // "2.5" under 10 hours, "14" or "1,032" above
 export const hoursText = (h: number) => (h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString())
+
+// "A", "A and B", "A, B, and C"
+export const andList = (names: string[]) =>
+  names.length > 2 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : names.join(' and ')

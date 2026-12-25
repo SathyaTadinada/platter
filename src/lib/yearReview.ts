@@ -50,6 +50,7 @@ export function yearReview(
   plays: Pick<Play, 'instanceId' | 'releaseId' | 'at'>[],
   lengths: Map<number, Pick<RecordLength, 'seconds' | 'estimated'>>,
   fields: { paid?: number; date?: number } = {},
+  theirs: LibraryItem[] = [], // housemates' records, which only count when they're played
 ): YearReview {
   const y = String(year)
   const months = new Date(year, 11, 1)
@@ -75,7 +76,7 @@ export function yearReview(
     if (from && from < (oldest?.year ?? Infinity)) oldest = { item: i, year: from }
   }
 
-  const byId = new Map(items.map((i) => [i.instanceId, i]))
+  const byId = new Map([...theirs, ...items].map((i) => [i.instanceId, i]))
   const inYear = plays.filter((p) => localDate(p.at).startsWith(y))
   const use = stylusUse(inYear, lengths)
   const records = new Map<number, number>()

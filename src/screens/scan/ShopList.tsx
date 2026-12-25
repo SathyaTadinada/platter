@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
 import { searchReleases } from '../../api/discogs/endpoints'
 import { searchMbBarcode } from '../../api/musicbrainz'
+import { useHousehold } from '../../hooks/household'
 import { Cover, DiscogsCredit } from '../../components/ReleaseCardView'
 import { db } from '../../db/db'
 import { useCurrency, usePrice } from '../../hooks/prices'
@@ -11,6 +12,7 @@ import { useSignedIn } from '../../hooks/session'
 import { useAsync } from '../../hooks/useAsync'
 import { formatBarcodeInput } from '../../lib/barcode'
 import { toCard } from '../../lib/format'
+import { householdNote } from '../../lib/household'
 import { lookupBarcode } from '../../lib/lookup'
 import { still } from '../../lib/motion'
 import { shopCheck, type Scanned } from '../../lib/shop'
@@ -72,6 +74,11 @@ function ShopRow({ barcode }: { barcode: string }) {
     const [owned, wants] = await Promise.all([db.collection.toArray(), db.wants.toArray()])
     return shopCheck(exact, owned, wants)
   }, [lookup.data])
+  // any pressing with this barcode counts, as it does for yours
+  const { owners } = useHousehold()
+  const found = exact.map((r) => owners(r.id, r.master_id))
+  const [same, pressing] = [[...new Set(found.flatMap((f) => f.same))], [...new Set(found.flatMap((f) => f.pressing))]]
+  const atHome = householdNote({ same, pressing: pressing.filter((o) => !same.includes(o)) })
   // of several pressings, the one you have says best what this is
   const shown = exact.find((r) => r.id === check?.owned?.releaseId) ?? exact[0]
   const card = shown && toCard(shown)
@@ -144,6 +151,7 @@ function ShopRow({ barcode }: { barcode: string }) {
                   Not in your collection
                 </span>
               )}
+              {atHome && <span className={`${badge} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`}>{atHome}</span>}
               {check.wanted && (
                 <span className={`${badge} bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200`}>
                   On your wantlist

@@ -49,7 +49,7 @@ type CopyField = [name: string, value: string, role?: FieldKey]
 // Which details go up: 'rating' and field ids, and the fields in the order they show, with any role
 export type CopyChoice = { details: string[]; fields: { id: number; name: string; role?: FieldKey }[] }
 
-function copyOf(r: LibraryItem, choice?: CopyChoice): CopyDetails | undefined {
+export function copyOf(r: LibraryItem, choice?: CopyChoice): CopyDetails | undefined {
   if (!choice?.details.length) return undefined
   const copy: CopyDetails = {}
   if (choice.details.includes('rating') && r.rating) copy.rating = r.rating
@@ -227,7 +227,7 @@ async function fingerprint(rows: { key: string; value: string }[]): Promise<stri
 }
 
 // A row's fingerprint, to tell whether it changed: quick rather than secure (cyrb53)
-function rowMark(value: string): string {
+export function rowMark(value: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < value.length; i++) {
@@ -386,9 +386,12 @@ export function copyable(copy: CopyDetails | undefined, mine: CollectionField[],
 
 // The record they last logged a play of, for a profile that shows it
 export async function lastPlayed(): Promise<{ item: ProfileBrief; at: number } | undefined> {
-  const play = await db.plays.orderBy('at').last()
-  const item = play && (await db.collection.get(play.instanceId))
-  return play && item ? { item: brief(item), at: play.at } : undefined
+  // of their own records: a play can be of a housemate's, or of one that's since been removed
+  for (const play of await db.plays.orderBy('at').reverse().limit(50).toArray()) {
+    const item = await db.collection.get(play.instanceId)
+    if (item) return { item: brief(item), at: play.at }
+  }
+  return undefined
 }
 
 // A setup's slots in the order they show, as worker/profile has them

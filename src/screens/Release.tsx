@@ -1,15 +1,18 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, Heart, Plus } from 'lucide-react'
+import { Check, Heart, House, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { addWant, getOwnedInstances, getRelease, removeWant } from '../api/discogs/endpoints'
 import { AddForm, type Added } from '../components/AddForm'
+import { HouseholdCopies } from '../components/HouseholdCopies'
 import { MarketPrice } from '../components/MarketPrice'
+import { PlayButton } from '../components/PlayButton'
 import { RecordLayout, YourCopies } from '../components/RecordLayout'
 import { ShareButton } from '../components/ShareButton'
 import { toast } from '../components/Toaster'
 import { IconButton, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
+import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { cleanLabel, discogsUrl, sentences } from '../lib/format'
@@ -24,13 +27,19 @@ export function Release({ id }: { id: string }) {
   const release = useAsync(() => getRelease(client, releaseId, { photos: true }), [client, releaseId])
   const [wantBusy, setWantBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const their = useTheirCopy(Number(id))
+  const published = useTheirCopy(Number(id))
   const [, navigate] = useLocation()
   const search = new URLSearchParams(useSearch())
   const fromScan = search.has('scan')
   // looking through someone's records isn't the same as adding them, so from a profile the form is
   // a tap away in a sheet, the same as adding several of theirs
   const fromProfile = search.has('from')
+  // a housemate's, opened from Collection. What they share is here already, so it shows at once.
+  const { items: theirItems } = useHousehold()
+  const home = search.get('home')
+  const copyId = Number(search.get('copy'))
+  const theirs = home ? theirItems.find((i) => i.owner === home && i.instanceId === copyId && i.releaseId === releaseId) : undefined
+  const shared = useLiveQuery(async () => (home && copyId ? (await db.housemates.get([home, copyId]))?.copy : undefined), [home, copyId])
   const [adding, setAdding] = useState(false)
 
   const r = release.data
@@ -75,14 +84,18 @@ export function Release({ id }: { id: string }) {
     }
   }
 
-  if (release.loading && !r) {
+  const their = theirs && shared ? { owner: theirs.owner!, copy: shared } : published
+  // looking at someone's copy, rather than for a record to add
+  const someones = fromProfile || Boolean(theirs)
+
+  if (release.loading && !r && !theirs) {
     return (
       <Screen title="" back={back} width="full">
         <Spinner />
       </Screen>
     )
   }
-  if (!r) {
+  if (!r && !theirs) {
     return (
       <Screen title="Release" back={back}>
         <Notice tone="error">{release.error?.message ?? 'Couldn’t load this release.'}</Notice>
@@ -90,15 +103,19 @@ export function Release({ id }: { id: string }) {
     )
   }
 
-  const item = { cover: r.images?.[0]?.uri, thumb: r.images?.[0]?.uri150 ?? r.thumb }
-  const label = r.labels?.[0]
-  const digital = (r.formats ?? []).length > 0 && r.formats.every((f) => f.name === 'File')
-  const where = [r.country, r.released?.slice(0, 4) || r.year || null].filter(Boolean).join(' · ')
-  const format = r.formats
+  const item = theirs ?? { cover: r!.images?.[0]?.uri, thumb: r!.images?.[0]?.uri150 ?? r!.thumb }
+  const title = r?.title ?? theirs!.title
+  const artist = r ? joinArtists(r.artists) : theirs!.artist
+  const url = discogsUrl(r?.uri ?? `/release/${releaseId}`)
+  const label = r ? r.labels?.[0] && { ...r.labels[0], name: cleanLabel(r.labels[0].name) } : { name: theirs!.label, catno: theirs!.catno }
+  const digital = (r?.formats ?? []).length > 0 && r!.formats.every((f) => f.name === 'File')
+  const where = [r?.country, r?.released?.slice(0, 4) || r?.year || theirs?.year || null].filter(Boolean).join(' · ')
+  const formats = r?.formats
     ?.map((f) =>
       [f.qty && Number(f.qty) > 1 ? `${f.qty}× ${f.name}` : f.name, ...(f.descriptions ?? []), f.text].filter(Boolean).join(', '),
     )
     .join(' + ')
+  const format = formats ?? theirs?.format
 
   // once it's yours, this becomes your record's own page, in place
   function added(a: Added) {
@@ -112,7 +129,7 @@ export function Release({ id }: { id: string }) {
 
   return (
     <Screen
-      title={r.title}
+      title={title}
       back={back}
       width="wide"
       backdrop={item.cover ?? item.thumb}
@@ -121,68 +138,81 @@ export function Release({ id }: { id: string }) {
           <IconButton
             label={own?.wanted ? 'Remove from wantlist' : 'Add to wantlist'}
             aria-pressed={own?.wanted}
-            disabled={wantBusy}
+            disabled={wantBusy || !r}
             onClick={toggleWant}
           >
             <Heart size={20} className={own?.wanted ? 'fill-current text-red-500' : ''} />
           </IconButton>
-          <ShareButton url={discogsUrl(r.uri)} title={`${joinArtists(r.artists)} – ${r.title}`} />
+          <ShareButton url={url} title={`${artist} – ${title}`} />
         </>
       }
     >
       <RecordLayout
         releaseId={releaseId}
         release={r}
+        loading={release.loading}
         cover={item}
-        title={r.title}
-        artist={joinArtists(r.artists)}
-        details={[label && [cleanLabel(label.name), label.catno !== 'none' && label.catno].filter(Boolean).join(' · '), where, format]}
-        tags={[...(r.genres ?? []), ...(r.styles ?? [])].map((g) => ({ label: g }))}
+        title={title}
+        artist={artist}
+        details={[label && [label.name, label.catno !== 'none' && label.catno].filter(Boolean).join(' · '), where, format]}
+        tags={[...((r ?? theirs!).genres ?? []), ...((r ?? theirs!).styles ?? [])].map((g) => ({ label: g }))}
         extra={
-          (copyCount > 0 || fromProfile) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {copyCount > 0 && (
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
-                  <Check size={16} aria-hidden />
-                  {copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}
-                </p>
-              )}
-              {/* there when wanted, beside the record, rather than a form in the way of their copy */}
-              {fromProfile && (
-                <button
-                  type="button"
-                  onClick={() => setAdding(true)}
-                  // stands out from the tags and listen links around it, unless you already have the record
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
-                    copyCount
-                      ? 'bg-stone-900/5 hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15'
-                      : 'bg-stone-900 text-white hover:opacity-90 active:opacity-80 dark:bg-accent dark:text-accent-fg'
-                  }`}
-                >
-                  <Plus size={16} aria-hidden />
-                  {copyCount ? 'Add another copy' : 'Add to my collection'}
-                </button>
-              )}
-            </div>
-          )
+          <>
+            {(copyCount > 0 || someones) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {theirs && (
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
+                    <House size={16} aria-hidden />
+                    {theirs.owner} has this
+                  </p>
+                )}
+                {copyCount > 0 && (
+                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
+                    <Check size={16} aria-hidden />
+                    {copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}
+                  </p>
+                )}
+                {/* there when wanted, beside the record, rather than a form in the way of their copy */}
+                {someones && r && (
+                  <button
+                    type="button"
+                    onClick={() => setAdding(true)}
+                    // stands out from the tags and listen links around it, unless you already have the record or can play it at home
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
+                      copyCount || theirs
+                        ? 'bg-stone-900/5 hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15'
+                        : 'bg-stone-900 text-white hover:opacity-90 active:opacity-80 dark:bg-accent dark:text-accent-fg'
+                    }`}
+                  >
+                    <Plus size={16} aria-hidden />
+                    {copyCount ? 'Add another copy' : 'Add to my collection'}
+                  </button>
+                )}
+              </div>
+            )}
+            {theirs && <PlayButton item={theirs} tracklist={r?.tracklist} />}
+          </>
         }
         error={error}
-        url={discogsUrl(r.uri)}
+        url={url}
       >
         {/* opened from someone's profile, their copy first */}
-        {their && <TheirCopy owner={their.owner} copy={their.copy} />}
+        {their && (
+          <TheirCopy {...their} link={theirs && { label: 'All their records', href: `/?whose=${encodeURIComponent(their.owner)}` }} />
+        )}
         <YourCopies
           title="In your collection"
           items={[...(own?.copies ?? []), ...(own?.pressings ?? [])]}
           releaseId={releaseId}
           same="This pressing"
         />
-        {!fromProfile && (
+        <HouseholdCopies releaseId={releaseId} masterId={r?.master_id ?? theirs?.masterId} except={theirs?.instanceId} />
+        {!someones && r && (
           <Section title={copyCount ? 'Add another copy' : 'Add to your collection'}>
             <AddForm release={r} onAdded={added} />
           </Section>
         )}
-        {adding && (
+        {adding && r && (
           <AddForm
             release={r}
             onAdded={added}

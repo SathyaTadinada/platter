@@ -16,6 +16,7 @@ import {
   type PlayFields,
 } from '../lib/plays'
 import { sidesLabel } from '../lib/sides'
+import { useHousehold } from './household'
 import { useSignedIn } from './session'
 import { useFieldMatches, useFieldState } from './useFields'
 
@@ -82,9 +83,11 @@ export function useLogPlay() {
   return { log, busy }
 }
 
+// Plays of what's in your collection, and (theirs) of your housemates' records, by the plays logged here
 export function useListening() {
   const ids = usePlayFields()
-  return useKept(
+  const { items: theirItems } = useHousehold()
+  const mine = useKept(
     `listening ${ids?.count} ${ids?.last}`,
     async () => {
       const [items, plays] = await Promise.all([db.collection.toArray(), db.plays.toArray()])
@@ -92,4 +95,5 @@ export function useListening() {
     },
     [ids?.count, ids?.last],
   )
+  return useMemo(() => mine && { ...mine, theirs: listening(theirItems, mine.plays, {}) }, [mine, theirItems])
 }

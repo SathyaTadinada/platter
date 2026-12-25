@@ -29,7 +29,7 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <Cloud size={20} />,
     title: 'Platter account',
-    text: 'An account stores your plays, value history, covers, batch, and settings on Platter’s server so they sync between devices. It also lets you share a profile. To get back in, log in with Discogs.',
+    text: 'An account stores your plays, value history, covers, batch, and settings on Platter’s server so they sync between devices. It also lets you share a profile, and your records with your household. To get back in, log in with Discogs.',
   },
   {
     icon: <Plug size={20} />,

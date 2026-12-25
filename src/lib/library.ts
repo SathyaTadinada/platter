@@ -179,7 +179,8 @@ export type Filters = {
   fields: Record<number, string>
 }
 
-export type LibraryQuery = { q: string; sort: SortKey; reversed: boolean; filters: Filters }
+// whose: one person's records, by username, when a household shares them. Everyone's without it.
+export type LibraryQuery = { q: string; sort: SortKey; reversed: boolean; filters: Filters; whose?: string }
 
 // the filters with one value each, as opposed to custom fields
 const FILTER_KEYS = ['folder', 'format', 'tag', 'genre', 'style', 'decade', 'rating'] as const
@@ -201,6 +202,11 @@ const SORT_KEY = 'platter.sort'
 const savedSort = () => parseSort(readPref(SORT_KEY)) ?? { sort: 'added' as SortKey, reversed: false }
 export const saveSort = (sort: SortKey, reversed: boolean) => writePref(SORT_KEY, sortParam(sort, reversed))
 
+// So does whose records show
+const WHOSE_KEY = 'platter.whose'
+const savedWhose = () => readPref(WHOSE_KEY) ?? ''
+export const saveWhose = (whose = '') => writePref(WHOSE_KEY, whose)
+
 export function parseQuery(search: string): LibraryQuery {
   const p = new URLSearchParams(search)
   const num = (k: string) => (p.get(k) ? Number(p.get(k)) : undefined)
@@ -209,6 +215,7 @@ export function parseQuery(search: string): LibraryQuery {
   const { sort, reversed } = parseSort(p.get('sort')) ?? savedSort()
   return {
     q: p.get('q') ?? '',
+    whose: (p.get('whose') ?? savedWhose()) || undefined,
     sort,
     reversed,
     filters: {
@@ -229,6 +236,7 @@ export function serializeQuery(q: LibraryQuery): string {
   if (q.q) p.set('q', q.q)
   const saved = savedSort()
   if (q.sort !== saved.sort || q.reversed !== saved.reversed) p.set('sort', sortParam(q.sort, q.reversed))
+  if ((q.whose ?? '') !== savedWhose()) p.set('whose', q.whose ?? '')
   const f = q.filters
   for (const k of FILTER_KEYS) if (f[k] !== undefined && f[k] !== '') p.set(k, String(f[k]))
   for (const [id, v] of Object.entries(f.fields)) p.set(`f.${id}`, v)
@@ -515,8 +523,8 @@ export function facets(
     count: without('rating').filter((i) => i.rating >= n).length,
   }))
 
-  // every crate, even empty ones, so any of them can be picked
-  const inCrate = new Map(count(without('folder').map((i) => [String(i.folderId)])).map((o) => [o.value, o.count]))
+  // every crate, even empty ones, so any of them can be picked. A housemate's crates aren't yours.
+  const inCrate = new Map(count(without('folder').map((i) => (i.owner ? [] : [String(i.folderId)]))).map((o) => [o.value, o.count]))
   const folder = [...new Set([...folders.map((f) => String(f.id)), ...inCrate.keys()])]
     .map((id) => ({ value: id, label: folderName.get(id) ?? 'Crate', count: inCrate.get(id) ?? 0 }))
     .sort((a, b) => b.count - a.count || byText(a.label, b.label))

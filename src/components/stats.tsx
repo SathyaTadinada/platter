@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import type { LibraryItem } from '../db/db'
+import { recordHref } from '../lib/household'
 import { shown, type LayoutStore } from '../lib/statsLayout'
 import type { MonthTotal } from '../lib/value'
 import { Cover } from './Cover'
@@ -13,7 +14,7 @@ export const statCard = 'rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-ston
 export const statList = `divide-y divide-stone-200 overflow-clip dark:divide-stone-800 ${statCard}`
 export const pct = (n: number, of: number) => `${of > 0 ? Math.max(2, (n / of) * 100) : 0}%`
 
-type RowItem = Pick<LibraryItem, 'instanceId' | 'title' | 'artist' | 'cover' | 'thumb'>
+type RowItem = Pick<LibraryItem, 'instanceId' | 'title' | 'artist' | 'cover' | 'thumb' | 'owner'> & { releaseId?: number }
 
 // A record with cover, title, and artist; opens the record unless given somewhere else to go
 export function RecordRow({
@@ -45,7 +46,7 @@ export function RecordRow({
       {inner}
     </button>
   ) : (
-    <Link href={href ?? `/collection/${item.instanceId}`} className={className}>
+    <Link href={href ?? recordHref(item)} className={className}>
       {inner}
     </Link>
   )

@@ -1,17 +1,20 @@
 import type { ReleaseCard } from '../lib/format'
 import type { Ownership } from '../lib/ownership'
 import { Cover as RecordCover } from './Cover'
+import { useHouseholdNote } from './HouseholdCopies'
 
 export function Cover({ src, size = 'size-20' }: { src?: string; size?: string }) {
   return <RecordCover item={{ thumb: src }} small className={`${size} shrink-0 rounded-lg`} />
 }
 
-function Badges({ own }: { own?: Ownership }) {
+function Badges({ card, own }: { card: ReleaseCard; own?: Ownership }) {
+  const atHome = useHouseholdNote()(card.id, card.masterId)
   if (!own) return null
   const badges: [string, string][] = []
   if (own.exactCopies) badges.push(['You own this', 'bg-accent-100 text-accent-700 dark:bg-accent/20 dark:text-accent'])
   else if (own.otherPressings)
     badges.push(['You own another pressing', 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300'])
+  if (atHome) badges.push([atHome, 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300'])
   if (own.inWantlist) badges.push(['On your wantlist', 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200'])
   if (!badges.length) return null
   return (
@@ -65,7 +68,7 @@ export function ReleaseCardView({
         <Cover src={card.thumb} />
         <div className="min-w-0 flex-1">
           <ReleaseSummary card={card} />
-          <Badges own={own} />
+          <Badges card={card} own={own} />
           {extra}
         </div>
       </button>

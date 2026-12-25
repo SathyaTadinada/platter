@@ -252,7 +252,7 @@ export async function setAbout(db: DB, account: string, input: unknown, now = Da
 // collection; the server only keeps the choice, so every device sends the same.
 const MAX_DETAILS = 40
 
-function parseDetails(x: unknown): string[] {
+export function parseDetails(x: unknown): string[] {
   if (!Array.isArray(x) || x.length > MAX_DETAILS) throw new SyncError(400, 'Bad details')
   if (!x.every((d) => typeof d === 'string' && (d === 'rating' || /^\d{1,9}$/.test(d)))) throw new SyncError(400, 'Bad details')
   return [...new Set(x as string[])]

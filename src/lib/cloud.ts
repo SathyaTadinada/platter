@@ -4,6 +4,7 @@ import type { DeviceInfo } from '../../worker/account'
 import type { Member } from '../../worker/admin'
 import type { Login } from '../../worker/confirm'
 import type { Person } from '../../worker/follow'
+import type { HouseholdRow, HouseholdState, Sharing } from '../../worker/household'
 import type { PasskeyInfo } from '../../worker/passkeys'
 import type { About, Found, ProfileHead, ProfileRow, Sections, Section, Who } from '../../worker/profile'
 import { quiet, setCapture, SPECS, SYNCED_SETTINGS, type Kind } from '../db/capture'
@@ -29,6 +30,7 @@ export type { DeviceInfo } from '../../worker/account'
 export type { Member } from '../../worker/admin'
 export type { Login } from '../../worker/confirm'
 export type { Person } from '../../worker/follow'
+export type { HouseholdRow, HouseholdState, Housemate, Sharing } from '../../worker/household'
 export type { PasskeyInfo } from '../../worker/passkeys'
 export type { About, Found, Pinned, ProfileHead, ProfileRow, SetupSlot } from '../../worker/profile'
 export type { Badge } from '../../worker/badges'
@@ -118,6 +120,7 @@ export type AccountInfo = {
   admin: boolean
   badges: string[]
   requests: number // waiting to follow you
+  invites: number // to a household
 }
 type Challenge<T> = { id: string; options: T }
 export type Follows = { followers: Person[]; following: Person[]; requests: Person[]; blocked: Person[] }
@@ -215,6 +218,15 @@ export type CloudApi = ProfileReader & {
   unblock(username: string): Promise<unknown>
   follows(): Promise<Follows>
   feed(after?: string): Promise<{ items: { username: string; key: string; value: string }[]; more: boolean }>
+  household(): Promise<HouseholdState>
+  householdRows(username: string, after: number): Promise<{ rows: HouseholdRow[]; seq: number; more: boolean }>
+  inviteHousemate(username: string): Promise<unknown>
+  cancelInvite(username: string): Promise<unknown>
+  respondHousehold(id: string, accept: boolean): Promise<unknown>
+  leaveHousehold(): Promise<unknown>
+  removeHousemate(username: string): Promise<unknown>
+  setSharing(sharing: Sharing): Promise<Sharing>
+  publishHousehold(rows: HouseholdRow[], picture?: string): Promise<{ saved: number }>
   members(): Promise<{ members: Member[] }>
   setBadge(member: string, badge: string, on: boolean): Promise<{ badges: string[] }>
   clearWaysIn(member: string): Promise<unknown>
@@ -265,6 +277,15 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     unblock: (username) => c('unblock', { username }),
     follows: () => c('follows'),
     feed: (after) => c('feed', { after }),
+    household: () => c('household'),
+    householdRows: (username, after) => c('household-rows', { username, after }),
+    inviteHousemate: (username) => c('household-invite', { username }),
+    cancelInvite: (username) => c('household-cancel', { username }),
+    respondHousehold: (id, accept) => c('household-respond', { id, accept }),
+    leaveHousehold: () => c('household-leave'),
+    removeHousemate: (username) => c('household-remove', { username }),
+    setSharing: (sharing) => c('household-sharing', { sharing }),
+    publishHousehold: (rows, picture) => c('household-publish', { rows, picture }),
     members: () => c('admin-members'),
     setBadge: (member, badge, on) => c('admin-badge', { member, badge, on }),
     clearWaysIn: (member) => c('admin-clear', { member }),

@@ -1,6 +1,7 @@
 import {
   Fingerprint,
   Headphones,
+  House,
   Image,
   KeyRound,
   Layers,
@@ -21,8 +22,10 @@ import { Sheet } from '../components/Sheet'
 import { toast } from '../components/Toaster'
 import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Switch } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
+import { useHousehold } from '../hooks/household'
 import { useEdits } from '../hooks/useEdits'
 import { addPasskey, passkeysHere, type AccountInfo, type DeviceInfo, type PasskeyInfo } from '../lib/cloud'
+import { andList, plural } from '../lib/format'
 import { timeAgo } from '../lib/time'
 import { ChangePassword } from './account/ChangePassword'
 import { Device } from './account/Device'
@@ -71,6 +74,25 @@ function useAccountData() {
     reload().catch(() => {})
   }, [reload])
   return { account, devices, passkeys, reload }
+}
+
+// The way to the household, and who's in it or asking
+function HouseholdRow() {
+  const { state, others } = useHousehold()
+  const value = state?.invites.length
+    ? plural(state.invites.length, 'invitation')
+    : others.length
+      ? andList(others.map((m) => m.username))
+      : state?.sent.length
+        ? 'Invited'
+        : undefined
+  return (
+    <Section>
+      <List>
+        <Row icon={<House size={20} />} label="Household" value={value} href="/account/household" />
+      </List>
+    </Section>
+  )
 }
 
 function SignedIn() {
@@ -202,6 +224,7 @@ function SignedIn() {
         {/* left: what the profile shows, and what this device syncs. Right, sign-in: the ways in and the
             devices that are in */}
         <div>
+          <HouseholdRow />
           <ProfileShows onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
           <Section title="Sync">
             <List>

@@ -24,8 +24,10 @@ export function ListeningStats() {
   const [picking, setPicking] = useState(false)
   if (!data) return <Spinner />
 
-  const { rows, plays } = data
+  const { rows, theirs, plays } = data
   const stats = listeningStats(rows)
+  // what you've played of your housemates' records too
+  const all = listeningStats([...rows, ...theirs])
   const months = byMonth(
     plays.map((p) => ({ date: localDate(p.at), amount: 1 })),
     12,
@@ -44,7 +46,7 @@ export function ListeningStats() {
     </Notice>
   )
 
-  if (!stats.recent.length && !stats.mostPlayed.length) {
+  if (!all.recent.length && !all.mostPlayed.length) {
     return (
       <div className="max-w-xl space-y-4">
         {nudge}
@@ -78,13 +80,13 @@ export function ListeningStats() {
     ),
     most: (
       <Section title="Most played">
-        <RecordList rows={stats.mostPlayed.slice(0, TOP).map((r) => ({ item: r.item, right: plural(r.count, 'play') }))} />
+        <RecordList rows={all.mostPlayed.slice(0, TOP).map((r) => ({ item: r.item, right: plural(r.count, 'play') }))} />
       </Section>
     ),
     stylus: <Stylus />,
     recent: (
       <Section title="Recently played">
-        <RecordList rows={stats.recent.slice(0, TOP).map((r) => ({ item: r.item, right: dayAgo(r.last!) }))} />
+        <RecordList rows={all.recent.slice(0, TOP).map((r) => ({ item: r.item, right: dayAgo(r.last!) }))} />
       </Section>
     ),
     dusty: forgotten.length > 0 && (

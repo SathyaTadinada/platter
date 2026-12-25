@@ -192,7 +192,8 @@ export async function logPlay(
   now = Date.now(),
   sides?: PlayedSides,
 ) {
-  const values = nextPlayValues(item, ids, now)
+  // a housemate's record: the play is yours, and their collection isn't touched
+  const values = item.owner ? {} : nextPlayValues(item, ids, now)
   const [lb, fm] = await Promise.all([getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY), getSetting<LastfmSettings>(LASTFM_SETTING)])
   const play: Play = {
     instanceId: item.instanceId,
@@ -207,8 +208,10 @@ export async function logPlay(
     device: deviceId(),
     ...sides,
   }
-  await writeFields(client, username, item, values)
-  await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
+  if (!item.owner) {
+    await writeFields(client, username, item, values)
+    await db.collection.update(item.instanceId, { fields: { ...item.fields, ...values } })
+  }
   play.id = await db.plays.add(play)
   return play
 }
