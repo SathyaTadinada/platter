@@ -3,12 +3,12 @@ import { toast } from '../components/Toaster'
 import { getProfile } from '../api/discogs/endpoints'
 import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
 import { forgetDiscogs } from '../db/cache'
-import { db, setSetting } from '../db/db'
+import { db, getSetting, setSetting } from '../db/db'
 import { flushScrobbles } from '../lib/plays'
 import { recordCollectionValue, recordedToday } from '../lib/pricing'
 import { checkPrices, stopPriceCheck } from './prices'
 import { recheckSession } from '../lib/signIn'
-import { isStale, syncCollection, syncWants } from '../lib/sync'
+import { changedElsewhere, isStale, syncCollection, syncWants } from '../lib/sync'
 import { RETRY_AFTER, useOnReturn } from './onReturn'
 import { useSession } from './session'
 
@@ -17,6 +17,9 @@ type Ctx = SyncState & { sync: (force?: boolean) => Promise<void>; refresh: () =
 
 const SyncContext = createContext<Ctx | null>(null)
 const idle: SyncState = { running: false, label: '', done: 0, total: 0, error: null }
+
+// how long after looking for records added or removed elsewhere before looking again
+const LOOK_AGAIN = 60_000
 
 // Keeps the local collection and wantlist index fresh in the background.
 export function SyncProvider({ children }: { children: ReactNode }) {
@@ -36,7 +39,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [session?.username])
 
   const sync = useCallback(
-    async (force = false) => {
+    // quiet: a forced one nobody asked for, so it says nothing if it fails
+    async (force = false, quiet = false) => {
       // nothing goes to Discogs while it isn't accepting the sign-in
       if (!client || !session || session.expired || busy.current) return
       busy.current = true
@@ -74,7 +78,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const wait = RETRY_AFTER[Math.min(failures.current++, RETRY_AFTER.length - 1)]
         retry.current = setTimeout(() => document.visibilityState === 'visible' && syncRef.current(), wait)
         // an out-of-date collection says so on its own page; otherwise only say when asked
-        if (force && !(await isStale('collectionSyncedAt'))) {
+        if (force && !quiet && !(await isStale('collectionSyncedAt'))) {
           toast(`Couldn’t update your collection from Discogs. ${message}`, {
             tone: 'error',
             action: { label: 'Try again', onClick: () => syncRef.current(true) },
@@ -89,7 +93,29 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   syncRef.current = sync
   const stopRetry = useCallback(() => clearTimeout(retry.current), [])
-  useOnReturn(sync, stopRetry)
+
+  // On opening Platter or coming back to it: whatever is out of date, and otherwise a quick look for
+  // records added or removed on another device or on Discogs
+  const looked = useRef(0)
+  const catchUp = useCallback(async () => {
+    if (!client || !session || session.expired) return
+    const still = () => who.current === session.username
+    const syncedAt = () => getSetting<number>('collectionSyncedAt')
+    const before = await syncedAt()
+    if (!still()) return
+    await sync()
+    if (!still() || busy.current) return
+    if ((await syncedAt()) !== before || Date.now() - looked.current < LOOK_AGAIN) return
+    looked.current = Date.now()
+    // if this fails there's always the next time, and the collection isn't out of date yet
+    const seen = await changedElsewhere(client, session.username).catch(() => null)
+    if (!seen || !still()) return
+    await sync(true, true)
+    if (!still()) return
+    if ((await syncedAt()) !== before) await setSetting('collectionSeen', seen)
+    else looked.current = 0
+  }, [client, session, sync])
+  useOnReturn(catchUp, stopRetry)
 
   // Refresh from Discogs: everything kept from Discogs is out of date, so records ask for their
   // details again when opened, and album years, lengths, and prices are all checked again

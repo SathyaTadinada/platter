@@ -24,7 +24,10 @@ const discogs = async (input: RequestInfo | URL) => {
   if (url.includes('/collection/folders/0')) return json(collectionOf(url.includes('/users/second/') ? 2 : 1))
   return json({ username: 'x', curr_abbr: 'USD' })
 }
-const collectionOf = (id: number) => ({ ...page, releases: [{ ...page.releases[0], instance_id: id }] })
+const collectionOf = (...ids: number[]) => ({
+  pagination: { ...page.pagination, items: ids.length },
+  releases: ids.map((id) => ({ ...page.releases[0], instance_id: id })),
+})
 
 let root: Root
 let here: { session: ReturnType<typeof useSession>; signOut: ReturnType<typeof useSignOut>; sync?: ReturnType<typeof useSync> }
@@ -119,4 +122,50 @@ it('stays signed out when Discogs turns down a request from before', async () =>
   await act(() => new Promise((r) => setTimeout(r, 50)))
   expect(here.session.session).toBeNull()
   expect(await db.session.count()).toBe(0)
+})
+
+it('picks up records added and removed elsewhere on coming back, and otherwise only looks', async () => {
+  let onDiscogs = [1, 2]
+  let miscount = 0
+  const asked = { looks: 0, loads: 0 }
+  hold = (url) => {
+    if (!url.includes('/collection/folders/0')) return null
+    asked[url.includes('sort=added') ? 'looks' : 'loads']++
+    const c = collectionOf(...onDiscogs)
+    return Promise.resolve(json({ ...c, pagination: { ...c.pagination, items: c.pagination.items + miscount } }))
+  }
+  // synced an hour ago, so not out of date yet
+  await db.settings.bulkPut(['collectionSyncedAt', 'wantsSyncedAt'].map((key) => ({ key, value: Date.now() - 60 * 60 * 1000 })))
+  await logIn('first')
+  await eventually(async () => expect(await ids()).toEqual([1, 2]))
+  await eventually(async () => expect(await getSetting('collectionSeen')).toBeDefined())
+  expect(asked).toEqual({ looks: 1, loads: 1 })
+
+  let now = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const comeBack = async (looks: number) => {
+    now += 2 * 60_000
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')))
+    await eventually(() => expect(asked.looks).toBe(looks))
+  }
+  try {
+    // one swapped for another, so the count is the same
+    onDiscogs = [1, 3]
+    await comeBack(2)
+    await eventually(async () => expect(await ids()).toEqual([1, 3]))
+    onDiscogs = [1]
+    await comeBack(3)
+    await eventually(async () => expect(await ids()).toEqual([1]))
+    await comeBack(4)
+    expect(asked.loads).toBe(3)
+    // a count that never matches the list is only loaded once
+    miscount = 1
+    await comeBack(5)
+    await eventually(async () => expect(await getSetting('collectionSeen')).toBe('2:1'))
+    await comeBack(6)
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(asked.loads).toBe(4)
+  } finally {
+    clock.mockRestore()
+  }
 })

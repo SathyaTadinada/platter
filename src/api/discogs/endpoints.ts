@@ -44,6 +44,10 @@ export const getFields = (c: DiscogsClient, username: string) => c.get<FieldsRes
 export const getCollectionPage = (c: DiscogsClient, username: string, page: number) =>
   c.get<CollectionPage>(`${u(username)}/collection/folders/0/releases`, { per_page: 100, page })
 
+// The records added last, and how many there are in all
+export const getNewest = (c: DiscogsClient, username: string) =>
+  c.get<CollectionPage>(`${u(username)}/collection/folders/0/releases`, { per_page: 25, page: 1, sort: 'added', sort_order: 'desc' })
+
 export const getWantsPage = (c: DiscogsClient, username: string, page: number) =>
   c.get<WantsPage>(`${u(username)}/wants`, { per_page: 100, page })
 

@@ -1,5 +1,5 @@
 import type { DiscogsClient } from '../api/discogs/client'
-import { getCollectionPage, getOwnedInstances, getWantsPage } from '../api/discogs/endpoints'
+import { getCollectionPage, getNewest, getOwnedInstances, getWantsPage } from '../api/discogs/endpoints'
 import { db, getSetting, setSetting, type LibraryItem, type WantItem } from '../db/db'
 import { applyCoverChoices } from './covers'
 import { toLibraryItem, wantFromApi } from './library'
@@ -85,6 +85,20 @@ export async function syncCollection(client: DiscogsClient, username: string, on
     await setSetting('collectionSyncedAt', started)
   })
   return items.length
+}
+
+// Whether records were added or removed somewhere else, from one small request: the count and the newest
+// ones have to match what's here. Edits to a record don't show up this way. Returns what Discogs has, to
+// save as 'collectionSeen' once it's loaded, or null when there's nothing to load. The same answer never
+// asks for a second load, in case Discogs' count and its list don't agree.
+export async function changedElsewhere(client: DiscogsClient, username: string): Promise<string | null> {
+  const { pagination, releases } = await getNewest(client, username)
+  const newest = releases.map((r) => r.instance_id)
+  // read after the answer, so anything added here meanwhile counts
+  const [count, here] = await Promise.all([db.collection.count(), db.collection.bulkGet(newest)])
+  if (count === pagination.items && here.every(Boolean)) return null
+  const seen = `${pagination.items}:${newest.join()}`
+  return seen === (await getSetting<string>('collectionSeen')) ? null : seen
 }
 
 // Fetches just these releases' copies, after adding a few records. One request each, so it's only
