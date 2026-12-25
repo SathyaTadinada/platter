@@ -8,6 +8,7 @@ import { useListening, usePlayFields } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
 import { discogsCollection, plural } from '../lib/format'
 import { listeningStats } from '../lib/plays'
+import { wholePlays } from '../lib/sides'
 import { dayAgo, localDate } from '../lib/time'
 import { byMonth } from '../lib/value'
 import { PlayPicker } from './collection/PlayPicker'
@@ -24,7 +25,8 @@ export function ListeningStats() {
   const [picking, setPicking] = useState(false)
   if (!data) return <Spinner />
 
-  const { rows, theirs, plays } = data
+  const { rows, theirs } = data
+  const plays = wholePlays(data.plays)
   const stats = listeningStats(rows)
   // what you've played of your housemates' records too
   const all = listeningStats([...rows, ...theirs])

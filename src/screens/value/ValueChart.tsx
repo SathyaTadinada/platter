@@ -49,17 +49,19 @@ export function OverTime({ series, money }: { series: ValueSnapshot[]; money: (n
           onChange={pick}
         />
       )}
-      {/* a new range starts without a point picked */}
-      <Chart key={range} series={inRange(series, range)} money={money} />
+      <Chart range={range} series={inRange(series, range)} money={money} />
     </>
   )
 }
 
-function Chart({ series, money }: { series: ValueSnapshot[]; money: (n: number) => string }) {
+function Chart({ range, series, money }: { range: ChartRange; series: ValueSnapshot[]; money: (n: number) => string }) {
   const W = 320
   const H = 140
   const paths = chartPaths(series, W, H)!
-  const [hover, setHover] = useState<number | null>(null)
+  // A new range starts without a point picked. A key would do that too, but Safari scrolls up when the
+  // chart is swapped for a new one near the end of the page.
+  const [picked, setPicked] = useState<{ range: ChartRange; i: number } | null>(null)
+  const hover = picked?.range === range ? picked.i : null
   const first = series[0]
   const shown = series[hover ?? series.length - 1]
   const rising = series.at(-1)!.median >= first.median
@@ -74,7 +76,7 @@ function Chart({ series, money }: { series: ValueSnapshot[]; money: (n: number) 
     paths.points.forEach((p, i) => {
       if (Math.abs(p.x - x) < Math.abs(paths.points[best].x - x)) best = i
     })
-    setHover(best)
+    setPicked({ range, i: best })
   }
 
   return (
@@ -88,7 +90,7 @@ function Chart({ series, money }: { series: ValueSnapshot[]; money: (n: number) 
             change, and there's nothing to say when it hasn't moved. */}
         {hover !== null && moved.abs !== 0 && <Delta {...moved} money={money} />}
       </figcaption>
-      <div className="relative touch-pan-y" onPointerMove={scrub} onPointerDown={scrub} onPointerLeave={() => setHover(null)}>
+      <div className="relative touch-pan-y" onPointerMove={scrub} onPointerDown={scrub} onPointerLeave={() => setPicked(null)}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="h-40 w-full overflow-visible"

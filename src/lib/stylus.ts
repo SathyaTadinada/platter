@@ -6,7 +6,7 @@ import { CATALOG_MAX_AGE } from '../db/cache'
 import { db, getSetting, setSetting } from '../db/db'
 import { dueOf, type Due } from './due'
 import type { Play } from './plays'
-import { isTrack, sideOf } from './sides'
+import { isTrack, sideOf, wholePlays } from './sides'
 
 // Hours on the stylus, from plays logged in Platter and each record's running time. A play
 // counts the whole record, unless it was logged as some of its sides. Track lengths are CC0 under the Discogs API terms, so they're kept
@@ -35,21 +35,19 @@ export function recordSeconds(tracklist: Track[] = [], sides?: string[]): { seco
 }
 
 export function stylusUse(
-  plays: Pick<Play, 'releaseId' | 'at' | 'seconds'>[],
+  plays: Pick<Play, 'instanceId' | 'releaseId' | 'at' | 'sides' | 'seconds' | 'noticed'>[],
   lengths: Map<number, Pick<RecordLength, 'seconds' | 'estimated'>>,
   since = 0,
 ) {
   let seconds = 0
   let estimated = false
-  let count = 0
-  for (const p of plays) {
-    if (p.at < since) continue
+  const counted = plays.filter((p) => p.at >= since)
+  for (const p of counted) {
     const l = lengths.get(p.releaseId)
     seconds += p.seconds ?? l?.seconds ?? FALLBACK
     estimated ||= p.seconds === undefined && (!l || l.estimated)
-    count++
   }
-  return { hours: seconds / 3600, plays: count, estimated }
+  return { hours: seconds / 3600, plays: wholePlays(counted).length, estimated }
 }
 
 export async function stylusSettings(): Promise<StylusSettings> {
