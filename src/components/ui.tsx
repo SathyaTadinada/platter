@@ -15,7 +15,7 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, R
 import { useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'wouter'
-import { HeaderSlot } from './PageArea'
+import { HeaderSlot, PageShown } from './PageArea'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'danger'
 
@@ -167,10 +167,12 @@ export function Screen({
   // where Back leads, named next to the arrow where there's room
   const backName = useSyncExternalStore(subscribeNav, () => (back ? backLabel(typeof back === 'string' ? back : undefined) : undefined))
   // the browser tab (and history menu) names the page, and so does the Back button of the next one
+  const shown = useContext(PageShown)
   useEffect(() => {
+    if (!shown) return
     document.title = typeof title === 'string' && title ? `${title} · Platter` : 'Platter'
     rememberTitle(typeof title === 'string' ? title : '')
-  }, [title])
+  }, [title, shown])
   // over the scrolling area where there's a place for it, with room its size left at the top of the page
   const slot = useContext(HeaderSlot)
   const [header, setHeader] = useState<HTMLElement | null>(null)

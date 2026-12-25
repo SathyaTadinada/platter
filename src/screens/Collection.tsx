@@ -10,11 +10,12 @@ import {
   RefreshCw,
   SlidersHorizontal,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { deleteInstance, editInstance, setFieldValue } from '../api/discogs/endpoints'
 import { FilterSheet } from '../components/FilterSheet'
 import { Menu } from '../components/Menu'
+import { PageShown } from '../components/PageArea'
 import { SortPill } from '../components/SortPill'
 import { toast } from '../components/Toaster'
 import { Button, buttonClass, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
@@ -234,6 +235,14 @@ export function Collection() {
     await log(i)
     setPlayingId(null)
   }
+  // kept behind a page opened from it, it comes back as it was, but with nothing open or half picked
+  const shown = useContext(PageShown)
+  useEffect(() => {
+    if (shown) return
+    setSelected(null)
+    setFiltersOpen(false)
+    setPicking(false)
+  }, [shown])
   const shuffle = () => filtered.length && setPicking(true)
   // what the picker is choosing from, when it's not the whole collection
   const pickScope = onlyCrate

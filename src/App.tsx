@@ -1,7 +1,8 @@
 import { Disc3 } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { buttonClass, Spinner } from './components/ui'
-import { Link, Redirect, Route, Switch, useLocation, useSearch } from 'wouter'
+import { Link, Redirect, Route, Router, Switch, useLocation, useSearch, type BaseLocationHook, type BaseSearchHook } from 'wouter'
+import { useBrowserLocation, useSearch as useBrowserSearch } from 'wouter/use-browser-location'
 import { loadSession } from './auth/auth'
 import { finishOAuth } from './auth/oauthFlow'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -23,7 +24,7 @@ import { useKeepPlayFields, usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
 import { useNewRecordPrices } from './hooks/prices'
 import { loadPages, page } from './lib/page'
-import { rememberScroll, savedScroll, trackLocation } from './lib/nav'
+import { rememberScroll, savedScroll, scroller, sectionFor, trackLocation } from './lib/nav'
 import { signInWithOAuth } from './lib/signIn'
 import { Batch } from './screens/Batch'
 import { Results } from './screens/Results'
@@ -185,7 +186,6 @@ function Routes({ error }: { error?: string }) {
                 <Suspense fallback={<Spinner />}>
                   <Slide />
                   <Switch>
-                    <Route path="/" component={Collection} />
                     <Route path="/collection/:id">{(p) => <Record key={p.id} id={p.id} />}</Route>
                     <Route path="/release/:id">{(p) => <Release key={p.id} id={p.id} />}</Route>
                     <Route path="/scan" component={Scan} />
@@ -280,6 +280,19 @@ function DemoBar() {
   )
 }
 
+// the gutter keeps room for a scroll bar that's always shown, so pages don't shift sideways
+// when they grow tall enough to scroll (Collection and Stats, once they load)
+const pageClass = '[scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]'
+
+// Collection goes by the address it was last shown at, while it's kept behind another page
+let homeSearch = ''
+const useHomePath: BaseLocationHook = () => ['/', useBrowserLocation()[1]]
+const useHomeSearch: BaseSearchHook = () => {
+  const search = useBrowserSearch()
+  if (location.pathname === '/') homeSearch = search
+  return homeSearch
+}
+
 // Pinned to the screen edges rather than sized with 100dvh, which installed iOS apps get
 // wrong at launch. Only the middle scrolls, so the header and tab bar stay put.
 function Shell({ children }: { children: ReactNode }) {
@@ -296,11 +309,14 @@ function Shell({ children }: { children: ReactNode }) {
   }, [])
   const { session } = useSession()
   const [path] = useLocation()
-  const scroller = useRef<HTMLElement>(null)
+  const home = path === '/'
+  // Collection stays as it is behind a page opened from it, so going back is immediate
+  const kept = useRef(false)
+  kept.current = home || (kept.current && sectionFor(path) === 'collection')
   useEffect(() => {
-    const el = scroller.current
-    if (!el) return
+    const el = scroller()
     const target = savedScroll()
+    if (!el || el.scrollTop === target) return
     el.scrollTo(0, 0)
     if (!target) return
     // the page may still be loading its content; keep trying for a moment
@@ -334,15 +350,21 @@ function Shell({ children }: { children: ReactNode }) {
       >
         <SideNav />
         <div className="relative flex min-h-0 flex-1 flex-col print:block">
-          <PageArea
-            scroller={scroller}
-            onScroll={rememberScroll}
-            // the gutter keeps room for a scroll bar that's always shown, so pages don't shift sideways
-            // when they grow tall enough to scroll (Collection and Stats, once they load)
-            className="[scrollbar-gutter:stable] print:overflow-visible print:[container-type:normal]"
-          >
-            {children}
-          </PageArea>
+          {kept.current && (
+            <PageArea onScroll={rememberScroll} className={pageClass} behind={!home}>
+              <ErrorBoundary path={path}>
+                <Slide />
+                <Router hook={useHomePath} searchHook={useHomeSearch}>
+                  <Collection />
+                </Router>
+              </ErrorBoundary>
+            </PageArea>
+          )}
+          {!home && (
+            <PageArea onScroll={rememberScroll} className={pageClass} over={kept.current}>
+              {children}
+            </PageArea>
+          )}
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--status-lift,0px))] z-30 space-y-2 print:hidden">
             <Toaster />
             <StatusBar />

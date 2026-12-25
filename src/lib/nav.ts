@@ -273,7 +273,8 @@ export function rememberScroll(top: number) {
 // otherwise the top
 export const savedScroll = () => scrolls.get(currentKey()) ?? 0
 
-const scroller = () => document.querySelector('main')
+// The one being shown, when another page is kept behind it
+export const scroller = () => document.querySelector<HTMLElement>('main:not([inert] main)')
 
 // Smooth for a tap that asks to go up, unless the device asks for less motion
 export const glide = (): ScrollBehavior => (still() ? 'auto' : 'smooth')
