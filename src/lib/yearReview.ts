@@ -1,6 +1,7 @@
 import type { LibraryItem } from '../db/db'
 import type { Play } from './plays'
 import type { ShareCard } from './shareCard'
+import { wholePlays } from './sides'
 import { stylusUse, type RecordLength } from './stylus'
 import { byMonth, parseMoney, type MonthTotal } from './value'
 import { plural } from './format'
@@ -47,7 +48,7 @@ function clearLeader<K>(counts: Map<K, number>): K | undefined {
 export function yearReview(
   year: number,
   items: LibraryItem[],
-  plays: Pick<Play, 'instanceId' | 'releaseId' | 'at'>[],
+  plays: Pick<Play, 'instanceId' | 'releaseId' | 'at' | 'sides' | 'seconds' | 'noticed'>[],
   lengths: Map<number, Pick<RecordLength, 'seconds' | 'estimated'>>,
   fields: { paid?: number; date?: number } = {},
   theirs: LibraryItem[] = [], // housemates' records, which only count when they're played
@@ -77,8 +78,9 @@ export function yearReview(
   }
 
   const byId = new Map([...theirs, ...items].map((i) => [i.instanceId, i]))
-  const inYear = plays.filter((p) => localDate(p.at).startsWith(y))
-  const use = stylusUse(inYear, lengths)
+  const thisYear = (p: Pick<Play, 'at'>) => localDate(p.at).startsWith(y)
+  const inYear = wholePlays(plays).filter(thisYear)
+  const use = stylusUse(plays.filter(thisYear), lengths)
   const records = new Map<number, number>()
   const artists = new Map<string, number>()
   const decades = new Map<number, number>()

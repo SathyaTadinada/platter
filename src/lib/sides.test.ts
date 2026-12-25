@@ -50,7 +50,11 @@ describe('a play of some sides', () => {
 
   it('counts only its own time on the stylus', () => {
     const lengths = new Map([[1, { seconds: 2800, estimated: true }]])
-    expect(stylusUse([{ releaseId: 1, at: 1, seconds: 1200 }], lengths)).toEqual({ hours: 1200 / 3600, plays: 1, estimated: false })
+    expect(stylusUse([{ instanceId: 1, releaseId: 1, at: 1, seconds: 1200 }], lengths)).toEqual({
+      hours: 1200 / 3600,
+      plays: 1,
+      estimated: false,
+    })
   })
 
   it('scrobbles only the tracks on those sides, ending when it was logged', () => {
