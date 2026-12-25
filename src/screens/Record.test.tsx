@@ -103,6 +103,7 @@ it('puts a detail back on Escape instead of saving it', async () => {
 it('leaves notes that didn’t save in the field, to try again', async () => {
   const field = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Notes"]')!
   let fail = (_: Error) => {}
+  const sent = api.setFieldValue.mock.calls.length
   api.setFieldValue.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)))
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'A long note')
@@ -110,6 +111,8 @@ it('leaves notes that didn’t save in the field, to try again', async () => {
   })
   await act(async () => void field.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
   await eventually(() => expect(host.querySelector('[data-fields="A long note"]')).not.toBeNull())
+  // it shows before it's sent, and Discogs can only refuse what it was sent
+  await eventually(() => expect(api.setFieldValue).toHaveBeenCalledTimes(sent + 1))
   await act(async () => fail(no()))
   await eventually(() => expect(host.querySelector('[data-fields=""]')).not.toBeNull())
   expect(field.value).toBe('A long note')
