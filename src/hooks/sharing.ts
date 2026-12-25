@@ -4,6 +4,7 @@ import type { DiscogsClient } from '../api/discogs/client'
 import { onTableChange } from '../db/changes'
 import { getSetting } from '../db/db'
 import type { CloudApi } from '../lib/cloud'
+import { useDiscogsProfileVersion } from './discogsProfile'
 import { matchFields, type FieldMap } from '../lib/fields'
 import type { CopyChoice } from '../lib/profile'
 
@@ -47,9 +48,10 @@ function extra<T>(get: () => Promise<T>) {
 
 // The Discogs picture, and the names and roles of the fields whose values go with each record
 export function useDiscogsExtras(client: DiscogsClient | null, username: string | null) {
+  const version = useDiscogsProfileVersion()
   const picture = useMemo(
     () => (client && username ? extra(() => getProfile(client, username).then((p) => p.avatar_url)) : null),
-    [client, username],
+    [client, username, version],
   )
   const fieldList = useMemo(
     () => (client && username ? extra(() => getFields(client, username).then((r) => r.fields)) : null),
@@ -114,6 +116,11 @@ export function usePasses(
       due.current = Infinity
     }
   }, [api, soon, background])
+  // the picture may be a new one
+  const version = useDiscogsProfileVersion()
+  useEffect(() => {
+    if (version) later.current(SOON)
+  }, [version])
   const within = useCallback((wait: number) => later.current(wait), [])
   return { now, within }
 }

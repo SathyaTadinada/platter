@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useReducer, useRef, useState, type InputHTMLA
 import { formatPrice } from '../lib/metadata'
 import { parseMoney } from '../lib/value'
 import { inline } from './CopyDetails'
-import { useProfile } from './Profile'
+import { useProfile } from '../hooks/discogsProfile'
 
 // How a price is written here: what goes before and after the number, and the decimal point
 export type PriceStyle = { before: string; after: string; point: string; locale?: string }

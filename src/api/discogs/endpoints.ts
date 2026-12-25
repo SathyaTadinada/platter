@@ -1,6 +1,6 @@
 import { DISCOGS_MAX_AGE } from '../../db/cache'
 import { db } from '../../db/db'
-import { DiscogsError, OfflineError, type DiscogsClient } from './client'
+import { buildUrl, DiscogsError, OfflineError, type DiscogsClient } from './client'
 import type {
   AddResponse,
   CollectionValue,
@@ -23,6 +23,9 @@ const u = (username: string) => `/users/${encodeURIComponent(username)}`
 export const getIdentity = (c: DiscogsClient) => c.get<IdentityResponse>('/oauth/identity')
 
 export const getProfile = (c: DiscogsClient, username: string) => c.get<UserProfile>(u(username), undefined, DISCOGS_MAX_AGE)
+
+// So the next look at a profile asks Discogs again
+export const forgetProfile = (username: string) => db.cache.delete(`discogs:${buildUrl(u(username))}`)
 
 export const searchReleases = (c: DiscogsClient, params: SearchParams, page = 1) =>
   c.get<SearchResponse>('/database/search', { ...params, type: 'release', per_page: 50, page }, DISCOGS_MAX_AGE)

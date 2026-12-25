@@ -1,31 +1,17 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
-import { getProfile } from '../api/discogs/endpoints'
-import type { UserProfile } from '../api/discogs/types'
-import { keep, lastKept } from '../db/kept'
+import { useProfile } from '../hooks/discogsProfile'
 import { useSignedIn } from '../hooks/session'
-import { useAsync } from '../hooks/useAsync'
 import { discogsUser } from '../lib/format'
 
-export function useProfile() {
-  const { client, username } = useSignedIn()
-  const key = `profile ${username}`
-  const { data } = useAsync(async () => {
-    const profile = await getProfile(client, username)
-    keep(key, profile)
-    return profile
-  }, [client, username])
-  return data ?? lastKept<UserProfile>(key)
-}
-
 export function Avatar({ src, name, size = 'size-9' }: { src?: string; name: string; size?: string }) {
-  const [broken, setBroken] = useState(false)
-  return src && !broken ? (
+  const [broken, setBroken] = useState<string>()
+  return src && src !== broken ? (
     <img
       src={src}
       alt=""
-      onError={() => setBroken(true)}
+      onError={() => setBroken(src)}
       className={`${size} shrink-0 rounded-full bg-stone-200 object-cover dark:bg-stone-800`}
     />
   ) : (
@@ -36,6 +22,12 @@ export function Avatar({ src, name, size = 'size-9' }: { src?: string; name: str
       {name.charAt(0)}
     </span>
   )
+}
+
+// Your own picture, as Discogs has it now
+export function YourAvatar({ size }: { size?: string }) {
+  const { username } = useSignedIn()
+  return <Avatar src={useProfile()?.avatar_url} name={username} size={size} />
 }
 
 // Avatar and username, linking to the Discogs profile, or to a page here when given one
@@ -53,13 +45,11 @@ export function ProfileLink({
   chevron?: boolean // a row in a list that opens a page, so it ends like the others
 }) {
   const { username, session } = useSignedIn()
-  const profile = useProfile()
-  // the demo has no Discogs profile to link to
   const demo = session.kind === 'demo'
   const name = demo ? 'Demo' : username
   const inner = (
     <>
-      <Avatar src={demo ? undefined : profile?.avatar_url} name={name} />
+      <YourAvatar />
       <span className={compact ? 'sr-only' : 'min-w-0'}>
         <span className="block truncate font-medium">{name}</span>
         {detail && <span className="block truncate text-sm text-stone-500">{detail}</span>}

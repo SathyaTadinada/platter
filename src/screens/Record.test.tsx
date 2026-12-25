@@ -18,7 +18,7 @@ vi.mock('../api/discogs/endpoints', async (original) => ({ ...(await original<ob
 vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn }))
 vi.mock('../hooks/useCollectionMeta', () => ({ useCollectionMeta: () => meta, invalidateCollectionMeta: () => {} }))
 vi.mock('../hooks/useFields', () => ({ useFieldMatches: () => null, useFieldSuggestions: () => [[], [], []] }))
-vi.mock('../components/Profile', () => ({ useProfile: () => undefined }))
+vi.mock('../hooks/discogsProfile', () => ({ useProfile: () => undefined }))
 vi.mock('../components/MarketPrice', () => ({ MarketPrice: () => null }))
 // says what the page has for the record, which comes back from the database a moment after an edit
 vi.mock('../components/PlayButton', () => ({

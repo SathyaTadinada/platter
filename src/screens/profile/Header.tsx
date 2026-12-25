@@ -5,7 +5,7 @@ import { LINK_NAMES, LINK_SERVICES, linkFor } from '../../../worker/links'
 import type { Who } from '../../../worker/profile'
 import { BadgePill } from '../../components/BadgePill'
 import { BrandIcon } from '../../components/BrandIcon'
-import { Avatar } from '../../components/Profile'
+import { Avatar, YourAvatar } from '../../components/Profile'
 import { Button, Section } from '../../components/ui'
 import type { ProfileHead } from '../../lib/cloud'
 import { SETUP_LABELS, type ProfileAbout } from '../../lib/profile'
@@ -19,6 +19,8 @@ const card = 'rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 d
 const cardTitle = 'mb-3 text-xs font-semibold tracking-wide text-stone-500 uppercase'
 // one part of the line under the name, with the dot before it (see where it's used)
 const part = "flex min-w-0 items-center whitespace-nowrap before:w-4 before:shrink-0 before:text-center before:content-['·']"
+
+const pictureSize = 'size-16 text-xl md:size-28 md:text-3xl'
 
 // badges shown before the rest fold into +N
 const SHOWN = 3
@@ -161,7 +163,18 @@ export function ProfileHeader({
             height goes to the last row, never between the name and the counts. */}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-rows-[auto_auto_1fr] md:gap-x-8">
           <div className="md:row-span-3">
-            <Avatar src={about.avatar} name={head.username} size="size-16 text-xl md:size-28 md:text-3xl" />
+            {mine ? (
+              <button
+                type="button"
+                aria-label="Edit profile"
+                onClick={() => setEditing(true)}
+                className="block rounded-full hover:opacity-90"
+              >
+                <YourAvatar size={pictureSize} />
+              </button>
+            ) : (
+              <Avatar src={about.avatar} name={head.username} size={pictureSize} />
+            )}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 self-center md:self-start">
             <div className="min-w-0">

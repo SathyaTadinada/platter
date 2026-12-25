@@ -15,7 +15,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import type { Section as ProfileSection, Who } from '../../../worker/profile'
-import { Avatar, useProfile } from '../../components/Profile'
+import { YourAvatar } from '../../components/Profile'
 import { copyText } from '../../components/Toaster'
 import { ExpandRow, howMany, IconButton, IconLink, List, Notice, Row, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
 import { db } from '../../db/db'
@@ -81,7 +81,6 @@ export function ProfileActions() {
 // people around it
 export function ProfileArea({ onError }: { onError: (e: unknown) => void }) {
   const cloud = useCloud()
-  const discogs = useProfile()
   const records = useLiveQuery(() => db.collection.count(), [])
   const [follows, setFollows] = useState<Follows | null>(null)
 
@@ -121,7 +120,7 @@ export function ProfileArea({ onError }: { onError: (e: unknown) => void }) {
       <Section>
         <div className={`${card} ${plain} flex flex-col gap-5 p-5 sm:flex-row sm:items-center`}>
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <Avatar src={discogs?.avatar_url} name={cloud.username} size="size-16" />
+            <YourAvatar size="size-16" />
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold">{cloud.username}</p>
               <p className="text-sm text-stone-500">

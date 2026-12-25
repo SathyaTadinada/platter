@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { DiscogsClient } from '../api/discogs/client'
-import { useProfile } from '../components/Profile'
+import { useProfile } from '../hooks/discogsProfile'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { fetchMasterYear, staleMasters } from '../lib/masters'

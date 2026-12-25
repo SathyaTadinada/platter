@@ -1,14 +1,18 @@
-import { AudioLines, CircuitBoard, Disc3, Gem, MapPin, Pin, Plus, Speaker, X, type LucideIcon } from 'lucide-react'
+import { AudioLines, CircuitBoard, Disc3, ExternalLink, Gem, MapPin, Pin, Plus, Speaker, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { BIO_MAX, handleFrom, hasLink, LINK_NAMES, LINK_SERVICES, SETUP_MAX, validHandle, type LinkService } from '../../../worker/links'
 import { BrandIcon } from '../../components/BrandIcon'
 import { Cover } from '../../components/Cover'
 import { Menu } from '../../components/Menu'
+import { YourAvatar } from '../../components/Profile'
 import { Sheet } from '../../components/Sheet'
 import { Button, IconButton, Notice, Switch } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
+import { watchForNewPicture } from '../../hooks/discogsProfile'
+import { useSignedIn } from '../../hooks/session'
 import { CloudError, type About, type Pinned, type SetupSlot } from '../../lib/cloud'
+import { DISCOGS_PROFILE_SETTINGS } from '../../lib/format'
 import { SETUP_LABELS, type ProfileBrief } from '../../lib/profile'
 import { PinSheet } from './PinSheet'
 import { useRecordHref } from './recordHref'
@@ -78,6 +82,7 @@ export const pinnedNote = (
 // Everything a profile says about its owner, in two columns on wider screens: about them and their
 // links on the left, records and setup on the right. Closing it drops the changes.
 export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<void>) => void; onClose: () => void }) {
+  const { session, username } = useSignedIn()
   const cloud = useCloud()
   const [editing, setEditing] = useState<About>(() => ({ ...cloud.about }))
   const [added, setAdded] = useState<LinkService | null>(null) // a link just added, to type into
@@ -132,6 +137,19 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
         <div className={divided}>
           <div className="space-y-3">
             <h3 className={groupTitle}>About</h3>
+            {session.kind !== 'demo' && (
+              <a
+                href={DISCOGS_PROFILE_SETTINGS}
+                target="_blank"
+                rel="noopener"
+                onClick={() => watchForNewPicture(username)}
+                className="-mx-1 flex items-center gap-3 rounded-xl p-1 text-sm font-medium hover:bg-stone-900/5 dark:hover:bg-white/5"
+              >
+                <YourAvatar size="size-14 text-lg" />
+                Change picture on Discogs
+                <ExternalLink size={14} className="text-stone-500" aria-hidden />
+              </a>
+            )}
             <div>
               <textarea
                 aria-label="Bio"

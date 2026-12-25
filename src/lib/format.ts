@@ -83,6 +83,8 @@ export const shortGrade = <T extends string | undefined>(condition: T): T =>
 export const sentences = (messages: string[]) => messages.map((m) => (/[.!?]$/.test(m.trim()) ? m.trim() : `${m.trim()}.`)).join(' ')
 
 export const discogsUser = (name: string) => `https://www.discogs.com/user/${encodeURIComponent(name)}`
+// where the picture is changed: Discogs' API can't do it
+export const DISCOGS_PROFILE_SETTINGS = 'https://www.discogs.com/settings/user'
 export const discogsCollection = (name: string) => `${discogsUser(name)}/collection`
 
 // "1 record", "1,204 records"
