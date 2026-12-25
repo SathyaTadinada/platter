@@ -7,10 +7,20 @@ export const still = () => typeof matchMedia !== 'function' || matchMedia('(pref
 export function slideIn(el: HTMLElement, direction: 1 | -1) {
   if (still()) return
   const distance = matchMedia('(min-width: 40rem)').matches ? 3.5 : 1.5
-  el.animate([{ opacity: 0, transform: `translateX(${direction * distance}rem)` }, {}], {
+  const slide = el.animate([{ opacity: 0.01, transform: `translateX(${direction * distance}rem)` }, {}], {
     duration: 220,
     easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
   })
+  // Drawing a page full of covers can take Safari longer than the slide lasts, and it would be over before
+  // the page showed. So it waits where it starts until the page has been drawn, which needs it to be just
+  // visible (hence 0.01).
+  slide.pause()
+  let gone = false
+  requestAnimationFrame(() => requestAnimationFrame(() => gone || slide.play()))
+  return () => {
+    gone = true
+    slide.cancel()
+  }
 }
 
 // Pop-ups close by unmounting, which takes them off the screen at once. This leaves a copy behind

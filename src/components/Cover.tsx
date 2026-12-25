@@ -48,10 +48,11 @@ export function Cover({
       {src && (
         <img
           key={src}
+          // one shown before is drawn with the page, rather than a moment later
+          loading={loading ? 'lazy' : 'eager'}
+          decoding={loading ? 'async' : 'sync'}
           src={src}
           alt=""
-          loading="lazy"
-          decoding="async"
           onLoad={() => {
             seen.add(src)
             setLoaded(src)

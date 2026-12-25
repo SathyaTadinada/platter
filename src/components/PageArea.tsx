@@ -58,7 +58,7 @@ export function Slide() {
   useLayoutEffect(() => {
     const main = document.querySelector('main')
     const way = direction(path)
-    if (main && way) slideIn(main, way)
+    if (main && way) return slideIn(main, way)
   }, [path])
   return null
 }
