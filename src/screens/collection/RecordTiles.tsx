@@ -97,13 +97,14 @@ export function GridTile({ item, note, lentTo, owner, onPlay, playing, selected,
         {note && <p className="text-sm font-medium tabular-nums">{note}</p>}
       </Tap>
       {onPlay && !onSelect && (
-        // over the cover's bottom right corner, outside the link so it doesn't open the record
+        // over the cover's bottom right corner, outside the link so it doesn't open the record. Its shadow stays
+        // clear of the next cover: while it fades, Safari redraws whatever it touches, a pixel off.
         <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
           <QuickPlay
             title={item.title}
             onPlay={onPlay}
             playing={playing}
-            className="pointer-events-auto absolute right-2 bottom-2 size-9 bg-black/65 text-white shadow-lg transition hover:bg-black/80"
+            className="pointer-events-auto absolute right-2 bottom-2 size-9 bg-black/65 text-white shadow-md transition hover:bg-black/80"
           />
         </div>
       )}
