@@ -3,7 +3,7 @@ import type { Track } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { useListening, useLogPlay } from '../hooks/plays'
 import type { PlayedSides } from '../lib/plays'
-import { discsOf, sidesOf } from '../lib/sides'
+import { discsOf, hasSides, sidesOf } from '../lib/sides'
 import { recordSeconds } from '../lib/stylus'
 import { dayAgo } from '../lib/time'
 import { Menu } from './Menu'
@@ -24,22 +24,26 @@ export function PlaySummary({ item, className }: { item: LibraryItem; className?
 }
 
 // A menu for logging only some of a record's sides, so the stylus and scrobbles count what was actually
-// played. Nothing for a record without them.
+// played. Nothing for a record without them. It's there before the tracklist is, so it doesn't pop in late.
 export function SidesMenu({
+  format,
   tracklist,
+  failed,
   disabled,
   onPick,
   className = '',
   inSheet,
 }: {
+  format: string
   tracklist?: Track[]
+  failed?: boolean // the tracklist couldn't be had
   disabled: boolean
   onPick: (sides: PlayedSides) => void
   className?: string
   inSheet?: boolean
 }) {
+  if (!hasSides(format, tracklist)) return null
   const sides = sidesOf(tracklist)
-  if (!sides.length) return null
   return (
     <Menu
       label="Log some sides"
@@ -47,11 +51,15 @@ export function SidesMenu({
       short={inSheet}
       buttonClassName={`inline-flex items-center border-l border-white/20 dark:border-black/15 ${pill} ${className}`}
       button={<ChevronDown size={16} aria-hidden />}
-      items={[...discsOf(sides), ...sides.map((s) => [s])].map((s) => ({
-        label: s.length === 1 ? `Side ${s[0]}` : `Sides ${s.join(' and ')}`,
-        disabled,
-        onSelect: () => onPick({ sides: s, seconds: recordSeconds(tracklist, s).seconds }),
-      }))}
+      items={
+        tracklist
+          ? [...discsOf(sides), ...sides.map((s) => [s])].map((s) => ({
+              label: s.length === 1 ? `Side ${s[0]}` : `Sides ${s.join(' and ')}`,
+              disabled,
+              onSelect: () => onPick({ sides: s, seconds: recordSeconds(tracklist, s).seconds }),
+            }))
+          : [{ label: failed ? 'Couldn’t load the sides' : 'Loading sides…', disabled: true, onSelect: () => {} }]
+      }
     />
   )
 }
@@ -59,10 +67,10 @@ export function SidesMenu({
 const pill = 'bg-stone-900 text-white transition disabled:opacity-50 dark:bg-accent dark:text-accent-fg'
 
 // The whole record in one tap, or some of its sides from the menu
-export function PlayButton({ item, tracklist }: { item: LibraryItem; tracklist?: Track[] }) {
+export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tracklist?: Track[]; failed?: boolean }) {
   const { log, busy } = useLogPlay()
   const summary = usePlaySummary(item)
-  const split = sidesOf(tracklist).length > 0
+  const split = hasSides(item.format, tracklist)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="flex items-center">
@@ -75,7 +83,14 @@ export function PlayButton({ item, tracklist }: { item: LibraryItem; tracklist?:
           <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
           Log a play
         </button>
-        <SidesMenu tracklist={tracklist} disabled={busy} onPick={(s) => log(item, s)} className="min-h-10 rounded-r-full pr-3 pl-2" />
+        <SidesMenu
+          format={item.format}
+          tracklist={tracklist}
+          failed={failed}
+          disabled={busy}
+          onPick={(s) => log(item, s)}
+          className="min-h-10 rounded-r-full pr-3 pl-2"
+        />
       </div>
       <span className="text-sm text-stone-500">{summary}</span>
     </div>

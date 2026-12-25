@@ -1,7 +1,7 @@
 import { ArrowUpRight, Clock, Dices, Disc3 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
-import { getRelease } from '../../api/discogs/endpoints'
+import { getRelease, savedRelease } from '../../api/discogs/endpoints'
 import type { Release } from '../../api/discogs/types'
 import { Cover } from '../../components/Cover'
 import { SidesMenu } from '../../components/PlayButton'
@@ -14,7 +14,7 @@ import { yearOf } from '../../lib/library'
 import { useListening, useLogPlay } from '../../hooks/plays'
 import { useSignedIn } from '../../hooks/session'
 import { pickToPlay, type PlayedSides } from '../../lib/plays'
-import { sidesOf } from '../../lib/sides'
+import { hasSides } from '../../lib/sides'
 import { rememberLength } from '../../lib/stylus'
 import { dayAgo } from '../../lib/time'
 
@@ -27,34 +27,40 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   const { log, busy } = useLogPlay()
   const [offered] = useState(() => new Set<number>())
   const [pickId, setPickId] = useState<number | null>(null)
+  const [found, setFound] = useState<{ id: number; release?: Release; failed?: boolean }>()
 
   const ids = new Set(items.map((i) => i.instanceId))
   const rows = listening ? [...listening.rows, ...listening.theirs].filter((r) => ids.has(r.item.instanceId)) : []
-  const next = () => {
+  const next = async () => {
     const r = pickToPlay(rows, offered)
     if (!r) return
     offered.add(r.item.instanceId)
+    const { releaseId: id } = r.item
+    // read first, so the pick and its sides show together
+    const release = await savedRelease(id).catch(() => undefined)
+    setFound({ id, release })
     setPickId(r.item.instanceId)
   }
   const ready = Boolean(listening && rows.length)
   useEffect(() => {
-    if (ready && pickId === null) next()
+    if (ready && pickId === null) void next()
   }, [ready]) // just the first pick, once plays have loaded
   const pick = rows.find((r) => r.item.instanceId === pickId)
 
-  // for picking sides. A moment after a roll, so rolling through a few doesn't look every one of them up.
+  // for picking sides. One that isn't saved is asked for a moment after the roll, so rolling through a few
+  // doesn't look every one of them up.
   const releaseId = pick?.item.releaseId
-  const [found, setFound] = useState<Release>()
+  const release = found?.id === releaseId ? found?.release : undefined
   useEffect(() => {
-    if (!releaseId) return
+    if (!releaseId || release) return
     let gone = false
     const t = setTimeout(() => {
       getRelease(client, releaseId).then(
         (r) => {
           rememberLength(r)
-          if (!gone) setFound(r)
+          if (!gone) setFound({ id: releaseId, release: r })
         },
-        () => {}, // the whole record can still be played
+        () => !gone && setFound({ id: releaseId, failed: true }), // the whole record can still be played
       )
     }, 300)
     return () => {
@@ -62,8 +68,8 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
       clearTimeout(t)
     }
   }, [client, releaseId])
-  const tracklist = found?.id === releaseId ? found?.tracklist : undefined
-  const split = sidesOf(tracklist).length > 0
+  const tracklist = release && (release.tracklist ?? [])
+  const split = pick && hasSides(pick.item.format, tracklist)
 
   async function putOn(sides?: PlayedSides) {
     if (!pick) return
@@ -94,12 +100,23 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
             <Dices size={18} aria-hidden />
             Roll again
           </Button>
-          <div className="flex">
+          {/* not until there's a pick, so the button and its arrow come in as one */}
+          <div className={`flex ${pick || (listening && !rows.length) ? '' : 'invisible'}`}>
             <Button onClick={() => putOn()} disabled={!pick || busy} className={`min-w-0 flex-1 ${split ? 'rounded-r-none' : ''}`}>
               <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
               Play it
             </Button>
-            <SidesMenu tracklist={tracklist} disabled={busy} onPick={putOn} className="h-full rounded-r-xl px-3" inSheet />
+            {pick && (
+              <SidesMenu
+                format={pick.item.format}
+                tracklist={tracklist}
+                failed={found?.id === releaseId && found?.failed}
+                disabled={busy}
+                onPick={putOn}
+                className="h-full rounded-r-xl px-3"
+                inSheet
+              />
+            )}
           </div>
         </div>
       }

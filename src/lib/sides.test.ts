@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { listensFor } from '../api/listenbrainz'
 import type { Release } from '../api/discogs/types'
-import { discsOf, sideOf, sidesOf } from './sides'
+import { discsOf, hasSides, sideOf, sidesOf } from './sides'
 import { recordSeconds, stylusUse } from './stylus'
 
 const track = (position: string, duration?: string, type_ = 'track') => ({ position, title: position || 'x', duration, type_ })
@@ -25,6 +25,19 @@ describe('sidesOf', () => {
     expect(sidesOf([track('A1'), track('A2')])).toEqual([])
     expect(sidesOf([track('A1'), track('B1'), track('Bonus')])).toEqual([])
     expect(sidesOf()).toEqual([])
+  })
+})
+
+describe('hasSides', () => {
+  it('goes by the format until the tracklist is in, then by that', () => {
+    expect(['2× Vinyl, LP, Album', 'Cassette, Album', 'CD, Album', 'Vinyl, 7", Single Sided'].map((f) => hasSides(f))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect(hasSides('Vinyl, LP', [track('1'), track('2')])).toBe(false)
+    expect(hasSides('CD + Vinyl', [track('A1'), track('B1')])).toBe(true)
   })
 })
 

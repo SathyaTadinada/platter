@@ -155,7 +155,7 @@ export function Record({ id }: { id: string }) {
         extra={
           <>
             <Stars value={item.rating} onChange={setRating} />
-            <PlayButton item={item} tracklist={r?.tracklist} />
+            <PlayButton item={item} tracklist={r && (r.tracklist ?? [])} failed={Boolean(release.error)} />
           </>
         }
         error={error}

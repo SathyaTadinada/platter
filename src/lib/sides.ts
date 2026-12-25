@@ -18,6 +18,10 @@ export function sidesOf(tracklist: Track[] = []): string[] {
   return unique.length > 1 ? unique : []
 }
 
+// Whether it has sides to pick from. Until its tracklist is in, the format is a good guess.
+export const hasSides = (format: string, tracklist?: Track[]) =>
+  tracklist ? sidesOf(tracklist).length > 0 : /\b(Vinyl|Shellac|Cassette)\b/.test(format) && !/single sided/i.test(format)
+
 // Pairs of sides, one per disc, for sets of two or more records
 export function discsOf(sides: string[]): string[][] {
   if (sides.length < 4 || sides.length % 2) return []

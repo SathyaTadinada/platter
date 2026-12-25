@@ -1,4 +1,4 @@
-import { DISCOGS_MAX_AGE } from '../../db/cache'
+import { DISCOGS_MAX_AGE, readCatalog } from '../../db/cache'
 import { db } from '../../db/db'
 import { buildUrl, DiscogsError, OfflineError, type DiscogsClient } from './client'
 import type {
@@ -34,6 +34,9 @@ export const searchReleases = (c: DiscogsClient, params: SearchParams, page = 1)
 // shows them or for a record's cover.
 export const getRelease = (c: DiscogsClient, id: number, { photos = false } = {}) =>
   c.request<Release>('GET', `/releases/${id}`, { catalog: photos ? 'whole' : 'trimmed' })
+
+// The one saved from last time, if there is one, without asking Discogs
+export const savedRelease = (id: number) => readCatalog<Release>(`catalog:${buildUrl(`/releases/${id}`)}`, false)
 
 export const getMaster = (c: DiscogsClient, id: number) => c.get<{ id: number; year?: number; main_release?: number }>(`/masters/${id}`)
 

@@ -175,7 +175,7 @@ export function Release({ id }: { id: string }) {
                 )}
               </div>
             )}
-            {theirs && <PlayButton item={theirs} tracklist={r?.tracklist} />}
+            {theirs && <PlayButton item={theirs} tracklist={r && (r.tracklist ?? [])} failed={Boolean(release.error)} />}
           </>
         }
         url={url}
