@@ -322,6 +322,18 @@ export function parseRows(x: unknown): ProfileRow[] {
   })
 }
 
+// A record's key is when it was added, then its ID (keyOf in src/lib/profile.ts). The device it was added
+// on goes by its own clock until it reloads from Discogs, so two devices can send one record under times a
+// moment apart. Gives the keys to look between for the other one.
+const TWINS_WITHIN = 60 * 60 * 1000
+
+function twinsOf({ kind, key }: ProfileRow): { from: string; to: string; id: string } | null {
+  const [, added, id] = ((kind === 'item' || kind === 'want') && /^(\d{13})(:\d{10,})$/.exec(key)) || []
+  if (!added) return null
+  const at = (ms: number) => String(Math.max(0, Number(added) + ms)).padStart(13, '0')
+  return { from: at(-TWINS_WITHIN), to: `${at(TWINS_WITHIN)};`, id } // ; sorts just after :
+}
+
 // Rows for a section that's off are dropped rather than refused: a device that hasn't heard about
 // the change yet shouldn't have its whole push turned away.
 export async function publish(db: DB, account: string, rows: ProfileRow[], now = Date.now()): Promise<{ saved: number }> {
@@ -343,6 +355,17 @@ export async function publish(db: DB, account: string, rows: ProfileRow[], now =
         )
         .bind(account, r.kind, r.key, r.value, r.updatedAt),
     ),
+    // the latest one stands
+    ...wanted.flatMap((r) => {
+      const twins = twinsOf(r)
+      if (!twins) return []
+      return db
+        .prepare(
+          `DELETE FROM profile_rows WHERE account = ?1 AND kind = ?2 AND key > ?3 AND key < ?4 AND key != ?5
+             AND substr(key, 14) = ?6 AND updated_at <= ?7`,
+        )
+        .bind(account, r.kind, twins.from, twins.to, r.key, twins.id, r.updatedAt)
+    }),
   ])
   return { saved: wanted.length }
 }

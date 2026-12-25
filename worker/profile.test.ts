@@ -151,6 +151,23 @@ describe('publishing', () => {
     expect((await rows(db, 'tadinada', 'collection', undefined)).rows.map((r) => r.key)).toEqual(['1'])
   })
 
+  it('shows a record once when two devices have it added a moment apart', async () => {
+    const db = testDB()
+    const { id } = await shared(db)
+    await sweep(db, id, 'collection', 2000)
+    const at = (key: string, title: string, updatedAt: number) => row('item', key, { title }, updatedAt)
+    const keys = async () => (await rows(db, ME.username, 'collection', '')).rows.map((r) => r.key)
+    // by the clock of the device it was added on, with a second copy added right after
+    await publish(db, id, [at('2201779835323:0000000005', 'Dawn FM', 3000), at('2201779834000:0000000006', 'Dawn FM', 3000)])
+    // by Discogs' time, from another device
+    await publish(db, id, [at('2201779835000:0000000005', 'Dawn FM', 4000)])
+    expect(await keys()).toEqual(['2201779834000:0000000006', '2201779835000:0000000005'])
+    // the first device reloads: it sends Discogs' time too, then takes its own down
+    await publish(db, id, [at('2201779835000:0000000005', 'Dawn FM', 5000)])
+    await unpublish(db, id, 'collection', ['2201779835323:0000000005'])
+    expect(await keys()).toEqual(['2201779834000:0000000006', '2201779835000:0000000005'])
+  })
+
   it('gives one record by its key, only while the collection is shown', async () => {
     const db = testDB()
     const { id } = await shared(db)
