@@ -132,9 +132,7 @@ export function Household() {
           )}
 
           {!mine && !invites.length && (
-            <p className="mb-6 px-1 text-stone-600 dark:text-stone-300">
-              Live with another collector? Your records show up beside each other’s, and everyone keeps their own collection.
-            </p>
+            <p className="mb-6 px-1 text-stone-600 dark:text-stone-300">Share collections with people you live with.</p>
           )}
 
           {mine && (

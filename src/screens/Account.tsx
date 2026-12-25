@@ -221,10 +221,13 @@ function SignedIn() {
           />
         )}
 
-        {/* left: what the profile shows, and what this device syncs. Right, sign-in: the ways in and the
-            devices that are in */}
+        {/* left: what the profile shows, and what this device syncs. Right: the ways in, the devices that
+            are in, and the household */}
         <div>
-          <HouseholdRow />
+          {/* near the top on a phone, where a long device list would bury an invitation */}
+          <div className="lg:hidden">
+            <HouseholdRow />
+          </div>
           <ProfileShows onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
           <Section title="Sync">
             <List>
@@ -343,6 +346,9 @@ function SignedIn() {
               </List>
             </Section>
           )}
+          <div className="hidden lg:block">
+            <HouseholdRow />
+          </div>
           {account?.admin && (
             <Section title="Admin">
               <List>
