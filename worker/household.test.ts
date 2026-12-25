@@ -129,6 +129,24 @@ describe('leaving a household', () => {
     expect(await names(db, ana)).toEqual([])
   })
 
+  it('keeps apart people who blocked each other, whoever does the inviting', async () => {
+    const { db, ana, ben, cat } = await home()
+    await block(db, ana, 'cat')
+    await expect(invite(db, ben, 'cat')).rejects.toMatchObject({ status: 404 })
+
+    // both invited before either joined, so there was nothing to take back
+    const dan = await person(db, 'dan')
+    await block(db, dan, 'cat')
+    const eve = await person(db, 'eve')
+    await invite(db, eve, 'cat')
+    await invite(db, eve, 'dan')
+    const invited = (await state(db, cat)).invites[0].id
+    await respond(db, dan, invited, true)
+    await expect(respond(db, cat, invited, true)).rejects.toMatchObject({ status: 404 })
+    expect((await state(db, cat)).invites).toEqual([])
+    expect((await names(db, eve)).sort()).toEqual(['dan', 'eve'])
+  })
+
   it('follows from deleting the account', async () => {
     const { db, ana, ben } = await home()
     await setSharing(db, ben, { details: ['rating'], hiddenCrates: [3] })

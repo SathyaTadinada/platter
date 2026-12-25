@@ -30,6 +30,7 @@ const BACKGROUND = new Set(['masters'])
 // on coming back to the app, at most this often, and this often while it's open
 const MIN_GAP = 60_000
 const EVERY = 5 * 60_000
+const INVITING = 60_000 // with an invitation out
 const WATCHING = 15_000 // on the household page, where someone may be about to join
 
 type HouseholdCtx = {
@@ -131,12 +132,16 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [api, within])
 
   const watching = path === PATH
-  const waiting = others.length > 0 || Boolean(state?.sent.length)
+  const inviting = Boolean(state?.sent.length)
+  const waiting = others.length > 0 || inviting
   useEffect(() => {
     if (!waiting) return
-    const timer = setInterval(() => document.visibilityState === 'visible' && refresh().catch(() => {}), watching ? WATCHING : EVERY)
+    const timer = setInterval(
+      () => document.visibilityState === 'visible' && refresh().catch(() => {}),
+      watching ? WATCHING : inviting ? INVITING : EVERY,
+    )
     return () => clearInterval(timer)
-  }, [waiting, watching, refresh])
+  }, [waiting, watching, inviting, refresh])
 
   // signed out of the Platter account here: theirs aren't yours to keep
   useEffect(() => {

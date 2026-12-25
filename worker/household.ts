@@ -168,6 +168,13 @@ async function tidy(db: DB, household: string) {
   ])
 }
 
+// Whether someone in a household has blocked this person, or the other way round. Joining would show
+// them each other's records, whoever did the inviting.
+const BLOCKED_IN = `EXISTS (SELECT 1 FROM household_members x JOIN blocks b
+  ON (b.blocker = x.account AND b.blocked = ?2) OR (b.blocker = ?2 AND b.blocked = x.account) WHERE x.household = ?1)`
+const blockedIn = async (db: DB, household: string, them: string) =>
+  Boolean((await db.prepare(`SELECT ${BLOCKED_IN} AS x`).bind(household, them).first<{ x: number }>())?.x)
+
 export async function invite(db: DB, me: string, username: unknown, now = Date.now()) {
   await tied(db, me)
   const them = await idOf(db, username)
@@ -175,6 +182,7 @@ export async function invite(db: DB, me: string, username: unknown, now = Date.n
   if (!them || them === me || (await blockedEither(db, me, them))) throw new SyncError(404, 'No such member')
   const current = await householdOf(db, me)
   if (current && (await householdOf(db, them)) === current) return
+  if (current && (await blockedIn(db, current, them))) throw new SyncError(404, 'No such member')
   const household = current ?? newId()
   if (!current) {
     await db
@@ -211,6 +219,12 @@ export async function respond(db: DB, me: string, id: unknown, accept: boolean, 
     await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).run()
     return tidy(db, id)
   }
+  // someone in it has been blocked since, so it's as good as taken back
+  if (await blockedIn(db, id, me)) {
+    await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).run()
+    await tidy(db, id)
+    throw new SyncError(404, 'No such invitation')
+  }
   const current = await householdOf(db, me)
   if (current && current !== id) {
     const others = await db.prepare('SELECT 1 AS x FROM household_members WHERE household = ?1 AND account <> ?2').bind(current, me).first()
@@ -223,7 +237,7 @@ export async function respond(db: DB, me: string, id: unknown, accept: boolean, 
       .prepare(
         `INSERT INTO household_members (account, household, joined_at)
          SELECT ?2, ?1, ?3 WHERE EXISTS (SELECT 1 FROM household_invites WHERE household = ?1 AND account = ?2)
-           AND (SELECT COUNT(*) FROM household_members WHERE household = ?1) < ${MAX_MEMBERS}
+           AND (SELECT COUNT(*) FROM household_members WHERE household = ?1) < ${MAX_MEMBERS} AND NOT ${BLOCKED_IN}
          ON CONFLICT DO NOTHING`,
       )
       .bind(id, me, now),
@@ -349,7 +363,8 @@ export async function publish(
   const picture =
     typeof about.picture === 'string' && about.picture.startsWith('https://') && about.picture.length <= 500 ? about.picture : null
   const n = input.length
-  // everything gets the next number up, in one transaction, so nobody reads half a push
+  // everything gets the next number up, in one transaction, so nobody reads half a push. Another device
+  // can leave just before it, and then nothing is saved.
   const seq = (i: number) => `(SELECT seq FROM household_members WHERE account = ?1) - ${n - 1 - i}`
   const results = await db.batch([
     db
@@ -365,7 +380,8 @@ export async function publish(
             .bind(me, r.key)
         : db
             .prepare(
-              `INSERT INTO household_rows (account, key, value, seq) VALUES (?1, ?2, ?3, ${seq(i)})
+              `INSERT INTO household_rows (account, key, value, seq)
+               SELECT ?1, ?2, ?3, seq - ${n - 1 - i} FROM household_members WHERE account = ?1
                ON CONFLICT (account, key) DO UPDATE SET value = excluded.value, seq = excluded.seq
                WHERE household_rows.value IS NOT excluded.value`,
             )
@@ -378,5 +394,6 @@ export async function publish(
       )
       .bind(me),
   ])
+  if (!results[0].meta.changes) throw new SyncError(409, 'Nobody to share with')
   return { saved: results.slice(1, -1).reduce((sum, r) => sum + r.meta.changes, 0) }
 }
