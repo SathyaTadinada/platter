@@ -378,23 +378,23 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return ok({ ...rest, requests: await waitingFollows(db, account) })
       }
       case 'link':
-        return done(link(db, account, await confirmed(input.login)))
+        return await done(link(db, account, await confirmed(input.login)))
       case 'pair':
         return ok(await newPairing(db, account))
       case 'password':
-        return done(setPassword(db, account, parseProof(input.proof)))
+        return await done(setPassword(db, account, parseProof(input.proof)))
       case 'password-remove':
-        return done(removePassword(db, account))
+        return await done(removePassword(db, account))
       case 'leave':
-        return done(leave(db, input.device))
+        return await done(leave(db, input.device))
       case 'forget':
-        return done(forget(db, account))
+        return await done(forget(db, account))
       case 'devices':
         return ok({ devices: await listDevices(db, account, await sha256(input.device)) })
       case 'device-rename':
-        return done(renameDevice(db, account, input.id, input.name))
+        return await done(renameDevice(db, account, input.id, input.name))
       case 'device-remove':
-        return done(removeDevice(db, account, input.id))
+        return await done(removeDevice(db, account, input.id))
       case 'passkey-options':
         return ok(await registerOptions(db, account, rp()))
       case 'passkey-register':
@@ -402,9 +402,9 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'passkeys':
         return ok({ passkeys: await listPasskeys(db, account) })
       case 'passkey-rename':
-        return done(renamePasskey(db, account, input.id, input.name))
+        return await done(renamePasskey(db, account, input.id, input.name))
       case 'passkey-remove':
-        return done(removePasskey(db, account, input.id))
+        return await done(removePasskey(db, account, input.id))
 
       case 'profile-settings':
         return ok(await profileSettings(db, account))
@@ -426,15 +426,15 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'follow':
         return ok(await follow(db, account, input.username))
       case 'unfollow':
-        return done(unfollow(db, account, input.username))
+        return await done(unfollow(db, account, input.username))
       case 'follow-respond':
-        return done(respond(db, account, input.username, input.approve === true))
+        return await done(respond(db, account, input.username, input.approve === true))
       case 'follower-remove':
-        return done(removeFollower(db, account, input.username))
+        return await done(removeFollower(db, account, input.username))
       case 'block':
-        return done(block(db, account, input.username))
+        return await done(block(db, account, input.username))
       case 'unblock':
-        return done(unblock(db, account, input.username))
+        return await done(unblock(db, account, input.username))
       case 'follows':
         return ok(await followLists(db, account))
       case 'feed':
@@ -445,9 +445,9 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'admin-badge':
         return ok({ badges: await setBadge(db, input.member, input.badge, input.on === true) })
       case 'admin-clear':
-        return done(clearWaysIn(db, input.member))
+        return await done(clearWaysIn(db, input.member))
       case 'admin-clear-about':
-        return done(clearAbout(db, input.member))
+        return await done(clearAbout(db, input.member))
       case 'admin-hide':
         return ok({ hidden: await setHidden(db, input.member, input.on) })
       case 'admin-badges':
@@ -455,13 +455,13 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'admin-badge-create':
         return ok(await createBadge(db, input.label, input.color, input.icon))
       case 'admin-badge-rename':
-        return done(editBadge(db, input.id, { label: input.label, color: input.color, icon: input.icon }))
+        return await done(editBadge(db, input.id, { label: input.label, color: input.color, icon: input.icon }))
       case 'admin-badge-delete':
-        return done(deleteBadge(db, input.id))
+        return await done(deleteBadge(db, input.id))
       case 'admin-badge-move':
-        return done(moveBadge(db, input.id, input.by))
+        return await done(moveBadge(db, input.id, input.by))
       case 'admin-delete':
-        return done(deleteMember(db, input.member))
+        return await done(deleteMember(db, input.member))
     }
     throw new SyncError(404, 'Not found')
   } catch (e) {
