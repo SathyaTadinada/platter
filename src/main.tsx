@@ -5,11 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { applyAccent } from './lib/accent'
+import { isInstalled } from './lib/deviceName'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 import { updateReady, watchForReload } from './lib/updates'
 
-if ((navigator as { standalone?: boolean }).standalone || matchMedia('(display-mode: standalone)').matches)
-  document.documentElement.classList.add('standalone')
+if (isInstalled()) document.documentElement.classList.add('standalone')
 
 applyAccent()
 applyTheme()

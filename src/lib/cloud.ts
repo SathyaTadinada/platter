@@ -590,7 +590,8 @@ export async function signInWithPasskey(username: string, discogsId: number, ent
 export async function addPasskey(api: CloudApi): Promise<PasskeyInfo> {
   const { id, options } = await api.passkeyOptions()
   const response = await startRegistration({ optionsJSON: options })
-  return api.registerPasskey(id, response, deviceName())
+  // a passkey made in the app works in the browser too, so it's named for the browser
+  return api.registerPasskey(id, response, deviceName(undefined, undefined, false))
 }
 
 // Passkeys belong to the site's address (SITE in wrangler.jsonc) and localhost for testing

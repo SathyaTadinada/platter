@@ -1,11 +1,10 @@
 import { Share } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getSetting, setSetting } from '../db/db'
+import { isInstalled } from '../lib/deviceName'
 import { Button, Card } from './ui'
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
-
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 
 // Every browser on iOS uses Safari's engine, and they all install through Share
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
@@ -51,7 +50,7 @@ export function InstallHint() {
   }, [])
 
   const ios = isIos()
-  if (dismissed || isStandalone() || (!ios && !install)) return null
+  if (dismissed || isInstalled() || (!ios && !install)) return null
 
   const dismiss = () => {
     setDismissed(true)

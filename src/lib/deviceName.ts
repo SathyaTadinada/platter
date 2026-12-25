@@ -1,5 +1,5 @@
-// What this browser calls itself in the account's device list, like "Safari on iPhone", and what
-// sort of thing it's running on, which picks the icon and survives a rename
+// What this browser calls itself in the account's device list, like "Safari on iPhone" or "iPhone app",
+// and what sort of thing it's running on, which picks the icon and survives a rename
 
 import type { DeviceKind } from '../../worker/sync'
 
@@ -11,7 +11,13 @@ export function deviceKind(ua = navigator.userAgent, touch = navigator.maxTouchP
   return 'computer'
 }
 
-export function deviceName(ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1): string {
+// Opened from the Home Screen or as an installed app
+export const isInstalled = () =>
+  (navigator as { standalone?: boolean }).standalone === true ||
+  (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches)
+
+// The app from the Home Screen has its own storage, so it's a device apart from the browser it came from
+export function deviceName(ua = navigator.userAgent, touch = navigator.maxTouchPoints > 1, installed = isInstalled()): string {
   const browser = /Edg(e|A|iOS)?\//.test(ua)
     ? 'Edge'
     : /Firefox|FxiOS/.test(ua)
@@ -40,5 +46,6 @@ export function deviceName(ua = navigator.userAgent, touch = navigator.maxTouchP
               : /Linux/.test(ua)
                 ? 'Linux'
                 : null
+  if (os && installed) return `${os} app`
   return os ? `${browser} on ${os}` : browser
 }
