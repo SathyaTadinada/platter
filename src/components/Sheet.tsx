@@ -24,8 +24,7 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
       // still in the page a moment later means a dev-mode remount, not a close
       queueMicrotask(() => {
         if (d.isConnected) return
-        resetStatusBar()
-        leaveCopy(d, scrolls)
+        leaveCopy(d, scrolls, resetStatusBar())
       })
     }
   }, [])

@@ -47,7 +47,9 @@ export function dimStatusBar(dialog: HTMLDialogElement) {
   if (background) dialog.append(makeStrip(background))
 }
 
-// Safari keeps the last color it read, so once a dialog is gone it's shown the page's own for a moment
+// Safari keeps the last color it read, so once a dialog is gone it's shown the page's own for a
+// moment. It only looks at what's in front, so the copy that plays the closing animation needs a
+// strip too (returned), or the clock would stay dark until that's gone.
 export function resetStatusBar() {
   if (!iOS()) return
   const top = pageColor()
@@ -56,4 +58,5 @@ export function resetStatusBar() {
   const strip = makeStrip(background)
   document.body.append(strip)
   setTimeout(() => strip.remove(), 500)
+  return makeStrip(background)
 }

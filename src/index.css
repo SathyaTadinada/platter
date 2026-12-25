@@ -252,14 +252,16 @@ input[list]::-webkit-calendar-picker-indicator {
 dialog > .panel {
   animation: pop 180ms ease-out;
 }
+/* As fast and as evenly as Safari changes the color behind the clock (lib/statusBar.ts), so they
+   go together */
 dialog::backdrop {
-  animation: fade 200ms ease-out;
+  animation: fade 100ms linear;
 }
 dialog[data-leaving] > .panel {
   animation: pop-out 150ms ease-in forwards;
 }
 dialog[data-leaving]::backdrop {
-  animation: fade-out 200ms ease-out forwards;
+  animation: fade-out 100ms linear 16ms forwards;
 }
 @media (width < 40rem) {
   dialog > .panel.sheet {
