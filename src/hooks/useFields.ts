@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
-import { db, type LibraryItem } from '../db/db'
+import { db, getSetting, type LibraryItem } from '../db/db'
+import { useKept } from '../db/kept'
 import { fieldFor, matchFields, type FieldKey, type FieldMap } from '../lib/fields'
 import { useCollectionMeta } from './useCollectionMeta'
 
@@ -12,7 +13,7 @@ export function useFieldMatches() {
 
 export function useFieldState() {
   const meta = useCollectionMeta()
-  const map = useLiveQuery(async () => ((await db.settings.get('fieldMap'))?.value as FieldMap | undefined) ?? {}, [])
+  const map = useKept('fieldMap', async () => (await getSetting<FieldMap>('fieldMap')) ?? {}, [])
   const matches = useMemo(() => (meta.data && map ? matchFields(meta.data.fields, map) : null), [meta.data, map])
   return { matches, error: meta.error }
 }

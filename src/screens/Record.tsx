@@ -14,6 +14,7 @@ import { Stars } from '../components/Stars'
 import { Button, LoadError, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
+import { useRecord } from '../hooks/library'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { useFieldMatches } from '../hooks/useFields'
@@ -38,7 +39,7 @@ export function Record({ id }: { id: string }) {
   const { client, username } = useSignedIn()
   const back = useBack('/')
   const [, navigate] = useLocation()
-  const item = useLiveQuery(async () => (await db.collection.get(instanceId)) ?? null, [instanceId])
+  const item = useRecord(instanceId)
   const original = useLiveQuery(async () => (item?.masterId ? (await db.masters.get(item.masterId))?.year : 0), [item?.masterId])
   const meta = useCollectionMeta()
   const matches = useFieldMatches()
@@ -147,7 +148,8 @@ export function Record({ id }: { id: string }) {
   const url = discogsUrl(r?.uri ?? `/release/${item.releaseId}`)
   const pressed = Number(r?.released?.slice(0, 4)) || item.year
   // a reissue's year is when it was pressed; the album's own year goes beside it
-  const first = original && original !== pressed ? original : 0
+  const album = original ?? item.originalYear
+  const first = album && album !== pressed ? album : 0
   const when = pressed ? (first ? `${pressed} (originally ${first})` : String(pressed)) : first ? `originally ${first}` : null
   const where = [r?.country, when].filter(Boolean).join(' · ')
 

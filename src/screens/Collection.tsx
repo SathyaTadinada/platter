@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Disc3,
   Dices,
@@ -21,11 +20,11 @@ import { toast } from '../components/Toaster'
 import { Button, buttonClass, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
+import { isCurrent, useLibrary } from '../hooks/library'
 import { useSignedIn } from '../hooks/session'
 import { useSync } from '../hooks/sync'
 import { useFieldMatches } from '../hooks/useFields'
 import { useListening, useLogPlay } from '../hooks/plays'
-import { libraryItems } from '../lib/masters'
 import { dayAgo } from '../lib/time'
 import { useExportCollection } from '../hooks/exportCollection'
 import { usePriceBasis } from '../hooks/priceBasis'
@@ -51,7 +50,6 @@ import { discogsCollection, plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
 import { applyFields, runBulk } from '../lib/bulk'
-import { SYNC_MAX_AGE } from '../lib/sync'
 import { FieldNudge } from './FieldNudge'
 import { readChoice, writePref } from '../lib/prefs'
 import { PriceCoverage } from '../components/PriceCoverage'
@@ -86,8 +84,8 @@ export function Collection() {
   const [selected, setSelected] = useState<Set<number> | null>(null) // null = not selecting
   const meta = useCollectionMeta()
 
-  const items = useLiveQuery(libraryItems, [])
-  const syncedAt = useLiveQuery(async () => (await db.settings.get('collectionSyncedAt'))?.value as number | undefined, [])
+  const library = useLibrary()
+  const items = library?.items
 
   // a different list of records, so from its start
   const setQuery = (next: LibraryQuery) => {
@@ -189,7 +187,7 @@ export function Collection() {
     [items, query, folders, fields, currency],
   )
 
-  const fresh = syncedAt !== undefined && Date.now() - syncedAt < SYNC_MAX_AGE
+  const fresh = isCurrent(library?.syncedAt)
   const nFilters = activeFilterCount(query.filters)
   const searching = Boolean(query.q) || nFilters > 0
   const onlyCrate = !query.q && nFilters === 1 && query.filters.folder !== undefined

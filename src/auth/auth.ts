@@ -1,4 +1,5 @@
 import { db, type Session } from '../db/db'
+import { forgetKept } from '../db/kept'
 import { capture } from '../lib/cloud'
 import { clearPrefs } from '../lib/prefs'
 import { AuthError, type Auth, type Identity, type SignableRequest } from './types'
@@ -11,6 +12,7 @@ export async function wipeLocalData({ everything = false } = {}) {
   capture(false)
   const [years, lengths] = everything ? [[], []] : await Promise.all([db.masters.toArray(), db.lengths.toArray()])
   await db.delete()
+  forgetKept()
   await db.open()
   await Promise.all([db.masters.bulkPut(years), db.lengths.bulkPut(lengths)])
   sessionStorage.clear()

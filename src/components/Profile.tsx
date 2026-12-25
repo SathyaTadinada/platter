@@ -2,13 +2,21 @@ import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { getProfile } from '../api/discogs/endpoints'
+import type { UserProfile } from '../api/discogs/types'
+import { keep, lastKept } from '../db/kept'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { discogsUser } from '../lib/format'
 
 export function useProfile() {
   const { client, username } = useSignedIn()
-  return useAsync(() => getProfile(client, username), [client, username]).data
+  const key = `profile ${username}`
+  const { data } = useAsync(async () => {
+    const profile = await getProfile(client, username)
+    keep(key, profile)
+    return profile
+  }, [client, username])
+  return data ?? lastKept<UserProfile>(key)
 }
 
 export function Avatar({ src, name, size = 'size-9' }: { src?: string; name: string; size?: string }) {

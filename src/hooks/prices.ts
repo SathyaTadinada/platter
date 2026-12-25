@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { DiscogsClient } from '../api/discogs/client'
 import { useProfile } from '../components/Profile'
 import { db } from '../db/db'
+import { useKept } from '../db/kept'
 import { fetchMasterYear, staleMasters } from '../lib/masters'
 import { backgroundGapMs, fetchPrice } from '../lib/pricing'
 import { fetchLength, staleLengths } from '../lib/stylus'
@@ -140,13 +141,17 @@ export function useCurrency(): string | undefined {
 
 // Prices fetched in the last six hours, by release
 export function useFreshPrices(currency: string | undefined) {
-  return useLiveQuery(async () => {
-    if (!currency) return undefined
-    const now = Date.now()
-    const map = new Map<number, PriceEntry>()
-    for (const p of await db.prices.toArray()) if (isFresh(p, currency, now)) map.set(p.releaseId, p)
-    return map
-  }, [currency])
+  return useKept(
+    `prices ${currency}`,
+    async () => {
+      if (!currency) return undefined
+      const now = Date.now()
+      const map = new Map<number, PriceEntry>()
+      for (const p of await db.prices.toArray()) if (isFresh(p, currency, now)) map.set(p.releaseId, p)
+      return map
+    },
+    [currency],
+  )
 }
 
 // One release's price, fetched if there isn't a fresh one

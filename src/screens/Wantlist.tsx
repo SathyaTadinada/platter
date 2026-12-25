@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { addWant, removeWant } from '../api/discogs/endpoints'
@@ -7,6 +6,7 @@ import { RecordRow, statList } from '../components/stats'
 import { toast } from '../components/Toaster'
 import { Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db, type WantItem } from '../db/db'
+import { useKept } from '../db/kept'
 import { checkPrices, useCurrency, useFreshPrices, usePriceCheck } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { formatMoney } from '../lib/value'
@@ -18,14 +18,18 @@ export function Wantlist() {
   const { client, username, session } = useSignedIn()
   const back = useBack('/')
   const [error, setError] = useState<string | null>(null)
-  const wants = useLiveQuery(() => db.wants.toArray(), [])
+  const wants = useKept('wants', () => db.wants.toArray(), [])
   const currency = useCurrency()
   const prices = useFreshPrices(currency)
   const check = usePriceCheck()
-  const owned = useLiveQuery(async () => {
-    const items = await db.collection.toArray()
-    return { releases: new Set(items.map((i) => i.releaseId)), masters: new Set(items.map((i) => i.masterId).filter(Boolean)) }
-  }, [])
+  const owned = useKept(
+    'owned',
+    async () => {
+      const items = await db.collection.toArray()
+      return { releases: new Set(items.map((i) => i.releaseId)), masters: new Set(items.map((i) => i.masterId).filter(Boolean)) }
+    },
+    [],
+  )
 
   // wants synced before this page existed have no title yet
   const missing = wants?.some((w) => !w.title)

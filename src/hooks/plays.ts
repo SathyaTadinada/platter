@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from '../components/Toaster'
 import { db, getSetting, type LibraryItem } from '../db/db'
+import { useKept } from '../db/kept'
 import {
   latch,
   listening,
@@ -83,8 +84,12 @@ export function useLogPlay() {
 
 export function useListening() {
   const ids = usePlayFields()
-  return useLiveQuery(async () => {
-    const [items, plays] = await Promise.all([db.collection.toArray(), db.plays.toArray()])
-    return { rows: listening(items, plays, ids ?? {}), plays }
-  }, [ids?.count, ids?.last])
+  return useKept(
+    `listening ${ids?.count} ${ids?.last}`,
+    async () => {
+      const [items, plays] = await Promise.all([db.collection.toArray(), db.plays.toArray()])
+      return { rows: listening(items, plays, ids ?? {}), plays }
+    },
+    [ids?.count, ids?.last],
+  )
 }
