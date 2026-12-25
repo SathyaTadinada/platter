@@ -2,10 +2,12 @@
 export const still = () => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // A page fades and slides in from the right when it's opened, and from the left on going back. The
-// scrolling area itself moves, so the tab bar stays put and the page can fill in while it arrives.
+// scrolling area itself moves, so the tab bar stays put and the page can fill in while it arrives. It
+// goes further on wide screens, where the same distance is hard to notice.
 export function slideIn(el: HTMLElement, direction: 1 | -1) {
   if (still()) return
-  el.animate([{ opacity: 0, transform: `translateX(${direction * 1.5}rem)` }, {}], {
+  const distance = matchMedia('(min-width: 40rem)').matches ? 3.5 : 1.5
+  el.animate([{ opacity: 0, transform: `translateX(${direction * distance}rem)` }, {}], {
     duration: 220,
     easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
   })

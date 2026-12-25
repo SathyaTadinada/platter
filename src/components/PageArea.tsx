@@ -35,7 +35,8 @@ export function PageArea({
   }, [slot])
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col print:block">
+    // clipped at the sides, so a page sliding in from the left doesn't pass over the sidebar
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-x-clip print:block">
       {/* before the page, so Tab reaches it first */}
       <div ref={setSlot} className="absolute inset-x-0 top-0 z-10 print:hidden" />
       <main
