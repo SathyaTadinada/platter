@@ -283,6 +283,11 @@ export function Settings() {
             </List>
             {sync.error && <Notice tone="error">{sync.error}</Notice>}
           </Section>
+        </div>
+        <div>
+          <Section title="Appearance">
+            <Appearance />
+          </Section>
 
           {!demo && (
             <Section title="Listening">
@@ -304,11 +309,6 @@ export function Settings() {
               </List>
             </Section>
           )}
-        </div>
-        <div>
-          <Section title="Appearance">
-            <Appearance />
-          </Section>
 
           <Section title="Your data">
             <List>
