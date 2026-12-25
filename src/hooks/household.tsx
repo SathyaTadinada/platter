@@ -133,7 +133,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const watching = path === PATH
   const inviting = Boolean(state?.sent.length)
-  const waiting = others.length > 0 || inviting
+  const waiting = others.length > 0 || inviting || watching
   useEffect(() => {
     if (!waiting) return
     const timer = setInterval(

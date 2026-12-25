@@ -48,7 +48,8 @@ export function ListeningStats() {
     </Notice>
   )
 
-  if (!all.recent.length && !all.mostPlayed.length) {
+  // plays of records that are gone still count, though there's nothing left to list
+  if (!all.recent.length && !all.mostPlayed.length && !plays.length) {
     return (
       <div className="max-w-xl space-y-4">
         {nudge}
@@ -80,13 +81,13 @@ export function ListeningStats() {
         </Card>
       </Section>
     ),
-    most: (
+    most: all.mostPlayed.length > 0 && (
       <Section title="Most played">
         <RecordList rows={all.mostPlayed.slice(0, TOP).map((r) => ({ item: r.item, right: plural(r.count, 'play') }))} />
       </Section>
     ),
     stylus: <Stylus />,
-    recent: (
+    recent: all.recent.length > 0 && (
       <Section title="Recently played">
         <RecordList rows={all.recent.slice(0, TOP).map((r) => ({ item: r.item, right: dayAgo(r.last!) }))} />
       </Section>

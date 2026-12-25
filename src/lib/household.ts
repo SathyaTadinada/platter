@@ -84,8 +84,8 @@ export async function publishHousehold(
   )
   const marks = Object.fromEntries([...rows].map(([key, value]) => [key, rowMark(value)]))
   const chosen = JSON.stringify(state.sharing)
-  const save = (full: number) =>
-    still() ? setSetting(SHARED, { joinedAt: me.joinedAt, choice: chosen, rows: marks, full } satisfies Sent) : undefined
+  const save = (full: number, rows = marks) =>
+    still() ? setSetting(SHARED, { joinedAt: me.joinedAt, choice: chosen, rows, full } satisfies Sent) : undefined
 
   const sent = await getSetting<Sent>(SHARED)
   const usable = sent?.joinedAt === me.joinedAt && sent.choice === chosen ? sent : undefined
@@ -113,9 +113,19 @@ export async function publishHousehold(
   for (const key of Object.keys(before)) if (!(key in marks)) changes.push({ key, value: null })
   const newPicture = picture && picture !== me.picture ? picture : undefined
   if (changes.length || newPicture || !me.publishedAt) {
+    // what's up so far, saved as it goes, so one that's cut off carries on from there. Starting over
+    // would find something just sent and take the rest to be there too.
+    const up = { ...before }
+    await save(full, up)
     for (let i = 0; i === 0 || i < changes.length; i += PAGE) {
       if (!still()) return 0
-      await api.publishHousehold(changes.slice(i, i + PAGE), newPicture)
+      const page = changes.slice(i, i + PAGE)
+      await api.publishHousehold(page, newPicture)
+      for (const { key, value } of page) {
+        if (value === null) delete up[key]
+        else up[key] = marks[key]
+      }
+      if (i + PAGE < changes.length) await save(full, up)
     }
   }
   await save(full)

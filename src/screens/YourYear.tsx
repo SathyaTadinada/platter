@@ -127,12 +127,12 @@ function Review({ r, currency, username }: { r: YearReview; currency: string; us
         </Card>
       </Section>
     ),
-    most: r.plays > 0 && (
+    most: r.topRecords.length > 0 && (
       <Section title="Most played">
         <RecordList rows={r.topRecords.map(({ item, count }) => ({ item, right: plural(count, 'play') }))} />
       </Section>
     ),
-    artists: r.plays > 0 && (
+    artists: r.topArtists.length > 0 && (
       <Section title="Top artists">
         <TopArtists artists={r.topArtists} text={(n) => plural(n, 'play')} />
       </Section>

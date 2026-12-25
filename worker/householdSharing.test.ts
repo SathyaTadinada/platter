@@ -116,6 +116,31 @@ describe('sending your records', () => {
     expect(await live()).toEqual([1, 3])
   })
 
+  it('carries on after being cut off partway', async () => {
+    const { d1, ana } = await home()
+    await load(
+      Array.from({ length: 450 }, (_, i) => record(i + 1)),
+      900,
+    )
+    const records = async () => (await server.state(d1, ana.account)).members[0].records
+    // the first reply gets lost, then the connection goes after one more
+    let n = 0
+    const flaky = {
+      ...ana.api,
+      publishHousehold: async (rows: server.HouseholdRow[]) => {
+        if (++n === 3) throw new Error('offline')
+        const reply = await ana.api.publishHousehold(rows)
+        if (n === 1) throw new Error('no reply')
+        return reply
+      },
+    } as CloudApi
+    await expect(send(flaky)).rejects.toThrow()
+    clock = 5000
+    await expect(send(flaky)).rejects.toThrow()
+    await send(ana.api)
+    expect(await records()).toBe(450)
+  })
+
   it('leaves out hidden crates and unpicked details, straight away', async () => {
     const { d1, ana, ben, live } = await home()
     await load([record(1, { rating: 4, fields: { 1: 'Mint (M)' } }), record(2, { folderId: 7 })], 900)
