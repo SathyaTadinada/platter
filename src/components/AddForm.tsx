@@ -12,6 +12,7 @@ import { holdBackground } from '../lib/task'
 import { Field, inline, kindOf, Row } from './CopyDetails'
 import { CrateSelect } from './CrateSelect'
 import { useProfile } from './Profile'
+import { Sheet } from './Sheet'
 import { Stars } from './Stars'
 import { Button, List, Notice, Switch, ToggleChip } from './ui'
 
@@ -36,7 +37,7 @@ export function AddForm({
   release: Release
   onAdded: (a: Added) => void
   their?: { owner: string; copy: CopyDetails }
-  sheet?: boolean // in a sheet, where Add stays at the bottom however far the form scrolls
+  sheet?: { title: string; onClose: () => void } // shown in a sheet, with Add in the bar at its bottom
 }) {
   const { client, username } = useSignedIn()
   const meta = useCollectionMeta()
@@ -199,8 +200,8 @@ export function AddForm({
   }
   const isNotes = (f: (typeof fields)[number]) => kindOf(f, keyOf(f.id)) === 'notes'
 
-  return (
-    <div className="space-y-3">
+  const rows = (
+    <>
       {two ? (
         // two columns of about the same height: their details, the crate, and notes on the left, the
         // details of the copy on the right
@@ -225,18 +226,27 @@ export function AddForm({
           {fields.map(field)}
         </List>
       )}
-      <div
-        className={
-          sheet
-            ? 'sticky -bottom-4 -mx-4 -mb-4 space-y-3 border-t border-stone-200 bg-white p-4 pb-[max(env(safe-area-inset-bottom),1rem)] dark:border-stone-800 dark:bg-stone-900'
-            : 'space-y-3'
-        }
-      >
-        {(error || meta.error) && <Notice tone="error">{error ?? meta.error?.message}</Notice>}
-        <Button className="w-full" onClick={add} disabled={busy || !folderId}>
-          {busy ? 'Adding…' : 'Add to collection'}
-        </Button>
-      </div>
+    </>
+  )
+  const actions = (
+    <div className="space-y-3">
+      {(error || meta.error) && <Notice tone="error">{error ?? meta.error?.message}</Notice>}
+      <Button className="w-full" onClick={add} disabled={busy || !folderId}>
+        {busy ? 'Adding…' : 'Add to collection'}
+      </Button>
+    </div>
+  )
+
+  if (sheet)
+    return (
+      <Sheet title={sheet.title} width={their ? '3xl' : 'md'} bodyClassName="p-4" footer={actions} onClose={sheet.onClose}>
+        {rows}
+      </Sheet>
+    )
+  return (
+    <div className="space-y-3">
+      {rows}
+      {actions}
     </div>
   )
 }

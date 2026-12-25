@@ -128,7 +128,7 @@ export function Sheet({
     >
       <div
         ref={panel}
-        className={`panel sheet mt-auto flex max-h-[90dvh] w-full flex-col overflow-auto rounded-t-3xl text-stone-900 sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
+        className={`panel sheet mt-auto flex max-h-[90dvh] w-full flex-col overflow-auto overscroll-contain rounded-t-3xl text-stone-900 sm:m-auto sm:rounded-3xl dark:text-stone-100 ${backgrounds[background]} ${widths[width]}`}
       >
         <div {...pull} className="flex items-center gap-1 border-b border-stone-200 px-5 py-3 max-sm:touch-none dark:border-stone-800">
           {before}
@@ -144,7 +144,7 @@ export function Sheet({
             <X size={20} />
           </button>
         </div>
-        <div className={`min-h-0 flex-auto overflow-y-auto ${bodyClassName}`}>{children}</div>
+        <div className={`min-h-0 flex-auto overflow-y-auto overscroll-contain ${bodyClassName}`}>{children}</div>
         {footer && (
           <div className="border-t border-stone-200 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] dark:border-stone-800">
             {footer}

@@ -119,7 +119,7 @@ export function Menu({
           aria-label={label}
           tabIndex={-1}
           style={short ? place : undefined}
-          className={`z-30 min-w-56 overflow-y-auto ${short ? '' : `absolute top-full mt-1 max-h-[70dvh] ${align === 'right' ? 'right-0' : 'left-0'}`} rounded-xl bg-white py-1 shadow-xl focus:outline-none ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700`}
+          className={`z-30 min-w-56 overflow-y-auto overscroll-contain ${short ? '' : `absolute top-full mt-1 max-h-[70dvh] ${align === 'right' ? 'right-0' : 'left-0'}`} rounded-xl bg-white py-1 shadow-xl focus:outline-none ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700`}
         >
           {items.map((item) => (
             <button

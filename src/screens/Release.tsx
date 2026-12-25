@@ -7,7 +7,6 @@ import { AddForm, type Added } from '../components/AddForm'
 import { MarketPrice } from '../components/MarketPrice'
 import { RecordLayout, YourCopies } from '../components/RecordLayout'
 import { ShareButton } from '../components/ShareButton'
-import { Sheet } from '../components/Sheet'
 import { toast } from '../components/Toaster'
 import { IconButton, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
@@ -153,7 +152,12 @@ export function Release({ id }: { id: string }) {
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-stone-900/5 px-3 py-1.5 text-sm font-medium hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15"
+                  // stands out from the tags and listen links around it, unless you already have the record
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
+                    copyCount
+                      ? 'bg-stone-900/5 hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15'
+                      : 'bg-stone-900 text-white hover:opacity-90 active:opacity-80 dark:bg-accent dark:text-accent-fg'
+                  }`}
                 >
                   <Plus size={16} aria-hidden />
                   {copyCount ? 'Add another copy' : 'Add to my collection'}
@@ -179,14 +183,12 @@ export function Release({ id }: { id: string }) {
           </Section>
         )}
         {adding && (
-          <Sheet
-            title={copyCount ? 'Add another copy' : 'Add to my collection'}
-            width={their ? '3xl' : 'md'}
-            bodyClassName="p-4"
-            onClose={() => setAdding(false)}
-          >
-            <AddForm release={r} onAdded={added} their={their ?? undefined} sheet />
-          </Sheet>
+          <AddForm
+            release={r}
+            onAdded={added}
+            their={their ?? undefined}
+            sheet={{ title: copyCount ? 'Add another copy' : 'Add to my collection', onClose: () => setAdding(false) }}
+          />
         )}
         <Section title="Market">
           {digital ? (

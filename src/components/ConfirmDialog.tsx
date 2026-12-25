@@ -39,7 +39,7 @@ export function ConfirmDialog({
       onClick={(e) => e.target === ref.current && cancel()}
       className={modal}
     >
-      <div className="panel m-auto max-h-full w-[calc(100%-2rem)] max-w-sm overflow-auto rounded-3xl bg-white p-6 text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100">
+      <div className="panel m-auto max-h-full w-[calc(100%-2rem)] max-w-sm overflow-auto overscroll-contain rounded-3xl bg-white p-6 text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100">
         <h2 id="confirm-title" className="text-lg font-semibold">
           {title}
         </h2>
