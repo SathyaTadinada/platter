@@ -38,7 +38,7 @@ function resumed(spin: Spin, t: number): { spin: Spin; t: number } {
   return { spin: { from: angleAt(spin, t) - UP * speed ** 2, to: Infinity }, t: UP_TIME * speed }
 }
 
-const clock = () => Number(document.timeline.currentTime) / 1000
+export const clock = () => Number(document.timeline.currentTime) / 1000
 
 export type Spinner = ReturnType<typeof spinner>
 

@@ -66,7 +66,8 @@ const COLLAPSED_KEY = 'platter.sidebarCollapsed'
 
 const loadCollapsed = () => readPref(COLLAPSED_KEY) === '1'
 
-// Desktop: sidebar, collapsible to icons only
+// Desktop: sidebar, collapsible to icons only. The logo, icons, and picture keep their place either way, so
+// only the edge and the button move while the names fade.
 export function SideNav() {
   const isCurrent = useCurrent()
   const targetOf = useTarget()
@@ -80,44 +81,45 @@ export function SideNav() {
     writePref(COLLAPSED_KEY, collapsed ? '0' : '1')
   }
 
+  const fade = `whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : ''}`
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose
 
   return (
     <nav
-      className={`hidden shrink-0 flex-col border-r border-stone-200 bg-white py-5 transition-[width] lg:flex print:hidden dark:border-stone-800 dark:bg-stone-950 ${
-        collapsed ? 'w-[4.5rem] items-center px-2' : 'w-64 px-3'
+      className={`hidden shrink-0 flex-col overflow-hidden border-r border-stone-200 bg-white px-3 py-5 transition-[width] duration-200 lg:flex print:hidden dark:border-stone-800 dark:bg-stone-950 ${
+        collapsed ? 'w-[4.5rem]' : 'w-64'
       }`}
     >
-      <div className={`mb-8 flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between pr-1 pl-3'}`}>
+      <div className={`relative mb-8 flex pl-[7px] transition-[padding] duration-200 ${collapsed ? 'pb-10' : ''}`}>
         <Link href="/" className="flex items-center gap-2.5 text-[1.75rem] font-bold tracking-tight" aria-label="Platter" {...logo.hover}>
           <Disc3 size={34} {...logo.disc} aria-hidden />
-          {!collapsed && 'Platter'}
+          <span className={fade}>Platter</span>
         </Link>
         <button
           type="button"
           onClick={toggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-900 dark:hover:text-stone-100"
+          className={`absolute rounded-lg p-1.5 text-stone-500 transition-[top,right] duration-200 ${collapsed ? 'top-[50px] right-[7px]' : 'top-[5px] right-1'} hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-900 dark:hover:text-stone-100`}
         >
           <ToggleIcon size={20} />
         </button>
       </div>
-      <ul className={`space-y-1 ${collapsed ? '' : 'w-full'}`}>
+      <ul className="space-y-1">
         {tabs.map(({ section, label, Icon }) => (
           <li key={section}>
             <Link
               {...targetOf(section)}
               aria-current={isCurrent(section) ? 'page' : undefined}
               title={collapsed ? label : undefined}
-              className={`flex items-center gap-3 rounded-lg py-2 font-medium ${collapsed ? 'justify-center px-2.5' : 'px-3'} ${
+              className={`flex items-center gap-3 overflow-hidden rounded-lg px-3.5 py-2 font-medium ${
                 isCurrent(section)
                   ? 'bg-stone-100 text-accent dark:bg-stone-900'
                   : 'text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900'
               }`}
             >
-              <Icon size={20} aria-hidden />
-              {collapsed ? <span className="sr-only">{label}</span> : label}
+              <Icon size={20} className="shrink-0" aria-hidden />
+              <span className={fade}>{label}</span>
             </Link>
           </li>
         ))}
@@ -126,7 +128,7 @@ export function SideNav() {
         <ProfileLink
           to={yours}
           compact={collapsed}
-          className={`mt-auto rounded-lg py-2 hover:bg-stone-100 dark:hover:bg-stone-900 ${collapsed ? 'justify-center px-1.5' : 'px-3'}`}
+          className="mt-auto overflow-hidden rounded-lg px-1.5 py-2 hover:bg-stone-100 dark:hover:bg-stone-900"
         />
       )}
     </nav>

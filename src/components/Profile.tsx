@@ -40,7 +40,7 @@ export function ProfileLink({
 }: {
   detail?: string
   className?: string
-  compact?: boolean
+  compact?: boolean // for the sidebar: whether it's down to the picture
   to?: string
   chevron?: boolean // a row in a list that opens a page, so it ends like the others
 }) {
@@ -50,7 +50,7 @@ export function ProfileLink({
   const inner = (
     <>
       <YourAvatar />
-      <span className={compact ? 'sr-only' : 'min-w-0'}>
+      <span className={compact === undefined ? 'min-w-0' : `w-42 shrink-0 transition-opacity duration-200 ${compact ? 'opacity-0' : ''}`}>
         <span className="block truncate font-medium">{name}</span>
         {detail && <span className="block truncate text-sm text-stone-500">{detail}</span>}
       </span>
