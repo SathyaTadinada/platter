@@ -3,10 +3,12 @@ import { Link, useLocation } from 'wouter'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
 import { Button, Card, ExternalLink, Notice } from '../components/ui'
+import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { signInWithToken, tokenProblem } from '../lib/signIn'
 
 export function Welcome({ error }: { error?: string }) {
+  const logo = useLogoSpin()
   const [useToken, setUseToken] = useState(false)
   // Back from the token form puts focus on the link that opened it
   const tokenLink = useRef<HTMLButtonElement>(null)
@@ -44,8 +46,10 @@ export function Welcome({ error }: { error?: string }) {
     <div className="flex min-h-dvh flex-col items-center px-6 pt-[max(env(safe-area-inset-top),1.5rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
       <main className="flex w-full flex-1 items-center justify-center gap-20">
         <div className="flex w-full max-w-sm flex-col items-center text-center">
-          <Disc3 size={56} strokeWidth={1.5} className="text-accent" aria-hidden />
-          <h1 className="mt-4 text-4xl font-bold tracking-tight">Platter</h1>
+          <div className="flex flex-col items-center" {...logo.hover}>
+            <Disc3 size={56} strokeWidth={1.5} {...logo.disc} aria-hidden />
+            <h1 className="mt-4 text-4xl font-bold tracking-tight">Platter</h1>
+          </div>
           <p className="mt-2 text-stone-500">Scan your records into Discogs.</p>
           <p className="mt-4 text-sm text-stone-500">See what they’re worth, log what you play, and share your collection.</p>
 

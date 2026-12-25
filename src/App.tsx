@@ -15,6 +15,7 @@ import type { Session } from './db/db'
 import { useSignOut } from './hooks/signOut'
 import { CloudProvider } from './hooks/cloud'
 import { HouseholdProvider } from './hooks/household'
+import { useLogoSpin } from './hooks/logoSpin'
 import { SessionProvider, useSession } from './hooks/session'
 import { QueueProvider } from './hooks/queue'
 import { SyncProvider } from './hooks/sync'
@@ -235,11 +236,12 @@ function Routes({ error }: { error?: string }) {
 // Around a profile opened from a shared link by someone without Platter: the app's name, and a
 // way in, where the tabs would be
 function Visitor({ children }: { children: ReactNode }) {
+  const logo = useLogoSpin()
   return (
     <div className="fixed inset-0 flex flex-col">
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 pt-[env(safe-area-inset-top)] dark:border-stone-800 dark:bg-stone-950">
-        <Link href="/" className="flex min-h-14 items-center gap-2 text-xl font-bold tracking-tight">
-          <Disc3 size={26} className="text-accent" aria-hidden />
+        <Link href="/" className="flex min-h-14 items-center gap-2 text-xl font-bold tracking-tight" {...logo.hover}>
+          <Disc3 size={26} {...logo.disc} aria-hidden />
           Platter
         </Link>
         <Link href="/" className={buttonClass('primary', 'min-h-9 px-4 text-sm')}>

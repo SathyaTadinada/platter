@@ -2,6 +2,7 @@ import { ChartLine, Disc3, LibraryBig, PanelLeftClose, PanelLeftOpen, ScanBarcod
 import { useState, type MouseEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useYourPage } from '../hooks/cloud'
+import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { onRoot, sectionFor, tabAgain, tabTarget, type Section } from '../lib/nav'
 import { ProfileLink } from './Profile'
@@ -72,6 +73,7 @@ export function SideNav() {
   const { session } = useSession()
   const [collapsed, setCollapsed] = useState(loadCollapsed)
   const yours = useYourPage()
+  const logo = useLogoSpin()
 
   function toggle() {
     setCollapsed(!collapsed)
@@ -87,8 +89,8 @@ export function SideNav() {
       }`}
     >
       <div className={`mb-8 flex items-center ${collapsed ? 'flex-col gap-3' : 'justify-between pr-1 pl-3'}`}>
-        <Link href="/" className="flex items-center gap-2.5 text-[1.75rem] font-bold tracking-tight" aria-label="Platter">
-          <Disc3 size={34} className="text-accent" aria-hidden />
+        <Link href="/" className="flex items-center gap-2.5 text-[1.75rem] font-bold tracking-tight" aria-label="Platter" {...logo.hover}>
+          <Disc3 size={34} {...logo.disc} aria-hidden />
           {!collapsed && 'Platter'}
         </Link>
         <button
