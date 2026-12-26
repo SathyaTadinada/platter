@@ -441,7 +441,7 @@ export function Profile({ username }: { username: string }) {
                         <div className="relative">
                           <Cover
                             item={r}
-                            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 transition group-active:scale-[0.98] ${on ? 'opacity-70 ring-4 ring-accent' : ''}`}
+                            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 group-active:scale-[0.98] ${on ? 'opacity-70 ring-4 ring-accent' : ''}`}
                           />
                           {picking && (
                             <span className="absolute top-2 right-2">

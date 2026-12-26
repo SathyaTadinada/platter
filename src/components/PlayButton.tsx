@@ -64,7 +64,7 @@ export function SidesMenu({
   )
 }
 
-const pill = 'bg-stone-900 text-white transition disabled:opacity-50 dark:bg-accent dark:text-accent-fg'
+const pill = 'bg-stone-900 text-white transition-colors disabled:opacity-50 dark:bg-accent dark:text-accent-fg'
 
 // The whole record in one tap, or some of its sides from the menu
 export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tracklist?: Track[]; failed?: boolean }) {

@@ -65,7 +65,7 @@ function QuickPlay({ title, onPlay, playing, className }: { title: string; onPla
       disabled={playing}
       aria-label={`Log a play of ${title}`}
       title="Log a play"
-      className={`hidden items-center justify-center rounded-full pointer-fine:flex ${playing ? 'opacity-100' : 'opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100'} ${className}`}
+      className={`hidden items-center justify-center rounded-full pointer-fine:flex ${className}`}
     >
       <Disc3 size={18} className={playing ? 'animate-spin' : ''} aria-hidden />
     </button>
@@ -79,7 +79,7 @@ export function GridTile({ item, note, lentTo, owner, onPlay, playing, selected,
         <div className="relative">
           <Cover
             item={item}
-            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 transition group-active:scale-[0.98] ${selected ? 'opacity-70 ring-4 ring-accent' : ''}`}
+            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 group-active:scale-[0.98] ${selected ? 'opacity-70 ring-4 ring-accent' : ''}`}
           />
           {onSelect && !off && (
             <span className="absolute top-2 right-2">
@@ -97,14 +97,13 @@ export function GridTile({ item, note, lentTo, owner, onPlay, playing, selected,
         {note && <p className="text-sm font-medium tabular-nums">{note}</p>}
       </Tap>
       {onPlay && !onSelect && (
-        // over the cover's bottom right corner, outside the link so it doesn't open the record. Its shadow stays
-        // clear of the next cover: while it fades, Safari redraws whatever it touches, a pixel off.
+        // over the cover's bottom right corner, outside the link so it doesn't open the record
         <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
           <QuickPlay
             title={item.title}
             onPlay={onPlay}
             playing={playing}
-            className="pointer-events-auto absolute right-2 bottom-2 size-9 bg-black/65 text-white shadow-md transition hover:bg-black/80"
+            className={`pointer-events-auto absolute right-2 bottom-2 size-9 transition-colors ${playing ? 'bg-black/65 text-white' : 'text-transparent group-hover/tile:bg-black/65 group-hover/tile:text-white hover:bg-black/80! focus-visible:bg-black/65 focus-visible:text-white'}`}
           />
         </div>
       )}
@@ -152,7 +151,7 @@ export function ListRow({ item, note, noteDetail, lentTo, owner, onPlay, playing
           title={item.title}
           onPlay={onPlay}
           playing={playing}
-          className="mr-2 size-9 shrink-0 text-stone-500 hover:bg-stone-200 hover:text-stone-900 dark:hover:bg-stone-700 dark:hover:text-stone-100"
+          className={`mr-2 size-9 shrink-0 hover:bg-stone-200 hover:text-stone-900 dark:hover:bg-stone-700 dark:hover:text-stone-100 ${playing ? 'text-stone-500' : 'text-transparent group-hover/tile:text-stone-500 focus-visible:text-stone-500'}`}
         />
       )}
     </li>

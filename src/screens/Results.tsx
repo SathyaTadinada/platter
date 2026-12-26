@@ -339,7 +339,7 @@ function ShowFilter({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(k)}
-            className={`rounded-full px-3 py-1.5 text-sm transition ${
+            className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
               on
                 ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
                 : 'bg-stone-200 text-stone-800 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'

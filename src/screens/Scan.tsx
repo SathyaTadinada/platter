@@ -199,7 +199,11 @@ export function Scan() {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-stone-600 dark:text-stone-300">
                 <ScanBarcode size={48} aria-hidden />
                 <p className="text-sm">Point the camera at the barcode</p>
-                <button type="button" onClick={start} className={buttonClass('primary', 'bg-accent! text-accent-fg!')}>
+                <button
+                  type="button"
+                  onClick={start}
+                  className={buttonClass('primary', 'bg-accent! text-accent-fg! hover:bg-accent/90! active:bg-accent/80!')}
+                >
                   Start camera
                 </button>
                 <button
@@ -259,7 +263,7 @@ export function Scan() {
                   type="button"
                   onClick={shutter}
                   aria-label="Take photo"
-                  className="absolute bottom-4 left-1/2 size-16 -translate-x-1/2 rounded-full border-4 border-white bg-white/25 transition active:scale-90 active:bg-white/60"
+                  className="absolute bottom-4 left-1/2 size-16 -translate-x-1/2 rounded-full border-4 border-white bg-white/25 transition-colors active:scale-90 active:bg-white/60"
                 />
                 <div className="absolute right-3 bottom-5 flex items-center gap-2">
                   {zoom.levels.length > 0 && (

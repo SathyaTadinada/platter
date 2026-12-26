@@ -393,7 +393,7 @@ function Appearance() {
               setAccent(a.id)
               setLocal(a.id)
             }}
-            className={`flex aspect-square w-full items-center justify-center rounded-full bg-accent transition hover:scale-105 ${
+            className={`flex aspect-square w-full items-center justify-center rounded-full bg-accent hover:scale-105 ${
               accent === a.id ? 'ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-stone-900' : ''
             }`}
             data-accent={a.id}

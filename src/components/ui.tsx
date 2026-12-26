@@ -19,17 +19,22 @@ import { HeaderSlot, PageShown } from './PageArea'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'danger'
 
+// Hovering or pressing only ever fades colors, here and everywhere else. Fading opacity or size makes Safari
+// draw the button on its own until it's done, up to a pixel off, so it jumps.
 const variants: Record<Variant, string> = {
-  primary: 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg active:opacity-80 hover:opacity-90',
-  secondary: 'bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100 active:opacity-80 hover:opacity-90',
+  primary:
+    'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg hover:bg-stone-900/90 active:bg-stone-900/80 dark:hover:bg-accent/90 dark:active:bg-accent/80',
+  secondary:
+    'bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100 hover:bg-stone-200/90 active:bg-stone-200/80 dark:hover:bg-stone-800/90 dark:active:bg-stone-800/80',
   ghost: 'text-stone-700 dark:text-stone-300 active:bg-stone-200 hover:bg-stone-100 dark:active:bg-stone-800 dark:hover:bg-stone-900',
   // red text for anything that removes or leaves; solid red only for the final yes in a confirmation
-  destructive: 'bg-stone-200 text-red-700 dark:bg-stone-800 dark:text-red-400 active:opacity-80 hover:opacity-90',
-  danger: 'bg-red-600 text-white active:opacity-80',
+  destructive:
+    'bg-stone-200 text-red-700 dark:bg-stone-800 dark:text-red-400 hover:bg-stone-200/90 active:bg-stone-200/80 dark:hover:bg-stone-800/90 dark:active:bg-stone-800/80',
+  danger: 'bg-red-600 text-white active:bg-red-600/80',
 }
 
 export const buttonClass = (variant: Variant = 'primary', extra = '') =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition disabled:opacity-40 ${variants[variant]} ${extra}`
+  `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition-colors disabled:opacity-40 ${variants[variant]} ${extra}`
 
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return <button type="button" className={buttonClass(variant, className)} {...props} />
