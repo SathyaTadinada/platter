@@ -234,11 +234,14 @@ function InviteForm({
           if (who && !busy) submit()
         }}
       >
+        {/* a search field that doesn't say "username", or browsers offer to fill in your own sign-in */}
         <input
+          type="search"
+          enterKeyHint="send"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          aria-label="Their Discogs username"
-          placeholder="Their Discogs username"
+          aria-label="Their Discogs handle"
+          placeholder="Their Discogs handle"
           maxLength={100}
           autoComplete="off"
           autoCapitalize="none"
@@ -247,7 +250,7 @@ function InviteForm({
           data-1p-ignore
           data-bwignore
           data-lpignore="true"
-          className={fieldClass}
+          className={`${fieldClass} [&::-webkit-search-cancel-button]:hidden`}
         />
         <Button type="submit" disabled={!who || busy} className="shrink-0">
           Invite
