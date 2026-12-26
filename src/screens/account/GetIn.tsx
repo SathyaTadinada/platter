@@ -3,7 +3,7 @@ import { PairingCodeInput } from '../../components/PairingCode'
 import { fieldClass, PasswordInput } from '../../components/PasswordField'
 import { Button, Card, Notice, Section } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { CloudError, passkeysHere, type WaysIn } from '../../lib/cloud'
+import { passkeysHere, statusOf, whyNot, type WaysIn } from '../../lib/cloud'
 import { created, explain } from './shared'
 
 // Not in yet: make the account, or get into the one this Discogs user has
@@ -17,8 +17,12 @@ export function GetIn() {
   const [wrong, setWrong] = useState(false)
   const [codeKey, setCodeKey] = useState(0)
 
+  const check = () => {
+    setError(null)
+    cloud.waysIn().then(setWays, (e) => setError(`Couldn’t check for your Platter account. ${whyNot(e)}`))
+  }
   useEffect(() => {
-    cloud.waysIn().then(setWays, () => setWays({ exists: false, password: false, passkeys: false, legacy: false }))
+    check()
     // once per visit (waysIn is a new function on every render)
   }, [cloud.username])
 
@@ -30,7 +34,7 @@ export function GetIn() {
       await task()
     } catch (e) {
       setError(explain(e, wrongText))
-      setWrong(e instanceof CloudError && e.status === 401)
+      setWrong(statusOf(e) === 401)
       if (mode === 'code') setCodeKey((k) => k + 1) // clear the boxes for another try
     } finally {
       setBusy(false)
@@ -54,7 +58,16 @@ export function GetIn() {
   const errorNotice = error && <Notice tone="error">{error}</Notice>
 
   let body: ReactNode
-  if (!ways) {
+  if (!ways && error) {
+    body = (
+      <div className="space-y-4">
+        {errorNotice}
+        <Button variant="secondary" className="w-full" onClick={check}>
+          Try again
+        </Button>
+      </div>
+    )
+  } else if (!ways) {
     body = <p className="py-6 text-center text-sm text-stone-500">Checking…</p>
   } else if (!ways.exists) {
     body = (

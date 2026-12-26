@@ -4,7 +4,7 @@ import { Redirect } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu } from '../../components/Menu'
 import { fieldClass } from '../../components/PasswordField'
-import { PersonRow, smallButton, TRY_LATER } from '../../components/PersonRow'
+import { PersonRow, smallButton } from '../../components/PersonRow'
 import { Avatar } from '../../components/Profile'
 import { toast } from '../../components/Toaster'
 import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
@@ -12,7 +12,7 @@ import { useCloud } from '../../hooks/cloud'
 import { useHousehold } from '../../hooks/household'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { useEdits } from '../../hooks/useEdits'
-import { CloudError, type CloudApi, type HouseholdState, type Housemate } from '../../lib/cloud'
+import { statusOf, whyNot, type CloudApi, type HouseholdState, type Housemate } from '../../lib/cloud'
 import { andList, plural } from '../../lib/format'
 import { NOBODY, startStylus } from '../../lib/household'
 import { timeAgo } from '../../lib/time'
@@ -21,7 +21,9 @@ import { CopyChoices } from './ProfileArea'
 const MOST = 6 // as worker/household has it
 
 const about = (picture: string | null) => (picture ? JSON.stringify({ avatar: picture }) : null)
-const status = (e: unknown) => (e instanceof CloudError ? e.status : undefined)
+// what only the owner can do, to someone who's in it
+const ownerOnly = (status?: number) =>
+  status === 403 ? 'You don’t own the household anymore.' : status === 404 ? 'They aren’t in your household anymore.' : undefined
 
 const detailOf = (m: Housemate) =>
   m.publishedAt === null ? `Joined ${timeAgo(m.joinedAt)}` : `${plural(m.records, 'record')} · Updated ${timeAgo(m.publishedAt)}`
@@ -47,8 +49,7 @@ export function Household() {
       await change(action)
       return true
     } catch (e) {
-      const { status: code, message } = { status: status(e), message: status(e) === 0 ? (e as Error).message : TRY_LATER }
-      setError(why(code) ?? message)
+      setError(why(statusOf(e)) ?? whyNot(e))
       return false
     } finally {
       setBusy(false)
@@ -85,7 +86,7 @@ export function Household() {
           action="Remove"
           onConfirm={() => {
             setRemoving(null)
-            act((api) => api.removeHousemate(removing))
+            act((api) => api.removeHousemate(removing), ownerOnly)
           }}
           onCancel={() => setRemoving(null)}
         >
@@ -99,7 +100,7 @@ export function Household() {
           action="Make owner"
           onConfirm={async () => {
             setPromoting(null)
-            if (await act((api) => api.makeOwner(promoting))) toast(`${promoting} owns the household now`, { tone: 'success' })
+            if (await act((api) => api.makeOwner(promoting), ownerOnly)) toast(`${promoting} owns the household now`, { tone: 'success' })
           }}
           onCancel={() => setPromoting(null)}
         >
@@ -207,7 +208,12 @@ export function Household() {
           )}
 
           {members.length + sent.length < MOST && <InviteForm state={state} busy={busy} onInvite={act} />}
-          {(mine || invites.length > 0) && <WhatYouShare state={state} onError={() => setError(TRY_LATER)} />}
+          {(mine || invites.length > 0) && (
+            <WhatYouShare
+              state={state}
+              onError={(e) => setError(statusOf(e) === 409 ? 'Nobody else is in your household anymore.' : whyNot(e))}
+            />
+          )}
 
           {others.length > 0 && (
             <Section>
@@ -296,7 +302,7 @@ function InviteForm({
 }
 
 // Every record goes, apart from crates left out here, with whichever of its details are picked
-function WhatYouShare({ state, onError }: { state: HouseholdState; onError: () => void }) {
+function WhatYouShare({ state, onError }: { state: HouseholdState; onError: (e: unknown) => void }) {
   const { setSharing } = useHousehold()
   const meta = useCollectionMeta()
   const { sharing } = state
@@ -341,7 +347,7 @@ function WhatYouShare({ state, onError }: { state: HouseholdState; onError: () =
 }
 
 // For people who play on the same turntable: one stylus, with everyone's hours on it
-function StylusRow({ state, onError }: { state: HouseholdState; onError: () => void }) {
+function StylusRow({ state, onError }: { state: HouseholdState; onError: (e: unknown) => void }) {
   const cloud = useCloud()
   const { change } = useHousehold()
   const [next, setNext] = useState<boolean | null>(null) // while it's being saved
@@ -360,8 +366,8 @@ function StylusRow({ state, onError }: { state: HouseholdState; onError: () => v
     setNext(want)
     try {
       await change((api) => (want ? startStylus(api) : api.saveStylus({ on: false })))
-    } catch {
-      onError()
+    } catch (e) {
+      onError(e)
     }
     setNext(null)
   }

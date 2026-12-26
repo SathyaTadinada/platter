@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FollowButton, PersonRow, smallButton, type FollowState } from '../../components/PersonRow'
 import { Button, List, Notice, Screen, Section, Segmented, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import type { Follows, Person } from '../../lib/cloud'
+import { statusOf, whyNot, type Follows, type Person } from '../../lib/cloud'
 import { replaceAddress } from '../../lib/nav'
 import { explain } from './shared'
 
@@ -45,7 +45,7 @@ export function Connections() {
     if (cloud.api) setFollows(await cloud.api.follows())
   }, [cloud.api])
   useEffect(() => {
-    reload().catch((e) => setError(explain(e, 'Couldn’t load this just now. Try again in a minute.')))
+    reload().catch((e) => setError(`Couldn’t load this. ${whyNot(e)}`))
   }, [reload])
   // the address follows the list, so Back and a reload come back to it
   useEffect(() => replaceAddress(peopleLink(list)), [list])
@@ -70,7 +70,8 @@ export function Connections() {
       else await a.unblock(username)
       await reload()
     } catch (e) {
-      setError(explain(e, 'This device isn’t signed in anymore.'))
+      setError(explain(e))
+      if (statusOf(e) === 404) reload().catch(() => {}) // taken back since, so it goes from the list
     }
   }
 

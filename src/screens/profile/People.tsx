@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useSearch } from 'wouter'
+import { Redirect, useSearch } from 'wouter'
 import { PersonRow } from '../../components/PersonRow'
 import { List, Notice, Screen, Section, Segmented, Spinner, useBack } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import type { Person } from '../../lib/cloud'
+import { statusOf, whyNot, type Person } from '../../lib/cloud'
 import { replaceAddress } from '../../lib/nav'
 
 type List = 'followers' | 'following'
@@ -20,6 +20,7 @@ export function ProfilePeople({ username }: { username: string }) {
   const [list, setList] = useState<List>(asked === 'following' ? 'following' : 'followers')
   const [found, setFound] = useState<{ list: List; people: Person[]; more: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [gone, setGone] = useState(false)
 
   useEffect(() => replaceAddress(theirPeople(username, list)), [username, list])
   useEffect(() => {
@@ -28,11 +29,18 @@ export function ProfilePeople({ username }: { username: string }) {
     reader
       .profilePeople(username, list)
       .then((r) => !dropped && setFound({ list, ...r }))
-      .catch(() => !dropped && setError('Couldn’t load this just now.'))
+      .catch((e) => {
+        if (dropped) return
+        if (statusOf(e) === 404) setGone(true)
+        else setError(`Couldn’t load this. ${whyNot(e)}`)
+      })
     return () => {
       dropped = true
     }
   }, [reader, username, list])
+
+  // their profile says why: it's gone, or only for followers
+  if (gone) return <Redirect to={`/u/${encodeURIComponent(username)}`} replace />
 
   const shown = found?.list === list ? found : null
   return (

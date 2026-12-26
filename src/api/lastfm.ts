@@ -1,3 +1,4 @@
+import { OfflineError } from './discogs/client'
 import type { Listen } from './listenbrainz'
 
 // Last.fm, for scrobbling. The Worker signs each call (it holds the app's secret) and the browser
@@ -26,15 +27,21 @@ async function call<T>(params: Record<string, string>, fetchFn: typeof fetch): P
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ params }),
+  }).catch(() => {
+    throw new OfflineError(undefined, 'Platter’s server')
   })
   if (signing.status === 429) throw new Error('Too many requests. Wait a minute and try again.')
-  if (!signing.ok) throw new Error(`Couldn’t sign the Last.fm request (${signing.status})`)
+  if (!signing.ok) throw new Error(`Platter’s server had a problem (${signing.status}). Try again.`)
   const { api_key, api_sig } = (await signing.json()) as { api_key: string; api_sig: string }
   // a form body, which needs no preflight
-  const res = await fetchFn(API, { method: 'POST', body: new URLSearchParams({ ...params, api_key, api_sig, format: 'json' }) })
+  const res = await fetchFn(API, { method: 'POST', body: new URLSearchParams({ ...params, api_key, api_sig, format: 'json' }) }).catch(
+    () => {
+      throw new OfflineError(undefined, 'Last.fm')
+    },
+  )
   const data = (await res.json().catch(() => null)) as (T & { error?: number; message?: string }) | null
   if (data?.error) throw new LastfmError(data.error, data.message ?? `Last.fm error ${data.error}`)
-  if (!res.ok || !data) throw new Error(`Last.fm returned ${res.status}`)
+  if (!res.ok || !data) throw new Error(`Last.fm had a problem (${res.status}). Try again.`)
   return data
 }
 

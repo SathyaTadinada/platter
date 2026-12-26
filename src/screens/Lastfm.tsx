@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useSearch } from 'wouter'
-import { authUrl, getSession } from '../api/lastfm'
+import { authUrl, getSession, LastfmError } from '../api/lastfm'
 import { Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
 import { db, setSetting } from '../db/db'
 import { replaceAddress } from '../lib/nav'
@@ -20,7 +20,7 @@ export function Lastfm() {
     started.current = true
     getSession(token)
       .then(({ user, key }) => setSetting(LASTFM_SETTING, { session: key, user, enabled: true } satisfies LastfmSettings))
-      .catch((e) => setError((e as Error).message))
+      .catch((e) => setError(e instanceof LastfmError ? 'Last.fm didn’t accept the sign-in. Try again.' : (e as Error).message))
       .finally(() => {
         setBusy(false)
         replaceAddress('/lastfm')

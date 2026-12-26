@@ -1,3 +1,4 @@
+import { OfflineError } from './discogs/client'
 import type { Release } from './discogs/types'
 import { joinArtists } from '../lib/library'
 import { sideOf } from '../lib/sides'
@@ -22,8 +23,10 @@ export type Listen = {
 const auth = (token: string) => ({ Authorization: `Token ${token}` })
 
 export async function validateToken(token: string): Promise<{ valid: boolean; user?: string }> {
-  const res = await fetch(`${API}/validate-token`, { headers: auth(token) })
-  if (!res.ok) throw new Error(`ListenBrainz returned ${res.status}`)
+  const res = await fetch(`${API}/validate-token`, { headers: auth(token) }).catch(() => {
+    throw new OfflineError(undefined, 'ListenBrainz')
+  })
+  if (!res.ok) throw new Error(`ListenBrainz had a problem (${res.status}). Try again.`)
   const data = (await res.json()) as { valid: boolean; user_name?: string }
   return { valid: data.valid, user: data.user_name }
 }

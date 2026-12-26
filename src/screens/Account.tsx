@@ -112,7 +112,7 @@ function SignedIn() {
     try {
       await task()
     } catch (e) {
-      setError(explain(e, 'This device isn’t signed in anymore.'))
+      setError(explain(e))
     }
   }
   const editOff = useEdits(cloud.off, cloud.setOff)
@@ -141,7 +141,7 @@ function SignedIn() {
 
   return (
     <>
-      <ProfileArea onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
+      <ProfileArea onError={(e) => setError(explain(e))} />
       <div className={columns}>
         {stopping && (
           <ConfirmDialog
@@ -224,7 +224,7 @@ function SignedIn() {
         {/* left: what the profile shows, and what this device syncs. Right: the ways in, the devices that
             are in, and the household */}
         <div>
-          <ProfileShows onError={(e) => setError(explain(e, 'This device isn’t signed in anymore.'))} />
+          <ProfileShows onError={(e) => setError(explain(e))} />
           <Section title="Sync">
             <List>
               <li className="flex min-h-13 items-center gap-3 px-4 py-2.5">

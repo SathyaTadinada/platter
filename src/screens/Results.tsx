@@ -202,8 +202,11 @@ export function Results() {
       ) : (
         <>
           {state.data?.kind === 'none' && <NothingFound barcode={state.data.barcode} mb={state.data.mb} />}
-          {state.data?.kind === 'search' && !cards.length && (
-            <Notice tone="info">No results. Try fewer words or check the spelling.</Notice>
+          {loaded.length > 0 && !cards.length ? (
+            <Notice tone="info">No results match your filters.</Notice>
+          ) : (
+            state.data?.kind === 'search' &&
+            !cards.length && <Notice tone="info">No results. Try fewer words or check the spelling.</Notice>
           )}
         </>
       )}

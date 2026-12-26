@@ -11,10 +11,10 @@ import { db } from '../../db/db'
 import { checkPrices, useCurrency, usePriceCheck } from '../../hooks/prices'
 import { useHousehold } from '../../hooks/household'
 import { useSignedIn } from '../../hooks/session'
+import { whyNot } from '../../lib/cloud'
 import { sharedStylus } from '../../lib/household'
 import { daysUse, saveStylusSettings, staleLengths, stylusSettings, stylusUse, type StylusSettings } from '../../lib/stylus'
 import { hoursText as hours, plural } from '../../lib/format'
-import { TRY_LATER } from '../../components/PersonRow'
 
 const dayStart = (iso: string) => new Date(`${iso}T00:00`).getTime()
 
@@ -67,8 +67,8 @@ export function Stylus() {
     else {
       try {
         await change((api) => api.saveStylus({ settings: { fitted: s.since ?? null, lifespan: s.lifespan } }))
-      } catch {
-        toast(TRY_LATER, { tone: 'error' })
+      } catch (e) {
+        toast(whyNot(e), { tone: 'error' })
         return false
       }
     }

@@ -3,7 +3,7 @@ import { FollowButton, PersonRow, recordCount, type FollowState } from '../../co
 import { DiscogsCredit } from '../../components/ReleaseCardView'
 import { List, Notice, SearchField, Section, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { type Found, type Person } from '../../lib/cloud'
+import { whyNot, type Found, type Person } from '../../lib/cloud'
 import { rememberPage, savedPage } from '../../lib/nav'
 import { timeAgo } from '../../lib/time'
 import { NewFromFollowing } from './NewFromFollowing'
@@ -36,7 +36,7 @@ export function People() {
       .catch(() => {})
   }, [api])
   const [found, setFound] = useState<Found[] | null>(saved?.found ?? null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   // follows and unfollows made from the results, over what the search said
   const [states, setStates] = useState<Record<string, FollowState>>({})
   const asked = q.trim()
@@ -45,7 +45,7 @@ export function People() {
   useEffect(() => {
     if (!asked) {
       setFound(null)
-      setError(false)
+      setError(null)
       return
     }
     let dropped = false
@@ -55,9 +55,9 @@ export function People() {
         .then((r) => {
           if (dropped) return
           setFound(r.found)
-          setError(false)
+          setError(null)
         })
-        .catch(() => !dropped && setError(true))
+        .catch((e) => !dropped && setError(whyNot(e)))
     }, TYPING)
     return () => {
       dropped = true
@@ -103,7 +103,7 @@ export function People() {
 
         {asked &&
           (error ? (
-            <Notice tone="error">Couldn’t search just now. Try again in a minute.</Notice>
+            <Notice tone="error">Couldn’t search. {error}</Notice>
           ) : !found ? (
             <Spinner />
           ) : !found.length ? (

@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { useCloud } from '../hooks/cloud'
+import { statusOf, whyNot } from '../lib/cloud'
 import type { ProfileAbout } from '../lib/profile'
 import { Avatar } from './Profile'
 import { toast } from './Toaster'
@@ -76,7 +77,8 @@ export const recordCount = (about: string | null) => {
 
 export type FollowState = 'none' | 'pending' | 'accepted'
 
-export const TRY_LATER = 'Couldn’t do that just now. Try again in a minute.'
+// for following or blocking someone
+export const personError = (e: unknown) => (statusOf(e) === 404 ? 'They aren’t sharing a profile anymore.' : whyNot(e))
 
 export const smallButton = 'min-h-9 px-3 text-sm'
 
@@ -102,8 +104,8 @@ export function FollowButton({
         await api.unfollow(username)
         onChange('none')
       }
-    } catch {
-      toast(TRY_LATER, { tone: 'error' })
+    } catch (e) {
+      toast(personError(e), { tone: 'error' })
     } finally {
       setBusy(false)
     }

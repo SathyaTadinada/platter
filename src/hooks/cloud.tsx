@@ -152,7 +152,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         setError(null)
         await refill()
       } catch (e) {
-        setError((e as Error).message)
+        setError(e instanceof CloudError && e.status > 0 ? 'Couldn’t sync. Trying again shortly.' : (e as Error).message)
         const wait = RETRY_AFTER[Math.min(failures.current++, RETRY_AFTER.length - 1)]
         retry.current = setTimeout(() => document.visibilityState === 'visible' && runRef.current(), wait)
       } finally {

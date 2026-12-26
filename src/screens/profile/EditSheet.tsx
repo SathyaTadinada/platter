@@ -11,7 +11,7 @@ import { Button, IconButton, Notice, Switch } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { watchForNewPicture } from '../../hooks/discogsProfile'
 import { useSignedIn } from '../../hooks/session'
-import { CloudError, type About, type Pinned, type SetupSlot } from '../../lib/cloud'
+import { statusOf, whyNot, type About, type Pinned, type SetupSlot } from '../../lib/cloud'
 import { DISCOGS_PROFILE_SETTINGS } from '../../lib/format'
 import { SETUP_LABELS, type ProfileBrief } from '../../lib/profile'
 import { PinSheet } from './PinSheet'
@@ -108,7 +108,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
       const { published } = await cloud.setAbout({ ...editing, links })
       onSaved(published)
     } catch (e) {
-      setError(e instanceof CloudError && e.status === 400 ? 'That didn’t save. Check it and try again.' : (e as Error).message)
+      setError(statusOf(e) === 400 ? 'That didn’t save. Check it and try again.' : whyNot(e))
       setBusy(false)
     }
   }

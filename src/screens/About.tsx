@@ -29,7 +29,7 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <Cloud size={20} />,
     title: 'Platter account',
-    text: 'An account stores your plays, value history, covers, batch, and settings on Platter’s server so they sync between devices. It also lets you share a profile, and your records with your household. To get back in, log in with Discogs.',
+    text: 'An account stores your plays, value history, covers, batch, settings, and scrobbling connections on Platter’s server so they sync between devices. It also lets you share a profile, and your records and stylus hours with your household. To get back in, log in with Discogs.',
   },
   {
     icon: <Plug size={20} />,
@@ -39,7 +39,7 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <LogOut size={20} />,
     title: 'Signing out',
-    text: 'Signing out clears Platter’s data from this browser, except for album years, record lengths, and preferences. You can choose to delete those too. Anything synced stays in your Platter account.',
+    text: 'Signing out clears Platter’s data from this browser, except for your preferences and album details, like years, lengths, and credits. You can choose to delete those too. Anything synced stays in your Platter account.',
   },
 ]
 

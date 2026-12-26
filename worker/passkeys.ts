@@ -86,7 +86,7 @@ async function takeChallenge(
     .bind(id, purpose, now)
     .first<{ account: string | null; challenge: string }>()
   await db.prepare('DELETE FROM challenges WHERE id = ?1').bind(id).run()
-  if (!row) throw new SyncError(401, 'That took too long. Try again.')
+  if (!row) throw new SyncError(410, 'That took too long. Try again.')
   return row
 }
 
@@ -117,7 +117,7 @@ export async function register(
   now = Date.now(),
 ): Promise<PasskeyInfo> {
   const ch = await takeChallenge(db, challengeId, 'register', now)
-  if (ch.account !== account) throw new SyncError(401, 'That took too long. Try again.')
+  if (ch.account !== account) throw new SyncError(410, 'That took too long. Try again.')
   let result: Awaited<ReturnType<typeof verifyRegistrationResponse>>
   try {
     result = await verifyRegistrationResponse({

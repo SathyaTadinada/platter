@@ -210,11 +210,11 @@ describe('passkeys', () => {
     const db = testDB()
     const { key } = await withPasskey(db)
     const ch = await signInOptions(db, rp, ME.id, 0)
-    await expect(signInWithPasskey(db, rp, ch.id, key.signIn(ch.options), CHALLENGE_TTL + 1)).rejects.toMatchObject({ status: 401 })
+    await expect(signInWithPasskey(db, rp, ch.id, key.signIn(ch.options), CHALLENGE_TTL + 1)).rejects.toMatchObject({ status: 410 })
     const again = await signInOptions(db, rp, ME.id, 0)
     const response = key.signIn(again.options)
     await signInWithPasskey(db, rp, again.id, response, 1)
-    await expect(signInWithPasskey(db, rp, again.id, response, 2)).rejects.toMatchObject({ status: 401 })
+    await expect(signInWithPasskey(db, rp, again.id, response, 2)).rejects.toMatchObject({ status: 410 })
   })
 
   it('turns away a response made for another site or a forged signature', async () => {

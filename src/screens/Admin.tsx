@@ -6,7 +6,7 @@ import { Menu } from '../components/Menu'
 import { List, Notice, Row, Screen, SearchField, Section, Spinner } from '../components/ui'
 import { Sheet } from '../components/Sheet'
 import { useCloud } from '../hooks/cloud'
-import { CloudError, type Badge, type Member } from '../lib/cloud'
+import { CloudError, whyNot, type Badge, type Member } from '../lib/cloud'
 import { timeAgo } from '../lib/time'
 import { WHO_LABELS } from './account/ProfileArea'
 import { BadgeCell, BadgesSheet } from './admin/Badges'
@@ -36,8 +36,6 @@ function SignIn({ m, wrap = true }: { m: Member; wrap?: boolean }) {
     </span>
   )
 }
-
-const TRY_AGAIN = 'Something went wrong. Try again in a minute.'
 
 // Whether there's a profile to open: not Private, not hidden, and tied to Discogs (profiles go by
 // Discogs name)
@@ -85,7 +83,7 @@ export function Admin() {
       setBadges(b.badges)
     } catch (e) {
       if (e instanceof CloudError && (e.status === 401 || e.status === 403)) setRefused(true)
-      else setError(TRY_AGAIN)
+      else setError(whyNot(e))
     }
   }, [api])
   useEffect(() => {
@@ -99,8 +97,8 @@ export function Admin() {
     try {
       await task()
       await reload()
-    } catch {
-      setError(TRY_AGAIN)
+    } catch (e) {
+      setError(whyNot(e))
     }
   }
   const toggle = (m: Member) => (badge: string, on: boolean) => {

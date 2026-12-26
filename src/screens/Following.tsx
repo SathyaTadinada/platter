@@ -4,6 +4,7 @@ import { DiscogsCredit } from '../components/ReleaseCardView'
 import { RecordRow, statList } from '../components/stats'
 import { Button, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
+import { whyNot } from '../lib/cloud'
 import { addedAt, recordFrom, type ProfileItem } from '../lib/profile'
 import { rememberPage, savedPage } from '../lib/nav'
 import { dayAgo } from '../lib/time'
@@ -20,20 +21,20 @@ export function Following() {
   const [added, setAdded] = useState<Added[] | null>(saved?.added ?? null)
   const [more, setMore] = useState<string | null>(saved?.more ?? null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(
     async (after?: string) => {
       if (!api) return
       setLoading(true)
-      setError(false)
+      setError(null)
       try {
         const page = await api.feed(after)
         const rows = page.items.map((i) => ({ username: i.username, key: i.key, item: JSON.parse(i.value) as ProfileItem }))
         setAdded((old) => (after ? [...(old ?? []), ...rows] : rows))
         setMore(page.more ? page.items.at(-1)!.key : null)
-      } catch {
-        setError(true)
+      } catch (e) {
+        setError(whyNot(e))
       } finally {
         setLoading(false)
       }
@@ -51,7 +52,7 @@ export function Following() {
 
   return (
     <Screen title="New from people you follow" back={back} width={added ? 'narrow' : 'full'}>
-      {error && <Notice tone="error">Couldn’t load this just now. Try again in a minute.</Notice>}
+      {error && <Notice tone="error">Couldn’t load this. {error}</Notice>}
       {!added ? (
         !error && <Spinner />
       ) : !added.length ? (

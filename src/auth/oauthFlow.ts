@@ -2,6 +2,8 @@
 // The Worker only signs each step (it holds the app secret). The signature goes
 // in the query string because Discogs fails CORS preflights on these two URLs.
 
+import { OfflineError } from '../api/discogs/client'
+
 const API = 'https://api.discogs.com'
 const REQUEST_TOKEN = `${API}/oauth/request_token`
 const ACCESS_TOKEN = `${API}/oauth/access_token`
@@ -23,7 +25,7 @@ async function signStep(body: SignBody, fetchFn: typeof fetch): Promise<Record<s
   try {
     res = await fetchFn('/api/sign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   } catch {
-    throw new SignInError('Can’t reach Platter’s server. Check your connection.')
+    throw new OfflineError(undefined, 'Platter’s server')
   }
   if (res.status === 429) throw new SignInError('Too many sign-in attempts from this network. Wait a minute and try again.')
   if (!res.ok) throw new SignInError(`Couldn’t start the sign-in (${res.status}). Try again.`)
@@ -35,7 +37,7 @@ async function discogsStep(url: string, method: string, fetchFn: typeof fetch) {
   try {
     res = await fetchFn(url, { method, headers: method === 'POST' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : undefined })
   } catch {
-    throw new SignInError('Can’t reach Discogs. Check your connection.')
+    throw new OfflineError()
   }
   if (res.status === 429) throw new SignInError('Discogs is busy right now. Wait a minute and try again.')
   if (!res.ok) throw new SignInError(`Discogs didn’t accept the sign-in (${res.status}). Try again.`)

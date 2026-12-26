@@ -36,7 +36,7 @@ describe('startOAuth', () => {
     const fn = (async () => {
       throw new TypeError('Load failed')
     }) as typeof fetch
-    await expect(startOAuth(fn, () => {})).rejects.toThrow('Can’t reach Platter’s server')
+    await expect(startOAuth(fn, () => {})).rejects.toThrow('Platter’s server isn’t answering')
   })
 })
 

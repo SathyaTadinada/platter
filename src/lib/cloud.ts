@@ -61,6 +61,21 @@ export class CloudError extends Error {
   }
 }
 
+// What it means when Platter's server turns something down, or can't be reached. Where a refusal means
+// something more particular, the screen says that instead.
+function reasonFor(status: number) {
+  if (status === 0) return navigator.onLine === false ? 'You’re offline.' : 'Platter’s server isn’t answering right now.'
+  if (status === 401) return 'This device isn’t signed in anymore.'
+  if (status === 403) return 'Log in to Discogs again on this device first.'
+  if (status === 404) return 'That isn’t there anymore.'
+  if (status === 410) return 'That took too long. Try again.'
+  if (status === 429) return 'Too many tries. Wait a minute and try again.'
+  if (status === 503) return 'Can’t check with Discogs right now. Try again in a minute.'
+  return 'Something went wrong. Try again in a minute.'
+}
+export const statusOf = (e: unknown) => (e instanceof CloudError ? e.status : undefined)
+export const whyNot = (e: unknown) => (e instanceof CloudError ? e.message : reasonFor(500))
+
 // ---- this device's key ----
 
 // Kept with the preferences rather than the database, so signing out of Discogs doesn't sign this
@@ -106,9 +121,9 @@ async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promi
       body: JSON.stringify(body),
     })
   } catch {
-    throw new CloudError(0, 'Can’t reach Platter’s server.')
+    throw new CloudError(0, reasonFor(0))
   }
-  if (!res.ok) throw new CloudError(res.status, 'Couldn’t sync. Trying again shortly.')
+  if (!res.ok) throw new CloudError(res.status, reasonFor(res.status))
   return res.json() as Promise<T>
 }
 

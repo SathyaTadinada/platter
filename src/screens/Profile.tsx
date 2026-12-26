@@ -6,7 +6,7 @@ import { Cover } from '../components/Cover'
 import { NoRecords } from '../components/NoRecords'
 import { Menu } from '../components/Menu'
 import { SortPill } from '../components/SortPill'
-import { TRY_LATER } from '../components/PersonRow'
+import { personError } from '../components/PersonRow'
 import { copyText, toast } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { Button, Empty, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
@@ -15,7 +15,7 @@ import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
 import { rememberPage, rememberTitle, savedPage } from '../lib/nav'
 import { enqueueFromProfile, waitingInBatch } from '../lib/queue'
-import { CloudError, type ProfileHead } from '../lib/cloud'
+import { statusOf, whyNot, type ProfileHead } from '../lib/cloud'
 import { useCloud } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
 import type { SortKey } from '../lib/library'
@@ -113,8 +113,8 @@ export function Profile({ username }: { username: string }) {
           setSection((now) => (now && h.sections.includes(now) ? now : (h.sections[0] ?? null)))
         })
         .catch((e) => {
-          if (e instanceof CloudError && e.status === 404) setMissing(true)
-          else if (!saved) setError('Couldn’t load this profile.')
+          if (statusOf(e) === 404) setMissing(true)
+          else if (!saved) setError(`Couldn’t load this profile. ${whyNot(e)}`)
         }),
     [reader, username, saved],
   )
@@ -140,13 +140,15 @@ export function Profile({ username }: { username: string }) {
             ? { section, rows: [...old.rows, ...page.rows], pages: old.pages + 1, more: next }
             : { section, rows: page.rows, pages: 1, more: next },
         )
-      } catch {
-        if (wanted.current === section) setError(after ? 'Couldn’t load the rest.' : 'Couldn’t load this just now.')
+      } catch (e) {
+        if (wanted.current !== section) return
+        setError(`Couldn’t load ${after ? 'the rest' : 'this'}. ${whyNot(e)}`)
+        if (statusOf(e) === 404) fetchHead() // it's changed who it's for, or gone
       } finally {
         if (wanted.current === section) setLoading(false)
       }
     },
-    [reader, username, section],
+    [reader, username, section, fetchHead],
   )
 
   // a list that was loaded further than its first page is left alone on the way back to it, since
@@ -248,8 +250,8 @@ export function Profile({ username }: { username: string }) {
   async function attempt(task: () => Promise<unknown>) {
     try {
       await task()
-    } catch {
-      toast(TRY_LATER, { tone: 'error' })
+    } catch (e) {
+      toast(personError(e), { tone: 'error' })
     }
   }
   async function toggleFollow() {
