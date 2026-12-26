@@ -27,10 +27,7 @@ const INVITED = 'householdInvited' // invitations already mentioned
 const PATH = '/account/household'
 const SHOWN = new Set(['collection'])
 const BACKGROUND = new Set(['masters'])
-// on coming back to the app, at most this often, and this often while it's open
-const MIN_GAP = 60_000
-const EVERY = 5 * 60_000
-const INVITING = 60_000 // with an invitation out
+const EVERY = 60_000 // while the app is on screen, household or not, since an invitation can come any time
 const WATCHING = 15_000 // on the household page, or with an invitation just sent, when someone may be about to join
 const JUST_SENT = 10 * 60_000
 const ARRIVING = 5000 // just after someone joins, while their records are on the way
@@ -126,7 +123,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   again.current = refresh
 
   const onReturn = useCallback(() => {
-    if (Date.now() - checkedAt.current >= MIN_GAP) refresh().catch(() => {})
+    if (Date.now() - checkedAt.current >= EVERY) refresh().catch(() => {})
   }, [refresh])
   const nothing = useCallback(() => {}, [])
   useOnReturn(api ? onReturn : undefined, nothing)
@@ -136,18 +133,16 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [api, within])
 
   const watching = path === PATH || Boolean(state?.sent.some((s) => Date.now() - s.since < JUST_SENT))
-  const inviting = Boolean(state?.sent.length)
   // worked out again with every answer, so it stops once they're in or it's been long enough
   const arriving = others.length > 0 && state!.members.some((m) => !m.publishedAt && Date.now() - m.joinedAt < ARRIVES_WITHIN)
-  const waiting = others.length > 0 || inviting || watching
   useEffect(() => {
-    if (!waiting) return
+    if (!api) return
     const timer = setInterval(
       () => document.visibilityState === 'visible' && refresh().catch(() => {}),
-      arriving ? ARRIVING : watching ? WATCHING : inviting ? INVITING : EVERY,
+      arriving ? ARRIVING : watching ? WATCHING : EVERY,
     )
     return () => clearInterval(timer)
-  }, [waiting, arriving, watching, inviting, refresh])
+  }, [api, arriving, watching, refresh])
 
   // signed out of the Platter account here: theirs aren't yours to keep
   useEffect(() => {

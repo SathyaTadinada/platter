@@ -60,8 +60,6 @@ export function RecordLayout({
   const stickyColumn = useStickyColumn()
   const [viewing, setViewing] = useState(false)
   const [credits, setCredits] = useState(false)
-  // a genre can also be one of its styles ("Classical" is both), so each shows once
-  const shownTags = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
   const photos = release?.images?.length ?? release?.imageCount ?? 0
 
   const tracklist = showTracklist && (
@@ -111,21 +109,7 @@ export function RecordLayout({
               <p key={d as string}>{d}</p>
             ))}
           </div>
-          {shownTags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {shownTags.map((t) =>
-                t.href ? (
-                  <Link key={t.label} href={t.href} className={`${pill} hover:bg-stone-900/10 dark:hover:bg-white/15`}>
-                    {t.label}
-                  </Link>
-                ) : (
-                  <span key={t.label} className={pill}>
-                    {t.label}
-                  </span>
-                ),
-              )}
-            </div>
-          )}
+          <Tags key={releaseId} tags={tags} />
 
           <div className="mt-4 space-y-3">
             {extra}
@@ -214,5 +198,37 @@ export function YourCopies({
         ))}
       </ul>
     </Section>
+  )
+}
+
+const FEW = 8 // tags shown before the rest fold away
+const link = `${pill} hover:bg-stone-900/10 dark:hover:bg-white/15`
+
+function Tags({ tags }: { tags: Tag[] }) {
+  const [all, setAll] = useState(false)
+  // a genre can also be one of its styles ("Classical" is both), so each shows once
+  const once = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
+  if (!once.length) return null
+  // folding away one or two would save nothing
+  const long = once.length > FEW + 2
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5">
+      {(long && !all ? once.slice(0, FEW) : once).map((t) =>
+        t.href ? (
+          <Link key={t.label} href={t.href} className={link}>
+            {t.label}
+          </Link>
+        ) : (
+          <span key={t.label} className={pill}>
+            {t.label}
+          </span>
+        ),
+      )}
+      {long && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={`${link} text-stone-500`}>
+          {all ? 'Show fewer' : `+${once.length - FEW} more`}
+        </button>
+      )}
+    </div>
   )
 }
