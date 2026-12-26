@@ -340,7 +340,7 @@ export function List({ children }: { children: ReactNode }) {
 
 // On the corner of an icon (in something relative): this way to what's waiting for an answer
 export function Dot({ children }: { children?: ReactNode }) {
-  return <span className="absolute -top-px -right-0.75 size-2 rounded-full bg-red-500">{children}</span>
+  return <span className="absolute -top-[0.5px] -right-[2.5px] size-2 rounded-full bg-red-500">{children}</span>
 }
 
 type RowProps = {
