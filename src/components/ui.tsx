@@ -10,6 +10,7 @@ import {
   Search,
   TriangleAlert,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 import { useContext, useEffect, useId, useLayoutEffect, useState, useSyncExternalStore } from 'react'
@@ -129,6 +130,18 @@ export function Notice({ tone = 'info', children }: { tone?: Tone; children: Rea
     <div role={tone === 'error' ? 'alert' : 'status'} className={`flex gap-2 rounded-xl px-3 py-2.5 text-sm ${tones[tone]}`}>
       {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
       <div className="min-w-0">{children}</div>
+    </div>
+  )
+}
+
+// What a page or section shows in place of a list with nothing in it
+export function Empty({ icon: Icon, title, text, actions }: { icon?: LucideIcon; title: string; text?: string; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-16 text-center">
+      {Icon && <Icon size={48} className="text-stone-400" aria-hidden />}
+      <p className="text-lg font-semibold">{title}</p>
+      {text && <p className="max-w-xs text-balance text-stone-500">{text}</p>}
+      {actions && <div className="mt-2 flex gap-2">{actions}</div>}
     </div>
   )
 }

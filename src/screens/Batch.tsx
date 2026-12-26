@@ -12,7 +12,7 @@ import { useProfile } from '../hooks/discogsProfile'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { ResolveSheet } from '../components/ResolveSheet'
 import { liftStatus } from '../components/StatusBar'
-import { Button, buttonClass, List, Notice, Screen, Section } from '../components/ui'
+import { Button, buttonClass, Empty, List, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
@@ -166,18 +166,20 @@ export function Batch() {
   if (items && !items.length) {
     return (
       <Screen title="Batch" back="/scan" width="full">
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <Disc3 size={48} className="text-stone-400" aria-hidden />
-          <p className="text-lg font-semibold">Batch is empty</p>
-          <div className="mt-2 flex gap-2">
-            <Link href="/scan?mode=batch" className={buttonClass('primary')}>
-              Start scanning
-            </Link>
-            <Link href="/import" className={buttonClass('secondary')}>
-              Import collection
-            </Link>
-          </div>
-        </div>
+        <Empty
+          icon={Disc3}
+          title="Batch is empty"
+          actions={
+            <>
+              <Link href="/scan?mode=batch" className={buttonClass('primary')}>
+                Start scanning
+              </Link>
+              <Link href="/import" className={buttonClass('secondary')}>
+                Import collection
+              </Link>
+            </>
+          }
+        />
       </Screen>
     )
   }

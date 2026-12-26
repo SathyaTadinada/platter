@@ -1,24 +1,14 @@
-import {
-  Disc3,
-  Dices,
-  Download,
-  Heart,
-  LayoutGrid,
-  List as ListIcon,
-  Printer,
-  SquareCheckBig,
-  RefreshCw,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { Dices, Download, Heart, LayoutGrid, List as ListIcon, Printer, SquareCheckBig, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useSearch } from 'wouter'
+import { useLocation, useSearch } from 'wouter'
 import { deleteInstance, editInstance, setFieldValue } from '../api/discogs/endpoints'
 import { FilterSheet } from '../components/FilterSheet'
 import { Menu } from '../components/Menu'
 import { PageShown } from '../components/PageArea'
 import { SortPill } from '../components/SortPill'
 import { toast } from '../components/Toaster'
-import { Button, buttonClass, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
+import { NoRecords } from '../components/NoRecords'
+import { Button, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { isCurrent, useLibrary } from '../hooks/library'
@@ -423,44 +413,26 @@ export function Collection() {
       </div>
     )
   } else if (!items.length && whose && whose !== me) {
-    body = <p className="py-16 text-center text-lg font-semibold">Nothing from {whose} yet</p>
+    body = <Empty title={`Nothing from ${whose} yet`} />
   } else if (!items.length) {
-    body = (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
-        <Disc3 size={48} className="text-stone-400" aria-hidden />
-        <p className="text-lg font-semibold">No records yet</p>
-        <p className="max-w-xs text-balance text-stone-500">Scan a record or import a collection to get started.</p>
-        <div className="mt-2 flex gap-2">
-          <Link href="/scan" className={buttonClass('primary')}>
-            Scan a record
-          </Link>
-          <Link href="/import" className={buttonClass('secondary')}>
-            Import collection
-          </Link>
-        </div>
-      </div>
-    )
+    body = <NoRecords />
   } else if (!filtered.length) {
     body = (
-      <div className="flex flex-col items-center gap-3 py-16 text-center">
-        {onlyCrate ? (
-          <p className="text-lg font-semibold">Nothing in {crateName ?? 'this crate'}</p>
-        ) : (
-          <>
-            <p className="text-lg font-semibold">No matches</p>
-            <p className="text-stone-500">Try a different search or clear the filters.</p>
-          </>
-        )}
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setText('')
-            setQuery({ ...query, q: '', filters: { fields: {} } })
-          }}
-        >
-          Clear search and filters
-        </Button>
-      </div>
+      <Empty
+        title={onlyCrate ? `Nothing in ${crateName ?? 'this crate'}` : 'No matches'}
+        text={onlyCrate ? undefined : 'Try a different search or clear the filters.'}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setText('')
+              setQuery({ ...query, q: '', filters: { fields: {} } })
+            }}
+          >
+            Clear search and filters
+          </Button>
+        }
+      />
     )
   } else {
     body = (

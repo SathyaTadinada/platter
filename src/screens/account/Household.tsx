@@ -23,7 +23,7 @@ const about = (picture: string | null) => (picture ? JSON.stringify({ avatar: pi
 const status = (e: unknown) => (e instanceof CloudError ? e.status : undefined)
 
 const detailOf = (m: Housemate) =>
-  m.publishedAt === null ? 'Nothing shared yet' : `${plural(m.records, 'record')} · Updated ${timeAgo(m.publishedAt)}`
+  m.publishedAt === null ? `Joined ${timeAgo(m.joinedAt)}` : `${plural(m.records, 'record')} · Updated ${timeAgo(m.publishedAt)}`
 
 // The people you live with, whose records show beside yours. Inviting, joining, and leaving, and what
 // they see of your collection.

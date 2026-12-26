@@ -4,7 +4,7 @@ import { useHouseholdNote } from '../components/HouseholdCopies'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { RecordRow, statList } from '../components/stats'
 import { toast } from '../components/Toaster'
-import { Notice, Screen, Spinner, useBack } from '../components/ui'
+import { Empty, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db, type WantItem } from '../db/db'
 import { useKept } from '../db/kept'
 import { checkPrices, useCurrency, useFreshPrices, usePriceCheck } from '../hooks/prices'
@@ -80,11 +80,7 @@ export function Wantlist() {
       {!wants ? (
         <Spinner />
       ) : !wants.length ? (
-        <div className="py-12 text-center">
-          <Heart size={40} className="mx-auto text-stone-400" aria-hidden />
-          <p className="mt-3 font-semibold">Nothing on your wantlist</p>
-          <p className="mt-1 text-sm text-stone-500">Tap the heart on a record to add it here.</p>
-        </div>
+        <Empty icon={Heart} title="Nothing on your wantlist" text="Tap the heart on a record to add it here." />
       ) : (
         <ul className={statList}>
           {sorted.map((w) => {

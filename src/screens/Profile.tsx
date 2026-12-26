@@ -1,14 +1,15 @@
-import { Ban, ExternalLink, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
+import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Cover } from '../components/Cover'
+import { NoRecords } from '../components/NoRecords'
 import { Menu } from '../components/Menu'
 import { SortPill } from '../components/SortPill'
 import { TRY_LATER } from '../components/PersonRow'
 import { copyText, toast } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
+import { Button, Empty, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
@@ -51,6 +52,24 @@ type Kept = {
   text: string
   sort: SortKey
   reversed: boolean
+}
+
+// Stats go up even for an empty collection, with nothing in them to show
+function nothingIn(section: ProfileSection, rows: Loaded['rows']) {
+  if (!rows.length || section !== 'stats') return !rows.length
+  const stats = JSON.parse(rows[0].value) as ProfileStats
+  return !stats.records && !stats.mostPlayed.length
+}
+
+function NothingIn({ section, mine }: { section: ProfileSection; mine: boolean }) {
+  if (section === 'stats') return <Empty icon={ChartLine} title="No stats yet" />
+  if (section === 'year') return <Empty icon={CalendarRange} title="Nothing to look back on yet" />
+  if (section === 'collection') return mine ? <NoRecords /> : <Empty icon={Disc3} title="No records yet" />
+  return mine ? (
+    <Empty icon={Heart} title="Nothing on your wantlist" text="Tap the heart on a record to add it here." />
+  ) : (
+    <Empty icon={Heart} title="Nothing on their wantlist" />
+  )
 }
 
 // Someone's profile, as anyone with the link sees it: only the sections they switched on, and only
@@ -390,8 +409,8 @@ export function Profile({ username }: { username: string }) {
                   </Button>
                 )
               )
-            ) : !rows.length ? (
-              <Notice>Nothing here yet.</Notice>
+            ) : nothingIn(section, rows) ? (
+              <NothingIn section={section} mine={mine} />
             ) : section === 'stats' ? (
               <StatsView stats={JSON.parse(rows[0].value) as ProfileStats} />
             ) : section === 'year' ? (
@@ -424,12 +443,14 @@ export function Profile({ username }: { username: string }) {
                   </div>
                 )}
                 {!shown!.length && !fetchingRest && (
-                  <div className="flex flex-col items-center gap-3 py-16 text-center">
-                    <p className="text-lg font-semibold">No matches</p>
-                    <Button variant="secondary" onClick={() => setText('')}>
-                      Clear search
-                    </Button>
-                  </div>
+                  <Empty
+                    title="No matches"
+                    actions={
+                      <Button variant="secondary" onClick={() => setText('')}>
+                        Clear search
+                      </Button>
+                    }
+                  />
                 )}
                 {/* the same tiles as the collection grid; each opens the release, which says if you have it, or
                     with their copy on it when they show one */}
