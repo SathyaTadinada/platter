@@ -183,6 +183,8 @@ export function trackLocation(path: string, search: string) {
       if (i >= 0) {
         from = stack[i].from
         stack = stack.slice(0, i)
+        // sent on to the page it was opened from, which is only there once
+        if (stack.at(-1)?.url === url) from = stack.pop()!.from
       }
     } else if (stack.at(-1)?.url === url || (!here && stack.at(-1) && pathOf(stack.at(-1)!.url) === path)) {
       // the same page again, or back from another site that sent it here (Last.fm's sign-in, say)

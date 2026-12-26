@@ -1,6 +1,6 @@
 import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'wouter'
+import { Link, Redirect, useLocation } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Cover } from '../components/Cover'
 import { NoRecords } from '../components/NoRecords'
@@ -86,7 +86,8 @@ export function Profile({ username }: { username: string }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { session } = useSession()
-  const { api, reader, who } = useCloud()
+  const cloud = useCloud()
+  const { api, reader, who } = cloud
   const [unfollowing, setUnfollowing] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const { others, refresh } = useHousehold()
@@ -187,6 +188,8 @@ export function Profile({ username }: { username: string }) {
   }, [fetchingRest, loading, load, more])
 
   if (missing) {
+    // your own, from before it was made private or the account was deleted
+    if (cloud.available && username.toLowerCase() === cloud.username.toLowerCase()) return <Redirect to="/account" replace />
     return (
       <Screen title="Profile" back={back} width="narrow">
         <Section>
