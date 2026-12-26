@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   addToFolder,
-  editInstance,
   getFields,
   getOwnedInstances,
   getProfile,
+  rateInstance,
   removeWant,
   searchReleases,
   setFieldValue,
@@ -128,7 +128,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       const deps: AddDeps = {
         addToFolder: async (folderId, releaseId) => (await addToFolder(client, u, folderId, releaseId)).instance_id,
         setField: (t, fieldId, value) => setFieldValue(client, u, t, fieldId, value),
-        setRating: (t, rating) => editInstance(client, u, t, { rating }),
+        setRating: (t, rating) => rateInstance(client, u, t, rating),
         removeWant: (releaseId) => removeWant(client, u, releaseId),
         ownedInstances: async (releaseId) => (await getOwnedInstances(client, u, releaseId)).releases,
       }

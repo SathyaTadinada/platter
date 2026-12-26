@@ -137,6 +137,22 @@ export const editInstance = (c: DiscogsClient, username: string, t: InstanceTarg
     },
   })
 
+// Discogs turns down ratings from some accounts, new ones at least, while still answering that it worked (their
+// own site does the same). So a rating is read back, until one is known to have been kept.
+const keepsRatings = new WeakSet<DiscogsClient>()
+
+export async function rateInstance(c: DiscogsClient, username: string, t: InstanceTarget, rating: number) {
+  await editInstance(c, username, t, { rating })
+  if (!rating || keepsRatings.has(c)) return
+  for (const wait of [0, 1500]) {
+    if (wait) await c.sleep(wait) // in case it was only slow to show
+    const now = await getOwnedInstances(c, username, t.releaseId).catch(() => null)
+    if (!now) return // can't tell
+    if (now.releases.find((r) => r.instance_id === t.instanceId)?.rating === rating) return void keepsRatings.add(c)
+  }
+  throw new DiscogsError(422, 'Discogs isn’t saving ratings from your account.')
+}
+
 export const deleteInstance = (c: DiscogsClient, username: string, t: InstanceTarget) =>
   c.request<null>('DELETE', instancePath(username, t))
 

@@ -1,5 +1,5 @@
 import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
-import { addWant, editInstance, getOwnedInstances, removeWant, setFieldValue } from '../api/discogs/endpoints'
+import { addWant, editInstance, getOwnedInstances, rateInstance, removeWant, setFieldValue } from '../api/discogs/endpoints'
 import { newUid } from '../db/capture'
 import { db, type LibraryItem, type Unsent, type UnsentCopy, type WantItem } from '../db/db'
 import { oneTabAtATime } from './lock'
@@ -213,12 +213,9 @@ async function sendCopy({ client, username, still }: Sender, change: UnsentCopy)
   const send = (folderId: number) =>
     typeof change.what === 'number'
       ? setFieldValue(client, username, { ...target, folderId }, change.what, change.value as string)
-      : editInstance(
-          client,
-          username,
-          { ...target, folderId },
-          change.what === 'rating' ? { rating: change.value as number } : { folder_id: change.value as number },
-        )
+      : change.what === 'rating'
+        ? rateInstance(client, username, { ...target, folderId }, change.value as number)
+        : editInstance(client, username, { ...target, folderId }, { folder_id: change.value as number })
 
   // a play that waited a while: it may have been played on another device since, so it's added to that count
   if (change.plays?.length && change.tries === 1 && Date.now() - change.at > 60_000 && /^\d+$/.test(String(change.value))) {

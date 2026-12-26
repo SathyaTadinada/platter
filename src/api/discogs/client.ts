@@ -126,7 +126,7 @@ export class DiscogsClient {
     public auth: Auth,
     private fetchFn: typeof fetch = (...a) => fetch(...a),
     private limiter = new RateLimiter(),
-    private sleep: Sleep = realSleep,
+    public sleep: Sleep = realSleep,
     private now = () => Date.now(),
     // requests that never reach Discogs (the demo answers some itself) skip the limiter
     private local: (url: string) => boolean = () => false,

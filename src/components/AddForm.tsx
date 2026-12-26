@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { addToFolder, editInstance, setFieldValue } from '../api/discogs/endpoints'
+import { addToFolder, rateInstance, setFieldValue } from '../api/discogs/endpoints'
 import type { Folder, Release } from '../api/discogs/types'
 import { db, getSetting, setSetting } from '../db/db'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
@@ -113,7 +113,7 @@ export function AddForm({
       let rated = 0
       if (rating) {
         try {
-          await editInstance(client, username, target, { rating })
+          await rateInstance(client, username, target, rating)
           rated = rating
         } catch (e) {
           problems.push((e as Error).message)

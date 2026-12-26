@@ -142,7 +142,7 @@ it('keeps a change that was sent while a reload was bringing back the old value'
   let old: ReturnType<typeof copies> = []
   await editCopy(9, { rating: 5 })
   instead = (what) => {
-    if (!what.startsWith('GET')) return null
+    if (!what.startsWith('GET collection/folders/0/')) return null
     old = copies()
     return new Promise((r) => (page = () => r(json({ pagination: pagination(1), releases: old }))))
   }
@@ -218,4 +218,13 @@ it('saves nothing after signing out', async () => {
   expect(await sendUnsent()).toBe(false)
   expect((await here()).rating).toBe(5)
   expect(refused).not.toHaveBeenCalled()
+})
+
+it('puts a rating back when Discogs says it saved it but didn’t', async () => {
+  instead = (what) => (what.startsWith('POST') ? json(null, 204) : null)
+  await editCopy(9, { rating: 5 })
+  expect(await copySaved(9, { rating: 5 })).toBe(false)
+  expect((await here()).rating).toBe(3)
+  expect(refused.mock.calls.at(-1)?.[2]).toBe('Discogs isn’t saving ratings from your account.')
+  expect(await db.unsent.count()).toBe(0)
 })
