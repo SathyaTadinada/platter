@@ -2,6 +2,7 @@ import { Dices, Download, Heart, LayoutGrid, List as ListIcon, Printer, SquareCh
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { deleteInstance, editInstance, setFieldValue } from '../api/discogs/endpoints'
+import { useAddTheirs } from '../components/AddTheirs'
 import { FilterSheet } from '../components/FilterSheet'
 import { Menu } from '../components/Menu'
 import { PageShown } from '../components/PageArea'
@@ -40,7 +41,7 @@ import {
   type SortKey,
 } from '../lib/library'
 import { fieldFor } from '../lib/fields'
-import { toTop } from '../lib/nav'
+import { rememberTitle, toTop } from '../lib/nav'
 import { discogsCollection, plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
@@ -293,8 +294,17 @@ export function Collection() {
   // only what's still in the collection, so the count drops as records are removed
   const chosen = selected ? filtered.filter((i) => selected.has(i.instanceId)) : []
   const chosenCount = chosen.length
-  // a housemate's can be exported, and the rest is only done to your own
+  // a housemate's can be exported or added to yours, and the rest is only done to your own
   const mine = chosen.filter((i) => !i.owner)
+  const adding = useAddTheirs(() => {
+    // for Batch's Back button, rather than how many were selected
+    rememberTitle('Collection')
+    setSelected(null)
+  })
+  async function addTheirs() {
+    const rows = await db.housemates.bulkGet(chosen.filter((i) => i.owner).map((i): [string, number] => [i.owner!, i.instanceId]))
+    await adding.add(rows.flatMap((r) => (r ? [{ ...r, id: r.releaseId, from: r.owner }] : [])))
+  }
 
   async function bulk(kind: 'remove' | 'move', folderId?: number, onProgress?: (d: number, t: number) => void) {
     // edits still on their way go first, or they'd land on top of this
@@ -536,11 +546,13 @@ export function Collection() {
           onRun={bulk}
           onEdit={editFields}
           onExport={() => exportCsv(chosen)}
+          onAdd={mine.length < chosenCount ? addTheirs : undefined}
           fields={fields}
           matches={matches}
           currency={currency ?? 'USD'}
         />
       )}
+      {adding.sheet}
       {picking && <PlayPicker items={filtered} scope={pickScope} onClose={() => setPicking(false)} />}
       {filtersOpen && facets && (
         <FilterSheet

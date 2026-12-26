@@ -126,13 +126,23 @@ export function planFills(
   return fills
 }
 
-// Records picked from someone's profile, as Batch items: like an import, the release is known, but
-// there are no details to copy, since a profile doesn't share them. Ones already waiting in the batch
+// A record of someone else's, from their profile or your household
+export type Theirs = {
+  id: number
+  title: string
+  artist: string
+  year?: number
+  label?: string
+  format?: string
+  thumb?: string
+  from: string
+}
+
+// Someone else's records, as Batch items. Ones already waiting in the batch
 // are left out, and ones already in the collection unless another copy is wanted. Returns how many
 // went in.
-export async function enqueueFromProfile(
-  picked: { id: number; title: string; artist: string; year?: number; label?: string; format?: string; thumb?: string }[],
-  from: string,
+export async function enqueueTheirs(
+  picked: Theirs[],
   {
     copies = false,
     now = Date.now(),
@@ -155,7 +165,7 @@ export async function enqueueFromProfile(
     items.push({
       createdAt: now + items.length,
       source: 'csv',
-      from,
+      from: r.from,
       status: 'ready',
       release: {
         id: r.id,

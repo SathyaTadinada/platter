@@ -12,7 +12,7 @@ import {
   chooseRelease,
   enqueueBarcode,
   enqueueCsv,
-  enqueueFromProfile,
+  enqueueTheirs,
   lookupPending,
   planFills,
   requestsFor,
@@ -375,20 +375,19 @@ describe('filling in copies already in the collection', () => {
   })
 })
 
-describe('enqueueFromProfile', () => {
+describe('enqueueTheirs', () => {
   const picked = [
-    { id: 10, title: 'Rumours', artist: 'Fleetwood Mac', year: 1977 },
-    { id: 20, title: 'Tusk', artist: 'Fleetwood Mac' },
-    { id: 30, title: 'Mirage', artist: 'Fleetwood Mac' },
+    { id: 10, title: 'Rumours', artist: 'Fleetwood Mac', from: 'someone', year: 1977 },
+    { id: 20, title: 'Tusk', artist: 'Fleetwood Mac', from: 'someone' },
+    { id: 30, title: 'Mirage', artist: 'Fleetwood Mac', from: 'someone else' },
   ]
 
   it('brings over what was picked from their copy of each', async () => {
-    await enqueueFromProfile(
+    await enqueueTheirs(
       [
-        { id: 10, title: 'Rumours', artist: 'Fleetwood Mac' },
-        { id: 11, title: 'Tusk', artist: 'Fleetwood Mac' },
+        { id: 10, title: 'Rumours', artist: 'Fleetwood Mac', from: 'someone' },
+        { id: 11, title: 'Tusk', artist: 'Fleetwood Mac', from: 'someone' },
       ],
-      'someone',
       {
         details: (id): { fields: Record<number, string>; rating?: number } =>
           id === 10 ? { fields: { 1: 'Mint (M)' }, rating: 4 } : { fields: {} },
@@ -400,24 +399,24 @@ describe('enqueueFromProfile', () => {
     expect(b.rating).toBeUndefined()
   })
 
-  it('adds them ready to go, marked with whose profile they came from', async () => {
-    expect(await enqueueFromProfile(picked, 'someone')).toBe(3)
+  it('adds them ready to go, marked with whose they were', async () => {
+    expect(await enqueueTheirs(picked)).toBe(3)
     const queued = await db.queue.orderBy('createdAt').toArray()
     expect(queued.map((q) => [q.release?.title, q.status, q.from, q.source])).toEqual([
       ['Rumours', 'ready', 'someone', 'csv'],
       ['Tusk', 'ready', 'someone', 'csv'],
-      ['Mirage', 'ready', 'someone', 'csv'],
+      ['Mirage', 'ready', 'someone else', 'csv'],
     ])
     expect(queued[0].release?.year).toBe('1977')
   })
 
   it('skips what is already in the collection unless another copy is wanted, and what is waiting', async () => {
     await db.collection.put({ instanceId: 1, releaseId: 10 } as LibraryItem)
-    await enqueueFromProfile([picked[1]], 'someone')
-    expect(await enqueueFromProfile(picked, 'someone')).toBe(1)
+    await enqueueTheirs([picked[1]])
+    expect(await enqueueTheirs(picked)).toBe(1)
     expect((await db.queue.toArray()).map((q) => q.release?.id).sort()).toEqual([20, 30])
 
-    expect(await enqueueFromProfile(picked, 'someone', { copies: true })).toBe(1)
+    expect(await enqueueTheirs(picked, { copies: true })).toBe(1)
     expect((await db.queue.toArray()).map((q) => q.release?.id).sort()).toEqual([10, 20, 30])
   })
 })

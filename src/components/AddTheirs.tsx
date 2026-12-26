@@ -1,31 +1,48 @@
 import { useState } from 'react'
 import { useLocation } from 'wouter'
-import { Sheet } from '../../components/Sheet'
-import { Button, ToggleChip } from '../../components/ui'
-import { useCollectionMeta } from '../../hooks/useCollectionMeta'
-import { useFieldMatches } from '../../hooks/useFields'
-import { copyable, type ProfileItem } from '../../lib/profile'
-import { enqueueFromProfile } from '../../lib/queue'
-import { plural } from '../../lib/format'
+import { db } from '../db/db'
+import { useCollectionMeta } from '../hooks/useCollectionMeta'
+import { useFieldMatches } from '../hooks/useFields'
+import { plural } from '../lib/format'
+import { copyable, type CopyDetails } from '../lib/profile'
+import { enqueueTheirs, waitingInBatch, type Theirs } from '../lib/queue'
+import { Sheet } from './Sheet'
+import { Button, ToggleChip } from './ui'
 
-// Records picked from someone's profile, on their way to Batch: which of their details come too, when
-// they show some, and what to do about ones already in the collection, as an import asks.
-export function AddSheet({
-  picked,
-  owned,
-  waiting,
-  from,
-  onAdded,
-  onClose,
-}: {
-  picked: ProfileItem[]
-  owned: number
-  waiting: number
-  from: string
-  onAdded: () => void // just before Batch opens
-  onClose: () => void
-}) {
+type Picked = Theirs & { copy?: CopyDetails }
+type Asking = { picked: Picked[]; owned: number; waiting: number }
+
+// Adding records picked from someone's profile, or from housemates' in Collection. They go straight to
+// Batch, unless there's something to ask first, which `sheet` does.
+// onAdded: just before Batch opens
+export function useAddTheirs(onAdded: () => void) {
   const [, navigate] = useLocation()
+  const [asking, setAsking] = useState<Asking | null>(null)
+  const added = () => {
+    setAsking(null)
+    onAdded()
+    navigate('/batch')
+  }
+  return {
+    add: async (all: Picked[]) => {
+      // one of each release, even when two people have it
+      const picked = all.filter((p, n) => all.findIndex((o) => o.id === p.id) === n)
+      const have = new Set((await db.collection.toArray()).map((c) => c.releaseId))
+      const queued = (await waitingInBatch()).releases
+      const waiting = picked.filter((p) => queued.has(p.id)).length
+      const owned = picked.filter((p) => have.has(p.id) && !queued.has(p.id)).length
+      if (owned || waiting || picked.some((p) => p.copy)) return setAsking({ picked, owned, waiting })
+      await enqueueTheirs(picked)
+      added()
+    },
+    sheet: asking && <AddSheet {...asking} onAdded={added} onClose={() => setAsking(null)} />,
+  }
+}
+
+// Which of their details come too, when
+// they show some, and what to do about ones already in the collection, as an import asks.
+function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdded: () => void; onClose: () => void }) {
+  const from = picked.every((p) => p.from === picked[0].from) ? `${picked[0].from}’s` : 'their'
   const [copies, setCopies] = useState(false)
   const [busy, setBusy] = useState(false)
   const count = picked.length - waiting - (copies ? 0 : owned)
@@ -61,9 +78,8 @@ export function AddSheet({
 
   async function add() {
     setBusy(true)
-    await enqueueFromProfile(picked, from, { copies, details: chosen.size ? details : undefined })
+    await enqueueTheirs(picked, { copies, details: chosen.size ? details : undefined })
     onAdded()
-    navigate('/batch')
   }
 
   return (
@@ -82,7 +98,7 @@ export function AddSheet({
         {kinds.length > 0 && (
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-4">
-              <p className="text-sm font-medium">Bring over from {from}’s copies</p>
+              <p className="text-sm font-medium">Bring over from {from} copies</p>
               {kinds.length > 1 && (
                 <button
                   type="button"

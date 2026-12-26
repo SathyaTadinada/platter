@@ -1,6 +1,6 @@
 import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Redirect, useLocation } from 'wouter'
+import { Link, Redirect } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Cover } from '../components/Cover'
 import { NoRecords } from '../components/NoRecords'
@@ -10,11 +10,10 @@ import { personError } from '../components/PersonRow'
 import { copyText, toast } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { Button, Empty, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
-import { db } from '../db/db'
 import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
 import { rememberPage, rememberTitle, savedPage } from '../lib/nav'
-import { enqueueFromProfile, waitingInBatch } from '../lib/queue'
+import { useAddTheirs } from '../components/AddTheirs'
 import { statusOf, whyNot, type ProfileHead } from '../lib/cloud'
 import { useCloud } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
@@ -31,7 +30,6 @@ import {
 } from '../lib/profile'
 import type { Section as ProfileSection } from '../../worker/profile'
 import { Tick } from './collection/RecordTiles'
-import { AddSheet } from './profile/AddSheet'
 import { discogsCollection, discogsUser } from '../lib/format'
 import { ProfileHeader } from './profile/Header'
 import { StatsView, YearView } from './profile/Summaries'
@@ -91,10 +89,11 @@ export function Profile({ username }: { username: string }) {
   const [unfollowing, setUnfollowing] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const { others, refresh } = useHousehold()
-  const [, navigate] = useLocation()
+
   // records picked to add to your own collection, by their row; null when not picking
   const [picked, setPicked] = useState<Set<string> | null>(null)
-  const [adding, setAdding] = useState<{ items: ProfileItem[]; owned: number; waiting: number } | null>(null)
+  // Batch's Back button should name the profile, not the selection
+  const theirs = useAddTheirs(() => rememberTitle(head!.username))
   const [text, setText] = useState(saved?.text ?? '')
   const [sort, setSort] = useState<SortKey>(saved?.sort ?? 'added')
   const [reversed, setReversed] = useState(saved?.reversed ?? false)
@@ -229,20 +228,8 @@ export function Profile({ username }: { username: string }) {
 
   async function review() {
     if (!rows || !picked) return
-    const items = rows.filter((r) => picked.has(r.key)).map((r) => JSON.parse(r.value) as ProfileItem)
-    const ids = new Set(items.map((i) => i.id))
-    const have = new Set((await db.collection.toArray()).map((c) => c.releaseId))
-    const queued = (await waitingInBatch()).releases
-    const waiting = [...ids].filter((id) => queued.has(id)).length
-    const owned = [...ids].filter((id) => have.has(id) && !queued.has(id)).length
-    // nothing to decide, so no sheet to ask it in
-    if (!owned && !waiting && !items.some((i) => i.copy)) {
-      await enqueueFromProfile(items, head!.username)
-      rememberTitle(head!.username)
-      navigate('/batch')
-      return
-    }
-    setAdding({ items, owned, waiting })
+    const items = rows.filter((r) => picked.has(r.key)).map((r) => ({ ...(JSON.parse(r.value) as ProfileItem), from: head!.username }))
+    await theirs.add(items)
   }
 
   const canFollow = Boolean(api) && session?.kind !== 'demo' && !mine && head.relation !== undefined
@@ -532,17 +519,7 @@ export function Profile({ username }: { username: string }) {
           </div>
         </div>
       )}
-      {adding && (
-        <AddSheet
-          picked={adding.items}
-          owned={adding.owned}
-          waiting={adding.waiting}
-          from={head.username}
-          // Batch's Back button should name the profile, not the selection
-          onAdded={() => rememberTitle(head.username)}
-          onClose={() => setAdding(null)}
-        />
-      )}
+      {theirs.sheet}
     </Screen>
   )
   // your own records open as yours

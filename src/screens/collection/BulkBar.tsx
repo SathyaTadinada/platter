@@ -15,13 +15,15 @@ export function BulkBar({
   onRun,
   onEdit,
   onExport,
+  onAdd,
   fields,
   matches,
   currency,
 }: {
-  count: number // your own, which is all that can be changed. A housemate's can only be exported.
+  count: number // your own, which is all that can be changed. A housemate's can only be exported or added to yours.
   folders: Folder[]
   onExport: () => void
+  onAdd?: () => void // when some are a housemate's
   onRun: (kind: 'remove' | 'move', folderId?: number, onProgress?: (d: number, t: number) => void) => Promise<void>
   onEdit: (changes: Record<number, string>, onProgress: (d: number, t: number) => void) => Promise<void>
   fields: CollectionField[]
@@ -73,8 +75,14 @@ export function BulkBar({
         />
       )}
       {/* full width on phones; on bigger screens just as wide as its buttons */}
-      <div className="mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 sm:w-fit sm:p-2 dark:bg-stone-900 dark:ring-stone-700">
-        <div className="flex gap-2 max-[379px]:gap-1.5">
+      <div className="mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 sm:w-fit sm:max-w-none sm:p-2 dark:bg-stone-900 dark:ring-stone-700">
+        <div className={`flex gap-2 max-[379px]:gap-1.5 ${onAdd ? 'flex-wrap' : ''}`}>
+          {onAdd && (
+            // a row of its own on phones, when there are other buttons to fit
+            <Button onClick={onAdd} className={`${compact} ${count > 0 ? 'max-sm:basis-full' : ''}`}>
+              Add to my collection
+            </Button>
+          )}
           {count > 0 && (
             <>
               <label className="relative flex flex-auto sm:flex-none">
