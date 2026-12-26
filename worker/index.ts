@@ -24,6 +24,7 @@ import {
   invite as inviteHousemate,
   invitesWaiting,
   leave as leaveHousehold,
+  makeOwner,
   parseRows as parseHouseholdRows,
   publish as publishToHousehold,
   remove as removeHousemate,
@@ -275,6 +276,7 @@ const SYNC_ACTIONS = [
   'household-respond',
   'household-leave',
   'household-remove',
+  'household-owner',
   'household-sharing',
   'household-publish',
   // admin only
@@ -477,6 +479,8 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return await done(leaveHousehold(db, account))
       case 'household-remove':
         return await done(removeHousemate(db, account, input.username))
+      case 'household-owner':
+        return await done(makeOwner(db, account, input.username))
       case 'household-sharing':
         return ok(await setSharing(db, account, input.sharing))
       case 'household-publish':

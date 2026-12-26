@@ -1,7 +1,8 @@
-import { LogOut, Package } from 'lucide-react'
+import { Crown, LogOut, Package, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { Redirect } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Menu } from '../../components/Menu'
 import { fieldClass } from '../../components/PasswordField'
 import { PersonRow, smallButton, TRY_LATER } from '../../components/PersonRow'
 import { Avatar } from '../../components/Profile'
@@ -34,6 +35,7 @@ export function Household() {
   const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [promoting, setPromoting] = useState<string | null>(null)
 
   if (!cloud.enabled) return <Redirect to="/account" replace />
 
@@ -55,7 +57,7 @@ export function Household() {
 
   const { members, sent, invites } = state ?? NOBODY
   const mine = members.length > 0
-  const first = Boolean(members[0]?.you)
+  const owner = Boolean(members[0]?.you)
 
   return (
     <Screen title="Household" back="/account" width="narrow">
@@ -88,6 +90,20 @@ export function Household() {
           onCancel={() => setRemoving(null)}
         >
           You’ll stop seeing each other’s records.
+        </ConfirmDialog>
+      )}
+
+      {promoting && (
+        <ConfirmDialog
+          title={`Make ${promoting} the owner?`}
+          action="Make owner"
+          onConfirm={async () => {
+            setPromoting(null)
+            if (await act((api) => api.makeOwner(promoting))) toast(`${promoting} owns the household now`, { tone: 'success' })
+          }}
+          onCancel={() => setPromoting(null)}
+        >
+          They’ll be able to remove people, and you won’t.
         </ConfirmDialog>
       )}
 
@@ -138,19 +154,31 @@ export function Household() {
           {mine && (
             <Section title="People">
               <List>
-                {members.map((m) => (
+                {members.map((m, n) => (
                   <PersonRow
                     key={m.username}
                     username={m.you ? `${m.username} (you)` : m.username}
                     about={about(m.picture)}
+                    mark={n === 0 && others.length > 0 && <OwnerPill />}
                     detail={others.length ? detailOf(m) : undefined}
                     href={others.length ? `/?whose=${encodeURIComponent(m.username)}` : undefined}
                     link={others.length > 0}
                     action={
-                      first && !m.you ? (
-                        <Button variant="secondary" className={smallButton} disabled={busy} onClick={() => setRemoving(m.username)}>
-                          Remove
-                        </Button>
+                      owner && !m.you ? (
+                        <Menu
+                          short
+                          label={`More for ${m.username}`}
+                          items={[
+                            { label: 'Make owner', icon: <Crown size={18} />, disabled: busy, onSelect: () => setPromoting(m.username) },
+                            {
+                              label: 'Remove',
+                              icon: <UserMinus size={18} />,
+                              danger: true,
+                              disabled: busy,
+                              onSelect: () => setRemoving(m.username),
+                            },
+                          ]}
+                        />
                       ) : undefined
                     }
                   />
@@ -193,6 +221,13 @@ export function Household() {
     </Screen>
   )
 }
+
+const OwnerPill = () => (
+  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+    <Crown size={12} aria-hidden />
+    Owner
+  </span>
+)
 
 function InviteForm({
   state,

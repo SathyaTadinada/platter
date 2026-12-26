@@ -89,7 +89,7 @@ export function BulkBar({
                   placeholder="Move to crate…"
                   folders={folders}
                   onChange={(id) => run('move', id)}
-                  className="absolute inset-0 opacity-0"
+                  className="absolute inset-0 h-full opacity-0"
                 />
               </label>
               <Button variant="secondary" onClick={() => setEditing(true)} className={compact}>

@@ -1,5 +1,6 @@
 import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 
 // checkedMark: shown on the checked item in place of the tick, e.g. which way a sort runs
 export type MenuItem = {
@@ -24,7 +25,7 @@ export function Menu({
   current,
   items,
   button,
-  buttonClassName = 'rounded-full p-2 text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800',
+  buttonClassName = 'rounded-full p-2 text-stone-700 hover:bg-stone-900/8 active:bg-stone-900/8 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10',
   align = 'right',
   className = '',
   short = false,
@@ -146,7 +147,8 @@ export function Menu({
               tabIndex={-1}
               disabled={item.disabled}
               onClick={() => {
-                setOpen(false)
+                // gone before anything opens: Chrome gave a dialog no size when a floating menu left with it
+                flushSync(() => setOpen(false))
                 trigger.current?.focus()
                 item.onSelect()
               }}

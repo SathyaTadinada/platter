@@ -1,7 +1,7 @@
+import { inline } from './ui'
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, type InputHTMLAttributes } from 'react'
 import { formatPrice } from '../lib/metadata'
 import { parseMoney } from '../lib/value'
-import { inline } from './CopyDetails'
 import { useProfile } from '../hooks/discogsProfile'
 
 // How a price is written here: what goes before and after the number, and the decimal point

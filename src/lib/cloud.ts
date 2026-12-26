@@ -225,6 +225,7 @@ export type CloudApi = ProfileReader & {
   cancelInvite(username: string): Promise<unknown>
   respondHousehold(id: string, accept: boolean): Promise<unknown>
   leaveHousehold(): Promise<unknown>
+  makeOwner(username: string): Promise<unknown>
   removeHousemate(username: string): Promise<unknown>
   setSharing(sharing: Sharing): Promise<Sharing>
   publishHousehold(rows: HouseholdRow[], picture?: string): Promise<{ saved: number }>
@@ -285,6 +286,7 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     respondHousehold: (id, accept) => c('household-respond', { id, accept }),
     leaveHousehold: () => c('household-leave'),
     removeHousemate: (username) => c('household-remove', { username }),
+    makeOwner: (username) => c('household-owner', { username }),
     setSharing: (sharing) => c('household-sharing', { sharing }),
     publishHousehold: (rows, picture) => c('household-publish', { rows, picture }),
     members: () => c('admin-members'),

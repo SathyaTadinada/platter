@@ -3,6 +3,7 @@ import { createFolder } from '../api/discogs/endpoints'
 import type { Folder } from '../api/discogs/types'
 import { useSignedIn } from '../hooks/session'
 import { invalidateCollectionMeta } from '../hooks/useCollectionMeta'
+import { Select } from './Select'
 import { modal, useModal } from './Sheet'
 import { Button, Notice } from './ui'
 
@@ -14,7 +15,7 @@ export function CrateSelect({
   folders,
   onChange,
   onClear,
-  className = '',
+  className,
   placeholder,
   disabled,
   ariaLabel = 'Crate',
@@ -31,21 +32,18 @@ export function CrateSelect({
   const [creating, setCreating] = useState(false)
   return (
     <>
-      <select
-        aria-label={ariaLabel}
-        value={value ?? ''}
+      <Select
+        label={ariaLabel}
+        value={String(value ?? '')}
         disabled={disabled}
-        onChange={(e) => (e.target.value === NEW ? setCreating(true) : e.target.value ? onChange(Number(e.target.value)) : onClear?.())}
+        onChange={(v) => (v === NEW ? setCreating(true) : v ? onChange(Number(v)) : onClear?.())}
         className={className}
-      >
-        {placeholder && <option value="">{placeholder}</option>}
-        {folders.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
-        <option value={NEW}>New crate…</option>
-      </select>
+        options={[
+          ...(placeholder ? [{ value: '', label: placeholder }] : []),
+          ...folders.map((f) => ({ value: String(f.id), label: f.name })),
+          { value: NEW, label: 'New crate…' },
+        ]}
+      />
       {creating && (
         <NewCrateDialog
           onClose={() => setCreating(false)}

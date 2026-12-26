@@ -210,6 +210,7 @@ export function demoCloudApi(): CloudApi {
       return {}
     },
     removeHousemate: nothing,
+    makeOwner: nothing,
     setSharing: async (sharing) => {
       await pause()
       home = { ...home, sharing }

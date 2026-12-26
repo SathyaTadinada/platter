@@ -15,6 +15,7 @@ import { replaceAddress } from '../lib/nav'
 import { DETAILS, FORMATS, GENRES, type Detail } from '../lib/search'
 import { clearSearches, RECENT_SEARCHES_KEY, type RecentSearch } from '../lib/recent'
 import { Cover } from '../components/Cover'
+import { Select } from '../components/Select'
 import { readChoice, writePref } from '../lib/prefs'
 import { People } from './search/People'
 import { useCloud } from '../hooks/cloud'
@@ -261,12 +262,14 @@ function Details({ values, onChange }: { values: Record<Detail, string>; onChang
   const pick = (k: Detail, label: string, options: string[]) => (
     <label className="block min-w-0">
       <span className="mb-1 block text-sm font-medium">{label}</span>
-      <select className={input} value={values[k]} onChange={(e) => onChange(k, e.target.value)}>
-        <option value="">Any</option>
-        {options.map((o) => (
-          <option key={o}>{o}</option>
-        ))}
-      </select>
+      <Select
+        boxed
+        label={label}
+        value={values[k]}
+        onChange={(v) => onChange(k, v)}
+        quiet={!values[k]}
+        options={[{ value: '', label: 'Any' }, ...options]}
+      />
     </label>
   )
   return (

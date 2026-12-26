@@ -27,7 +27,7 @@ export type Housemate = {
 // Which details go with each record ('rating' and Discogs field ids), and the crates left out
 export type Sharing = { details: string[]; hiddenCrates: number[] }
 export type HouseholdState = {
-  members: Housemate[] // longest in it first, who can remove the others. Empty without a household.
+  members: Housemate[] // the owner first, who can remove the others or hand it on, then longest in it. Empty without a household.
   sent: { username: string; since: number }[] // invited to it, and not answered yet
   invites: { id: string; username: string; picture: string | null; since: number }[] // to you
   sharing: Sharing
@@ -56,7 +56,7 @@ export async function state(db: DB, me: string): Promise<HouseholdState> {
     db
       .prepare(
         `SELECT m.account, a.name, m.picture, m.joined_at, m.seq, m.records, m.published_at
-         FROM household_members m JOIN accounts a ON a.id = m.account WHERE m.household = ?1 ORDER BY m.joined_at, m.account`,
+         FROM household_members m JOIN accounts a ON a.id = m.account WHERE m.household = ?1 ORDER BY m.owner DESC, m.joined_at, m.account`,
       )
       .bind(household ?? '')
       .all<{
@@ -248,6 +248,18 @@ export async function respond(db: DB, me: string, id: unknown, accept: boolean, 
 
 // ---- leaving ----
 
+// Whoever it was handed to, or else whoever has been in it longest
+const OWNER = 'SELECT account FROM household_members WHERE household = ?1 ORDER BY owner DESC, joined_at, account LIMIT 1'
+
+// Someone else in the household, if you own it. Otherwise it's turned down.
+async function byOwner(db: DB, me: string, username: unknown) {
+  const [household, them] = await Promise.all([householdOf(db, me), idOf(db, username)])
+  if (!household || !them || (await householdOf(db, them)) !== household) throw new SyncError(404, 'Not in your household')
+  const owner = await db.prepare(OWNER).bind(household).first<{ account: string }>()
+  if (owner?.account !== me || them === me) throw new SyncError(403, 'Not allowed')
+  return { household, them }
+}
+
 // Takes what they shared with them. An invitation stays when the one who sent it goes, since it's to the
 // household, but shows as from someone still in it.
 export async function leave(db: DB, me: string) {
@@ -259,7 +271,7 @@ export async function leave(db: DB, me: string) {
     db
       .prepare(
         `UPDATE household_invites SET invited_by =
-           (SELECT account FROM household_members WHERE household = ?1 ORDER BY joined_at, account LIMIT 1)
+           (${OWNER})
          WHERE household = ?1 AND invited_by = ?2 AND EXISTS (SELECT 1 FROM household_members WHERE household = ?1)`,
       )
       .bind(household, me),
@@ -268,14 +280,12 @@ export async function leave(db: DB, me: string) {
 }
 
 export async function remove(db: DB, me: string, username: unknown) {
-  const [household, them] = await Promise.all([householdOf(db, me), idOf(db, username)])
-  if (!household || !them || (await householdOf(db, them)) !== household) throw new SyncError(404, 'Not in your household')
-  const first = await db
-    .prepare('SELECT account FROM household_members WHERE household = ?1 ORDER BY joined_at, account LIMIT 1')
-    .bind(household)
-    .first<{ account: string }>()
-  if (first?.account !== me || them === me) throw new SyncError(403, 'Not allowed')
-  await leave(db, them)
+  await leave(db, (await byOwner(db, me, username)).them)
+}
+
+export async function makeOwner(db: DB, me: string, username: unknown) {
+  const { household, them } = await byOwner(db, me, username)
+  await db.prepare('UPDATE household_members SET owner = (account = ?2) WHERE household = ?1').bind(household, them).run()
 }
 
 // After one blocks the other: no invitations between them, and whoever did the blocking leaves a

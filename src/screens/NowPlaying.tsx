@@ -6,7 +6,7 @@ import { addToFolder, getRelease, searchReleases } from '../api/discogs/endpoint
 import type { SearchResult } from '../api/discogs/types'
 import { searchMbBarcode } from '../api/musicbrainz'
 import { pickDefaultFolder } from '../components/AddForm'
-import { inline, Row } from '../components/CopyDetails'
+import { Row } from '../components/CopyDetails'
 import { Cover } from '../components/Cover'
 import { CrateSelect } from '../components/CrateSelect'
 import { PlaySummary } from '../components/PlayButton'
@@ -290,13 +290,7 @@ function Playing({ barcode }: { barcode: string }) {
             <div className="space-y-3">
               <List>
                 <Row label="Crate">
-                  <CrateSelect
-                    value={folderId}
-                    folders={folders}
-                    onChange={setFolderId}
-                    disabled={!folders.length || adding !== null}
-                    className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
-                  />
+                  <CrateSelect value={folderId} folders={folders} onChange={setFolderId} disabled={!folders.length || adding !== null} />
                 </Row>
               </List>
               {several ? (

@@ -1,12 +1,13 @@
 import { useId } from 'react'
 import type { CollectionField } from '../api/discogs/types'
 import { useFieldSuggestions } from '../hooks/useFields'
-import { inline, Row } from './CopyDetails'
+import { Row } from './CopyDetails'
 import { DateInput } from './DateInput'
 import { PriceInput } from './PriceInput'
+import { Select } from './Select'
 import { fieldFor, type FieldKey, type FieldMatch } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
-import { List } from './ui'
+import { inline, List } from './ui'
 
 type Part = 'conditions' | 'price' | 'date' | 'store' | 'location' | 'notes'
 
@@ -37,29 +38,18 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
   const hintText = (k: FieldKey) => (field(k) || (allPurchaseMissing && purchaseKeys.includes(k)) ? '' : notes ? 'in Notes' : 'not saved')
   const label = (text: string, k?: FieldKey) => (k && hintText(k) ? `${text} · ${hintText(k)}` : text)
 
-  const select = (value: string, onPick: (v: string) => void, options: string[], none: string, name: string) => (
-    <select
-      aria-label={name}
-      value={value}
-      onChange={(e) => onPick(e.target.value)}
-      className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
-    >
-      <option value="">{none}</option>
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o}
-        </option>
-      ))}
-    </select>
-  )
-
   const condition = (k: 'mediaCondition' | 'sleeveCondition', f: CollectionField | null) => {
     if (!f) return null
     const name = k === 'mediaCondition' ? 'Media Condition' : 'Sleeve Condition'
     return (
       <Row label={name}>
         {f.type === 'dropdown' ? (
-          select(value[k] ?? '', (v) => set(k, v), f.options, 'Not graded', name)
+          <Select
+            label={name}
+            value={value[k] ?? ''}
+            onChange={(v) => set(k, v)}
+            options={[{ value: '', label: 'Not graded' }, ...f.options]}
+          />
         ) : (
           <input aria-label={name} value={value[k] ?? ''} onChange={(e) => set(k, e.target.value)} placeholder="Add" className={inline} />
         )}
@@ -106,7 +96,12 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
         {shown('location') && (
           <Row label={label('Location', 'location')}>
             {loc?.type === 'dropdown' ? (
-              select(value.location ?? '', (v) => set('location', v), loc.options, 'None', 'Location')
+              <Select
+                label="Location"
+                value={value.location ?? ''}
+                onChange={(v) => set('location', v)}
+                options={[{ value: '', label: 'None' }, ...loc.options]}
+              />
             ) : (
               <>
                 <input

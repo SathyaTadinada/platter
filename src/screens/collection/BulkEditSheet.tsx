@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
 import type { CollectionField } from '../../api/discogs/types'
 import { DateInput } from '../../components/DateInput'
-import { inline, kindOf, Row } from '../../components/CopyDetails'
+import { kindOf, Row } from '../../components/CopyDetails'
 import { PriceInput } from '../../components/PriceInput'
+import { Select } from '../../components/Select'
 import { Sheet } from '../../components/Sheet'
-import { Button, List } from '../../components/ui'
+import { Button, inline, List } from '../../components/ui'
 import { useFieldSuggestions } from '../../hooks/useFields'
 import type { FieldKey, FieldMatch } from '../../lib/fields'
 import { formatLoan } from '../../lib/loans'
@@ -86,21 +87,17 @@ export function BulkEditSheet({
             case 'select':
               return (
                 <Row key={f.id} label={f.name}>
-                  <select
-                    aria-label={f.name}
+                  <Select
+                    label={f.name}
                     value={f.id in changes ? value : KEEP}
-                    onChange={(e) => set(f, e.target.value === KEEP ? undefined : e.target.value)}
-                    className={`${inline} cursor-pointer appearance-none [text-align-last:right] ${f.id in changes ? '' : 'font-normal text-stone-500'}`}
-                  >
-                    <option value={KEEP}>{KEEP_LABEL}</option>
-                    <option value="">Not set</option>
-                    {f.type === 'dropdown' &&
-                      f.options.map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                  </select>
+                    onChange={(v) => set(f, v === KEEP ? undefined : v)}
+                    quiet={!(f.id in changes)}
+                    options={[
+                      { value: KEEP, label: KEEP_LABEL },
+                      { value: '', label: 'Not set' },
+                      ...(f.type === 'dropdown' ? f.options : []),
+                    ]}
+                  />
                 </Row>
               )
             case 'price':

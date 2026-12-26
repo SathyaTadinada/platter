@@ -9,7 +9,7 @@ import type { FieldKey } from '../lib/fields'
 import { itemFromRelease } from '../lib/library'
 import { copyable, type CopyDetails } from '../lib/profile'
 import { holdBackground } from '../lib/task'
-import { Field, inline, kindOf, Row } from './CopyDetails'
+import { Field, kindOf, Row } from './CopyDetails'
 import { CrateSelect } from './CrateSelect'
 import { useProfile } from '../hooks/discogsProfile'
 import { Sheet } from './Sheet'
@@ -166,13 +166,7 @@ export function AddForm({
 
   const crate = (
     <Row label="Crate">
-      <CrateSelect
-        value={folderId}
-        folders={folders ?? []}
-        onChange={setFolderId}
-        disabled={!folders}
-        className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
-      />
+      <CrateSelect value={folderId} folders={folders ?? []} onChange={setFolderId} disabled={!folders} />
     </Row>
   )
   const stars = rating > 0 && (

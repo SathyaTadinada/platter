@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getFields } from '../api/discogs/endpoints'
 import type { CollectionField } from '../api/discogs/types'
 import { Check } from 'lucide-react'
+import { Select } from '../components/Select'
 import { Button, Card, ExternalLink, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { getSetting, setSetting } from '../db/db'
 import { useSignedIn } from '../hooks/session'
@@ -124,22 +125,19 @@ function FieldRow({
               {spec.type === 'dropdown' ? 'Dropdown' : 'Text Area'}.
             </p>
           )}
-          <label className="block pt-1">
-            <span className="sr-only">Discogs field for {spec.name}</span>
-            <select
+          <div className="pt-1">
+            <Select
+              boxed
+              label={`Discogs field for ${spec.name}`}
               value={selectValue}
-              onChange={(e) => onChoose(e.target.value)}
-              className="min-h-10 w-full rounded-lg border border-stone-300 bg-transparent px-2 text-sm dark:border-stone-700"
-            >
-              <option value="auto">Match by name</option>
-              {fields.map((f) => (
-                <option key={f.id} value={f.id}>
-                  Use “{f.name}”
-                </option>
-              ))}
-              <option value="off">Don’t use</option>
-            </select>
-          </label>
+              onChange={onChoose}
+              options={[
+                { value: 'auto', label: 'Match by name' },
+                ...fields.map((f) => ({ value: String(f.id), label: `Use “${f.name}”` })),
+                { value: 'off', label: 'Don’t use' },
+              ]}
+            />
+          </div>
         </div>
       </div>
     </li>

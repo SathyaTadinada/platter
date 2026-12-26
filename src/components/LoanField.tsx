@@ -1,7 +1,8 @@
 import { useId, useState } from 'react'
 import { formatLoan, lentFor, loanName, parseLoan } from '../lib/loans'
-import { inline, Row } from './CopyDetails'
+import { Row } from './CopyDetails'
 import { toast } from './Toaster'
+import { inline } from './ui'
 
 // The Lent To field on a record page: who has it and for how long, or the name typed in like
 // any other field (saved with today's date, so the page can say how long it's been out)

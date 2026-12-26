@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Folder } from '../../api/discogs/types'
 import { CrateSelect } from '../../components/CrateSelect'
-import { inline, Row as FieldRow } from '../../components/CopyDetails'
+import { Row as FieldRow } from '../../components/CopyDetails'
 import { MetadataForm } from '../../components/MetadataForm'
 import { formatDay } from '../../lib/time'
 import { Sheet } from '../../components/Sheet'
@@ -57,7 +57,6 @@ export function DetailsSheet({
             onChange={setFolderId}
             onClear={() => setFolderId(undefined)}
             placeholder="Same as batch"
-            className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
           />
         </FieldRow>
       </List>

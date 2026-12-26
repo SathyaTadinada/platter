@@ -8,8 +8,9 @@ import { formatPrice } from '../lib/metadata'
 import { PriceInput } from './PriceInput'
 import { CrateSelect } from './CrateSelect'
 import { DateInput } from './DateInput'
-import { List } from './ui'
+import { inline, List } from './ui'
 import { LoanField } from './LoanField'
+import { Select } from './Select'
 
 type Kind = 'select' | 'price' | 'date' | 'count' | 'notes' | 'loan' | 'text'
 
@@ -22,10 +23,6 @@ export function kindOf(field: CollectionField, key: FieldKey | undefined): Kind 
   if (key === 'notes' || (field.lines ?? 1) > 1) return 'notes'
   return 'text'
 }
-
-// Inputs that look like plain values until hovered or focused
-export const inline =
-  'min-h-10 w-full min-w-0 rounded-lg bg-transparent px-2 text-right font-medium placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-accent/60 dark:hover:bg-stone-800 dark:focus:bg-stone-800'
 
 export function Row({ label, saved, children, stacked }: { label: string; saved?: boolean; children: ReactNode; stacked?: boolean }) {
   return (
@@ -61,12 +58,7 @@ export function CopyDetails({ item, folders, fields, matches, currency, onMove, 
   return (
     <List>
       <Row label="Crate">
-        <CrateSelect
-          value={item.folderId}
-          folders={folders}
-          onChange={onMove}
-          className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
-        />
+        <CrateSelect value={item.folderId} folders={folders} onChange={onMove} />
       </Row>
       <Row label="Added">
         <span className="block px-2 text-right font-medium">
@@ -162,20 +154,12 @@ export function Field({
     case 'select':
       return (
         <Row label={field.name} saved={saved}>
-          <select
-            aria-label={field.name}
+          <Select
+            label={field.name}
             value={value}
-            onChange={(e) => commit(e.target.value)}
-            className={`${inline} cursor-pointer appearance-none [text-align-last:right]`}
-          >
-            <option value="">Not set</option>
-            {field.type === 'dropdown' &&
-              field.options.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-          </select>
+            onChange={commit}
+            options={[{ value: '', label: 'Not set' }, ...(field.type === 'dropdown' ? field.options : [])]}
+          />
         </Row>
       )
 

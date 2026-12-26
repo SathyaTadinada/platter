@@ -23,6 +23,7 @@ const readAbout = (about: string | null): ProfileAbout => {
 export function PersonRow({
   username,
   about,
+  mark,
   detail,
   action,
   link = true,
@@ -30,6 +31,7 @@ export function PersonRow({
 }: {
   username: string
   about: string | null
+  mark?: ReactNode // beside the name
   detail?: string
   action?: ReactNode
   link?: boolean
@@ -39,7 +41,10 @@ export function PersonRow({
     <>
       <Avatar src={readAbout(about).avatar} name={username} size="size-10" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{username}</span>
+        <span className="flex items-center gap-2">
+          <span className="truncate">{username}</span>
+          {mark}
+        </span>
         {detail && <span className="block truncate text-sm text-stone-500">{detail}</span>}
       </span>
     </>

@@ -6,7 +6,6 @@ import { pickDefaultFolder } from '../components/AddForm'
 import { useHouseholdNote } from '../components/HouseholdCopies'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CrateSelect } from '../components/CrateSelect'
-import { inline } from '../components/CopyDetails'
 import { MetadataForm } from '../components/MetadataForm'
 import { useProfile } from '../hooks/discogsProfile'
 import { DiscogsCredit } from '../components/ReleaseCardView'
@@ -310,7 +309,7 @@ export function Batch() {
                   folders={folders}
                   onChange={setFolderId}
                   disabled={adding || !folders.length}
-                  className={`${inline} cursor-pointer appearance-none text-base [text-align-last:right]`}
+                  className="text-base"
                 />
               </label>
             )}

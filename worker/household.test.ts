@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
 import { discogsSignIn } from './account'
 import { block } from './follow'
-import { cancelInvite, invite, leave, MAX_MEMBERS, publish, remove, respond, rows, setSharing, state } from './household'
+import { cancelInvite, invite, leave, makeOwner, MAX_MEMBERS, publish, remove, respond, rows, setSharing, state } from './household'
 import { deviceAccount, forget } from './sync'
 
 type DBT = ReturnType<typeof testDB>
@@ -106,6 +106,21 @@ describe('leaving a household', () => {
     await expect(remove(db, ben, 'cat')).rejects.toMatchObject({ status: 403 })
     await leave(db, ana)
     await remove(db, ben, 'cat')
+    expect(await names(db, cat)).toEqual([])
+  })
+
+  it('can be handed to someone, and goes to the longest there if they leave', async () => {
+    const { db, ana, ben, cat } = await home()
+    await join(db, ana, cat, 'cat')
+    await expect(makeOwner(db, ben, 'ben')).rejects.toMatchObject({ status: 403 })
+    await makeOwner(db, ana, 'cat')
+    expect(await names(db, ben)).toEqual(['cat', 'ana', 'ben'])
+    await expect(remove(db, ana, 'ben')).rejects.toMatchObject({ status: 403 })
+    await expect(makeOwner(db, ana, 'ana')).rejects.toMatchObject({ status: 403 })
+    await makeOwner(db, cat, 'ben')
+    expect(await names(db, cat)).toEqual(['ben', 'ana', 'cat'])
+    await leave(db, ben)
+    await remove(db, ana, 'cat')
     expect(await names(db, cat)).toEqual([])
   })
 

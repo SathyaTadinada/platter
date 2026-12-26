@@ -217,13 +217,14 @@ export function Screen({
             <button
               type="button"
               aria-label={backName ? `Back to ${backName}` : 'Back'}
-              className={`-ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
+              // only the text darkens: a gray pill looked out of place over a record's colors
+              className={`-ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 transition-colors hover:text-stone-900 active:text-stone-900 sm:text-stone-500 dark:hover:text-stone-100 dark:active:text-stone-100 ${
                 backName ? 'sm:mr-1 sm:pr-3' : ''
               }`}
               onClick={() => (typeof back === 'function' ? back() : goBack())}
             >
               <ChevronLeft className="shrink-0" />
-              {backName && <span className="hidden max-w-40 truncate text-sm font-medium text-stone-500 sm:inline">{backName}</span>}
+              {backName && <span className="hidden max-w-40 truncate text-sm font-medium sm:inline">{backName}</span>}
             </button>
           )}
           {/* a tab's name is only a label, but a record's or a search's is worth copying */}
@@ -315,6 +316,10 @@ export function Section({
     </section>
   )
 }
+
+// Inputs that look like plain values until hovered or focused
+export const inline =
+  'min-h-10 w-full min-w-0 rounded-lg bg-transparent px-2 text-right font-medium placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-accent/60 dark:hover:bg-stone-800 dark:focus:bg-stone-800'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
@@ -538,7 +543,7 @@ export function Switch({
 // The ::after pads the hit area out to 44px for fingers without changing the look
 // danger: turns red on hover, for buttons that delete, remove, or sign something out
 const iconClass =
-  'relative rounded-full p-2 text-stone-700 after:absolute after:-inset-1 hover:bg-stone-200 active:bg-stone-200 disabled:opacity-40 max-[359px]:p-1.5 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800'
+  'relative rounded-full p-2 text-stone-700 after:absolute after:-inset-1 hover:bg-stone-900/8 active:bg-stone-900/8 disabled:opacity-40 max-[359px]:p-1.5 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10'
 
 // An icon in a toolbar that goes somewhere: in the app, or (external) out to another site
 export function IconLink({ label, href, external, children }: { label: string; href: string; external?: boolean; children: ReactNode }) {
