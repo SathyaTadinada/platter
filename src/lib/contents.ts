@@ -30,7 +30,7 @@ export const creditsOf = (r: Pick<Release, 'extraartists' | 'companies'>): Credi
   ...(r.companies ?? []).map((c) => ({ role: c.entity_type_name, name: cleanLabel(c.name) })),
 ]
 
-const compact = (s: string) => fold(s).replace(/[^\p{L}\p{N}]/gu, '')
+export const compact = (s: string) => fold(s).replace(/[^\p{L}\p{N}]/gu, '')
 
 export function contentsOf(r: Release, now = Date.now()): Contents {
   return {
@@ -84,13 +84,13 @@ export async function fetchContents(client: DiscogsClient, id: number) {
 
 // Words are matched from their start here ("ann" isn't in "Joanna"), since there's a lot more text than
 // a title and an artist
-const normal = (s: string) =>
+export const normal = (s: string) =>
   ` ${fold(s)
     .replace(/['’]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()}`
 
-type Line = { text: string; note: (words: string[][]) => string }
+type Line = { text: string; song?: boolean; note: (words: string[][]) => string }
 const lines = new WeakMap<Contents, Line[]>()
 
 const named = (c: Credit) => `${c.name} ${c.as ?? ''} ${c.role}`
@@ -124,6 +124,7 @@ function linesOf(c: Contents): Line[] {
     for (const x of c.credits) people.set(x.name, [...(people.get(x.name) ?? []), x])
     list = [
       ...c.songs.map((s) => ({
+        song: true,
         text: normal([s.title, s.by, ...s.credits.map(named)].join(' ')),
         // the song, and whoever on it was searched for
         note: (words: string[][]) => {
@@ -148,14 +149,18 @@ function linesOf(c: Contents): Line[] {
 }
 
 // What on a record matches a search, such as "Starting From Zero · Michael McDonald", or nothing. One song
-// or person has to have the words, apart from any in about, the record's own title and artist.
+// or person has to have the words, apart from any in about, the record's own title and artist. With help
+// from those, a credit needs its words whole, or "michael mc" finds Universal-MCA on a Michael Jackson record.
 export function findInside(c: Contents, q: string, about: string): string | undefined {
   const words = wordsIn(q)
   if (!words.length) return
   const known = normal(about)
-  const found = linesOf(c).filter(
-    (l) => words.some((w) => hasWord(l.text, w)) && words.every((w) => hasWord(l.text, w) || hasWord(known, w)),
-  )
+  const found = linesOf(c).filter((l) => {
+    const here = words.filter((w) => hasWord(l.text, w))
+    if (here.length === words.length) return true
+    if (!here.length || !words.every((w) => here.includes(w) || hasWord(known, w))) return false
+    return l.song || here.every((w) => w.some((x) => `${l.text} `.includes(`${x} `)))
+  })
   if (found.length) {
     const notes = [...new Set(found.map((l) => l.note(words)))]
     return notes.length > 1 ? `${notes[0]} and ${notes.length - 1} more` : notes[0]

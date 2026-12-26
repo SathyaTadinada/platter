@@ -1,4 +1,6 @@
-import type { SearchParams } from '../api/discogs/types'
+import type { SearchParams, SearchResult } from '../api/discogs/types'
+import type { LibraryItem } from '../db/db'
+import { compact, normal } from './contents'
 import type { RecentSearch } from './recent'
 
 // Searches of Discogs, as they're kept in a results page's address
@@ -65,6 +67,45 @@ export function searchesFor(p: URLSearchParams): SearchParams[] {
   // else's album takes a search of its own
   return artist && title && !details.length && !get('q') ? [first, { track: title, credit: artist }] : [first]
 }
+
+// Whether your own records can be searched the same way. Discogs' details (songs, credits, countries, and
+// so on) are only for Discogs to match.
+export const searchesOwn = (p: URLSearchParams) => !p.get('barcode') && !DETAILS.some((k) => p.get(k)?.trim())
+
+// Your own records that match a search. Discogs gives its results 50 at a time and can have hundreds for
+// an artist, so the pressing you own may be on none of the pages loaded.
+export function ownMatches(p: URLSearchParams, items: LibraryItem[]): LibraryItem[] {
+  if (!searchesOwn(p)) return []
+  const get = (k: string) => p.get(k)?.trim() ?? ''
+  const catno = compact(get('catno'))
+  if (get('catno')) return catno ? items.filter((i) => compact(i.catno ?? '').startsWith(catno)) : []
+  const asked = (['artist', 'title', 'q'] as const).filter(get).map((k) => ({ k, words: normal(get(k)).split(' ').filter(Boolean) }))
+  if (!asked.length || asked.some((a) => !a.words.length)) return []
+  return items.filter((i) =>
+    asked.every(({ k, words }) => {
+      const text = normal(k === 'q' ? [i.artist, i.title, i.label, i.catno].join(' ') : i[k])
+      return words.every((w) => text.includes(` ${w}`))
+    }),
+  )
+}
+
+// One of your records as Discogs would list it, until the page it's on is loaded
+export const asResult = (i: LibraryItem, country?: string): SearchResult => ({
+  id: i.releaseId,
+  type: 'release',
+  title: `${i.artist} - ${i.title}`,
+  year: i.year ? String(i.year) : undefined,
+  country,
+  format: [...i.formatNames, ...i.formatTags],
+  label: i.label ? [i.label] : undefined,
+  catno: i.catno,
+  master_id: i.masterId || undefined,
+  thumb: i.thumb,
+  cover_image: i.cover,
+  uri: `/release/${i.releaseId}`,
+  genre: i.genres,
+  style: i.styles,
+})
 
 export const kindOf = (p: URLSearchParams): RecentSearch['kind'] =>
   p.get('barcode') ? 'barcode' : p.get('catno') ? 'catno' : DETAILS.some((k) => p.get(k)) ? 'advanced' : p.get('q') ? 'any' : 'title'

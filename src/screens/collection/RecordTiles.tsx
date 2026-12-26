@@ -92,7 +92,7 @@ export function GridTile({ item, note, found, lentTo, owner, onPlay, playing, se
         </div>
         <p className="mt-2 truncate text-sm font-semibold">{item.title}</p>
         <p className="truncate text-sm text-stone-500">{item.artist}</p>
-        {found && <p className="mt-0.5 line-clamp-2 text-xs font-medium">{found}</p>}
+        {found && <p className="mt-0.5 line-clamp-2 text-xs font-medium">{found.replace(' · ', '\u00a0· ')}</p>}
         {note && <p className="text-sm font-medium tabular-nums">{note}</p>}
       </Tap>
       {onPlay && !onSelect && (

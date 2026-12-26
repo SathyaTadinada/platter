@@ -21,7 +21,7 @@ import type { Ranked } from '../lib/runout'
 import { computeOwnership, type Ownership } from '../lib/ownership'
 import { rememberPage, savedPage } from '../lib/nav'
 import { rememberSearch } from '../lib/recent'
-import { DETAILS, kindOf as searchKind, searchesFor } from '../lib/search'
+import { asResult, DETAILS, kindOf as searchKind, ownMatches, searchesFor, searchesOwn } from '../lib/search'
 import { activeResultFilters, filterResults, resultFacets, type ResultFilters } from '../lib/results'
 
 // "Artist – Title", as Discogs writes it. Spelled the way Discogs has it when a result matches what
@@ -93,6 +93,14 @@ export function Results() {
     return { results, pages: page > 1 ? pages : [r?.pagination?.pages ?? 1, extra?.pagination?.pages ?? 1] }
   }
 
+  // Your own records that match go first. Discogs' version takes over once the page it's on is loaded.
+  async function ownFirst(results: SearchResult[]) {
+    const mine = ownMatches(params, await db.collection.toArray())
+    const contents = await db.contents.bulkGet(mine.map((i) => i.releaseId))
+    const own = mine.map((i, n) => asResult(i, contents[n]?.credits.find((c) => c.role === 'Country')?.name))
+    return byId([...own, ...results])
+  }
+
   // runout: what was typed matched no catalog number, only a runout
   const state = useAsync<LookupResult | { kind: 'search'; results: SearchResult[]; pages: number[]; runout?: boolean }>(async () => {
     const barcode = params.get('barcode')
@@ -106,15 +114,17 @@ export function Results() {
         searchReleases(client, { barcode: catno }).catch(() => null),
       ])
       const etched = byRunout?.results ?? []
-      const ids = new Set(etched.map((r) => r.id))
+      const results = [...etched, ...byCatno.results]
       return {
         kind: 'search',
-        results: [...etched, ...byCatno.results.filter((r) => !ids.has(r.id))],
+        // when only runouts matched, their order is what matters
+        results: byCatno.results.length ? await ownFirst(results) : byId(results),
         pages: [byCatno.pagination?.pages ?? 1],
         runout: !byCatno.results.length && etched.length > 0,
       }
     }
-    return { kind: 'search', ...(await searchPage(1)) }
+    const first = await searchPage(1)
+    return { kind: 'search', ...first, results: await ownFirst(first.results) }
   }, [qs, client])
   // a search that only matched a runout is matched by it straight away, so the right pressing shows
   const typedRunout = state.data?.kind === 'search' && state.data.runout ? catno! : ''
@@ -123,13 +133,23 @@ export function Results() {
   }, [typedRunout])
 
   const pages = state.data?.kind === 'search' ? state.data.pages : [1]
+  const lastPage = Math.max(...pages)
   async function loadMore() {
-    const page = more.page + 1
+    let page = more.page
     setMore((m) => ({ ...m, loading: true }))
     try {
-      const r = await searchPage(page, pages)
-      if (lastQs.current !== qs) return // searched for something else meanwhile
-      setMore((m) => ({ page, results: [...m.results, ...r.results], loading: false }))
+      const owned = show === 'all' ? [] : await db.collection.toArray()
+      const had = new Set(loaded.map((r) => r.id))
+      const shows = (r: SearchResult) => show === 'all' || kindOf(computeOwnership(r.id, r.master_id, owned, [])) === show
+      // with something picked, keep going until there's more of it, for a few pages at most
+      for (let more = true, tries = 0; more && tries < 5 && page < lastPage; tries++) {
+        const { results } = await searchPage(++page, pages)
+        if (lastQs.current !== qs) return // searched for something else meanwhile
+        const at = page
+        setMore((m) => ({ page: at, results: [...m.results, ...results], loading: true }))
+        more = !filterResults(results, filters).some((r) => !had.has(r.id) && shows(r))
+      }
+      setMore((m) => ({ ...m, loading: false }))
     } catch (e) {
       if (lastQs.current !== qs) return
       setMore((m) => ({ ...m, loading: false }))
@@ -139,7 +159,7 @@ export function Results() {
 
   const loaded = useMemo(() => {
     const base = state.data && 'results' in state.data ? state.data.results : []
-    return [...new Map([...base, ...more.results].map((r) => [r.id, r])).values()]
+    return byId([...base, ...more.results])
   }, [state.data, more.results])
   const facets = useMemo(() => resultFacets(loaded, filters), [loaded, filters])
   const results = useMemo(() => filterResults(loaded, filters), [loaded, filters])
@@ -235,7 +255,8 @@ export function Results() {
                 />
               ))}
           </ul>
-          {state.data?.kind === 'search' && more.page < Math.max(...pages) && (
+          {/* your own are all here from the start */}
+          {state.data?.kind === 'search' && more.page < lastPage && !(show === 'mine' && searchesOwn(params)) && (
             <Button variant="secondary" className="mt-4 w-full" disabled={more.loading} onClick={loadMore}>
               {more.loading ? 'Loading…' : 'Show more results'}
             </Button>
@@ -308,6 +329,9 @@ function NothingFound({ barcode, mb }: { barcode: string; mb: MbRelease[] }) {
     </div>
   )
 }
+
+// each release once, where it first came up, as it last came
+const byId = (rs: SearchResult[]) => [...new Map(rs.map((r) => [r.id, r])).values()]
 
 type Show = 'all' | 'mine' | 'other' | 'new'
 type More = { page: number; results: SearchResult[]; loading: boolean }

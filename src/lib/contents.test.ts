@@ -43,6 +43,8 @@ it('finds a record by what’s on it, and says what matched', () => {
 it('takes the words from one song or person, with the record’s own title and artist', () => {
   expect(find('the album harp')).toBe('Café · Joanna Newsom')
   expect(find('michael harp')).toBeUndefined()
+  expect(find('album sterling')).toBe('Sterling Sound · Mastered At')
+  expect(find('album ster')).toBeUndefined()
   expect(find('ann')).toBeUndefined() // not Joanna
   expect(find('various')).toBeUndefined() // the record itself matches that
 })
