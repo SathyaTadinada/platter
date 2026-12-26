@@ -89,7 +89,7 @@ function HouseholdRow() {
   return (
     <Section>
       <List>
-        <Row icon={<House size={20} />} label="Household" value={value} href="/account/household" />
+        <Row icon={<House size={20} />} label="Household" value={value} href="/account/household" dot={Boolean(state?.invites.length)} />
       </List>
     </Section>
   )

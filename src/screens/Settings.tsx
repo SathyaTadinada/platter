@@ -213,6 +213,7 @@ export function Settings() {
                   detail={cloud.enabled ? (cloud.syncedAt ? `Synced ${timeAgo(cloud.syncedAt)}` : 'On') : undefined}
                   value={cloud.enabled ? invites > 0 && plural(invites, 'invitation') : 'Off'}
                   href="/account"
+                  dot={cloud.enabled && invites > 0}
                 />
               )}
               <Row

@@ -7,6 +7,7 @@ import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { onRoot, sectionFor, tabAgain, tabTarget, type Section } from '../lib/nav'
 import { ProfileLink } from './Profile'
+import { Dot } from './ui'
 import { plural } from '../lib/format'
 import { readPref, writePref } from '../lib/prefs'
 
@@ -32,9 +33,9 @@ function TabIcon({ section, Icon, size }: { section: Section; Icon: LucideIcon; 
     <span className="relative shrink-0">
       <Icon size={size} aria-hidden />
       {dot && (
-        <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-red-500">
+        <Dot>
           <span className="sr-only">{plural(waiting, 'invitation')}</span>
-        </span>
+        </Dot>
       )}
     </span>
   )

@@ -338,6 +338,11 @@ export function List({ children }: { children: ReactNode }) {
   )
 }
 
+// On the corner of an icon (in something relative): this way to what's waiting for an answer
+export function Dot({ children }: { children?: ReactNode }) {
+  return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-red-500">{children}</span>
+}
+
 type RowProps = {
   icon?: ReactNode
   label: ReactNode
@@ -347,14 +352,20 @@ type RowProps = {
   href?: string
   onClick?: () => void
   danger?: boolean
+  dot?: boolean // something behind it is waiting for an answer, which value says
 }
 
-export function Row({ icon, label, detail, value, trailing, href, onClick, danger }: RowProps) {
+export function Row({ icon, label, detail, value, trailing, href, onClick, danger, dot }: RowProps) {
   const outside = href?.startsWith('https://')
   const End = outside ? ExternalIcon : ChevronRight
   const body = (
     <>
-      {icon && <span className={`shrink-0 ${danger ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>{icon}</span>}
+      {icon && (
+        <span className={`relative shrink-0 ${danger ? 'text-red-600 dark:text-red-400' : 'text-stone-500'}`}>
+          {icon}
+          {dot && <Dot />}
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <p className={`truncate ${danger ? 'text-red-600 dark:text-red-400' : ''}`}>{label}</p>
         {detail && <p className="truncate text-sm text-stone-500">{detail}</p>}
