@@ -30,8 +30,10 @@ import {
   remove as removeHousemate,
   respond as respondHousehold,
   rows as householdRows,
+  saveStylus,
   setSharing,
   state as householdState,
+  stylus as householdStylus,
 } from './household'
 import { lastfmSig, validLastfmParams } from './lastfm'
 import { header, signParams } from './oauth'
@@ -279,6 +281,8 @@ const SYNC_ACTIONS = [
   'household-owner',
   'household-sharing',
   'household-publish',
+  'household-stylus',
+  'household-stylus-save',
   // admin only
   'admin-members',
   'admin-badge',
@@ -485,6 +489,10 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return ok(await setSharing(db, account, input.sharing))
       case 'household-publish':
         return ok(await publishToHousehold(db, account, parseHouseholdRows(input.rows), { picture: input.picture }))
+      case 'household-stylus':
+        return ok(await householdStylus(db, account))
+      case 'household-stylus-save':
+        return await done(saveStylus(db, account, input))
 
       case 'admin-members':
         return ok({ members: await members(db) })

@@ -13,7 +13,9 @@ import {
   inHousehold,
   NOBODY,
   publishHousehold,
+  publishStylus,
   pullHousehold,
+  pullStylus,
   type InHousehold,
 } from '../lib/household'
 import { useCloud } from './cloud'
@@ -25,8 +27,8 @@ import { useFieldMatches } from './useFields'
 
 const INVITED = 'householdInvited' // invitations already mentioned
 const PATH = '/account/household'
-const SHOWN = new Set(['collection'])
-const BACKGROUND = new Set(['masters'])
+const SHOWN = new Set(['collection', 'plays'])
+const BACKGROUND = new Set(['masters', 'lengths'])
 const EVERY = 60_000 // while the app is on screen, household or not, since an invitation can come any time
 const WATCHING = 15_000 // on the household page, or with an invitation just sent, when someone may be about to join
 const JUST_SENT = 10 * 60_000
@@ -83,9 +85,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       if (!api || ((await getSetting<HouseholdState>(HOUSEHOLD))?.members.length ?? 0) < 2) return true
       // asked for again, since another device may have changed what's shared
       const latest = await api.household()
+      const still = () => current.current === api
+      await publishStylus(api, latest, still)
       const choice = await copyChoice(latest.sharing.details)
       if (choice === null) return false
-      const sent = await publishHousehold(api, latest, { choice, picture: await picture?.(), now, still: () => current.current === api })
+      const sent = await publishHousehold(api, latest, { choice, picture: await picture?.(), now, still })
       // the first time counts even with nothing to send, since it's what says they're in
       if (sent || !latest.members.find((m) => m.you)?.publishedAt) again.current().catch(() => {})
       return true
@@ -113,6 +117,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const before = (await getSetting<HouseholdState>(HOUSEHOLD)) ?? NOBODY
       await setSetting(HOUSEHOLD, latest)
       await pullHousehold(api, latest, still)
+      await pullStylus(api, latest, still)
       const joined = (s: HouseholdState) => s.members.find((m) => m.you)?.joinedAt
       if (latest.members.length > 1 && (before.members.length < 2 || joined(before) !== joined(latest))) within(0)
     })

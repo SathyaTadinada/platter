@@ -7,6 +7,8 @@ import { db, getSetting, setSetting } from '../db/db'
 import { dueOf, type Due } from './due'
 import type { Play } from './plays'
 import { isTrack, sideOf, wholePlays } from './sides'
+import type { StylusDays } from './cloud'
+import { localDate } from './time'
 
 // Hours on the stylus, from plays logged in Platter and each record's running time. A play
 // counts the whole record, unless it was logged as some of its sides. Track lengths are CC0 under the Discogs API terms, so they're kept
@@ -48,6 +50,21 @@ export function stylusUse(
     estimated ||= p.seconds === undefined && (!l || l.estimated)
   }
   return { hours: seconds / 3600, plays: wholePlays(counted).length, estimated }
+}
+
+// The same by day, for sharing a stylus with your household
+export function stylusDays(plays: Parameters<typeof stylusUse>[0], lengths: Parameters<typeof stylusUse>[1]): StylusDays {
+  const days: StylusDays = {}
+  const day = (p: { at: number }) => (days[localDate(p.at)] ??= [0, 0])
+  for (const p of plays) day(p)[0] += Math.round(p.seconds ?? lengths.get(p.releaseId)?.seconds ?? FALLBACK)
+  for (const p of wholePlays(plays)) day(p)[1]++
+  return days
+}
+
+export function daysUse(days: StylusDays, since = 0) {
+  const from = localDate(since)
+  const counted = Object.entries(days).flatMap(([day, use]) => (day >= from ? [use] : []))
+  return { hours: counted.reduce((sum, [s]) => sum + s, 0) / 3600, plays: counted.reduce((sum, [, n]) => sum + n, 0) }
 }
 
 export async function stylusSettings(): Promise<StylusSettings> {

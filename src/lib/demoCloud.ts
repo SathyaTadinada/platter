@@ -7,10 +7,12 @@ import {
   type DeviceInfo,
   type HouseholdRow,
   type HouseholdState,
+  type HouseholdStylus,
   type PasskeyInfo,
   type ProfileReader,
 } from './cloud'
 import { lastPlayed, localProfile } from './profile'
+import { localDate } from './time'
 
 const DEMO_USER = 'demo'
 // what the sample profile says about itself
@@ -72,7 +74,15 @@ export function demoCloudApi(): CloudApi {
     records,
     publishedAt: Date.now(),
     you,
+    stylus: you ? null : now,
   })
+  // the housemate plays something every few days
+  const day = (ago: number) => localDate(now - ago * 86_400_000)
+  let stylus: HouseholdStylus = {
+    fitted: null,
+    lifespan: 1000,
+    people: [{ username: 'sam', days: Object.fromEntries([1, 4, 5, 9, 12, 18, 24].map((n) => [day(n), [2400 + n * 60, 1]])) }],
+  }
   const alone = () => home.members.length < 2 && !home.sent.length
   const pause = () => new Promise<void>((r) => setTimeout(r, 300))
   const nothing = async () => {
@@ -217,6 +227,14 @@ export function demoCloudApi(): CloudApi {
       return sharing
     },
     publishHousehold: async (rows) => ({ saved: rows.length }),
+    householdStylus: async () => stylus,
+    saveStylus: async ({ on, settings }) => {
+      if (on === undefined && !settings) return {} // yours are counted from the log
+      await pause()
+      if (on !== false && settings) stylus = { ...stylus, ...settings }
+      home = { ...home, members: home.members.map((m) => (m.you ? { ...m, stylus: on === false ? null : Date.now() } : m)) }
+      return {}
+    },
     members: async () => ({ members: [] }),
     setBadge: async () => ({ badges: [] }),
     clearWaysIn: nothing,

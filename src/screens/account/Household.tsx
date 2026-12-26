@@ -1,4 +1,4 @@
-import { Crown, LogOut, Package, UserMinus } from 'lucide-react'
+import { Crown, Disc3, LogOut, Package, UserMinus } from 'lucide-react'
 import { useState } from 'react'
 import { Redirect } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -7,14 +7,14 @@ import { fieldClass } from '../../components/PasswordField'
 import { PersonRow, smallButton, TRY_LATER } from '../../components/PersonRow'
 import { Avatar } from '../../components/Profile'
 import { toast } from '../../components/Toaster'
-import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Spinner, ToggleChip } from '../../components/ui'
+import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { useHousehold } from '../../hooks/household'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { useEdits } from '../../hooks/useEdits'
 import { CloudError, type CloudApi, type HouseholdState, type Housemate } from '../../lib/cloud'
-import { plural } from '../../lib/format'
-import { NOBODY } from '../../lib/household'
+import { andList, plural } from '../../lib/format'
+import { NOBODY, startStylus } from '../../lib/household'
 import { timeAgo } from '../../lib/time'
 import { CopyChoices } from './ProfileArea'
 
@@ -334,7 +334,43 @@ function WhatYouShare({ state, onError }: { state: HouseholdState; onError: () =
           onChange={(change) => edit((s) => ({ ...s, details: change(s.details) }))}
           onError={onError}
         />
+        {state.members.length > 1 && <StylusRow state={state} onError={onError} />}
       </List>
     </Section>
+  )
+}
+
+// For people who play on the same turntable: one stylus, with everyone's hours on it
+function StylusRow({ state, onError }: { state: HouseholdState; onError: () => void }) {
+  const cloud = useCloud()
+  const { change } = useHousehold()
+  const [next, setNext] = useState<boolean | null>(null) // while it's being saved
+  const on = next ?? Boolean(state.members.find((m) => m.you)?.stylus)
+  const sharing = state.members.filter((m) => !m.you && m.stylus).map((m) => m.username)
+  // each device would send only its own plays
+  const unsynced = cloud.off.includes('plays')
+  const detail = unsynced
+    ? 'Turn on Plays in Synced data first'
+    : sharing.length
+      ? on
+        ? `Shared with ${andList(sharing)}`
+        : `${andList(sharing)} ${sharing.length > 1 ? 'share' : 'shares'} theirs`
+      : undefined
+  const set = async (want: boolean) => {
+    setNext(want)
+    try {
+      await change((api) => (want ? startStylus(api) : api.saveStylus({ on: false })))
+    } catch {
+      onError()
+    }
+    setNext(null)
+  }
+  return (
+    <Row
+      icon={<Disc3 size={20} />}
+      label="Stylus hours"
+      detail={detail}
+      trailing={<Switch label="Stylus hours" checked={on} disabled={next !== null || (unsynced && !on)} onChange={set} />}
+    />
   )
 }

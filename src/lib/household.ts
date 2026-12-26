@@ -1,10 +1,11 @@
 import { db, getSetting, setSetting, type HousemateItem, type LibraryItem } from '../db/db'
 import type { CollectionField } from '../api/discogs/types'
-import type { CloudApi, HouseholdRow, HouseholdState } from './cloud'
+import type { CloudApi, HouseholdRow, HouseholdState, HouseholdStylus } from './cloud'
 import type { FieldMatch } from './fields'
 import { andList } from './format'
 import { libraryItems } from './masters'
 import { copyable, copyOf, rowMark, type CopyChoice } from './profile'
+import { stylusDays, stylusSettings } from './stylus'
 
 // The household: other people's records, kept beside your collection and never in it. This device sends
 // what's in your collection as it changes, and keeps a copy of what the others send, so Collection,
@@ -13,6 +14,8 @@ import { copyable, copyOf, rowMark, type CopyChoice } from './profile'
 export const HOUSEHOLD = 'household' // the last state the server gave, for opening offline
 const CURSORS = 'householdCursors' // how far each housemate's records have been read
 export const SHARED = 'householdSent' // what this device last sent
+const STYLUS = 'householdStylus' // the shared stylus, as last read
+const STYLUS_SENT = 'householdStylusSent' // a mark of the hours this device last sent
 const FULL_EVERY = 7 * 24 * 60 * 60_000
 const PAGE = 200 // the server takes this many rows at a time
 
@@ -166,11 +169,51 @@ export async function pullHousehold(api: CloudApi, state: HouseholdState, still:
   }
 }
 
+// ---- the stylus ----
+
+export type SharedStylus = HouseholdStylus & { mark: string } // mark: who shares it, and when each part last changed
+
+export const sharedStylus = () => getSetting<SharedStylus | null>(STYLUS)
+
+async function yourDays() {
+  const [plays, lengths] = await Promise.all([db.plays.toArray(), db.lengths.toArray()])
+  const days = stylusDays(plays, new Map(lengths.map((l) => [l.releaseId, l])))
+  return { days, mark: rowMark(JSON.stringify(days)) }
+}
+
+export async function startStylus(api: CloudApi) {
+  const [{ days, mark }, { since, lifespan }] = await Promise.all([yourDays(), stylusSettings()])
+  await api.saveStylus({ on: true, days, settings: { fitted: since ?? null, lifespan } })
+  await setSetting(STYLUS_SENT, mark)
+}
+
+// Your hours, when they've changed on this device since it last sent them
+export async function publishStylus(api: CloudApi, state: HouseholdState, still: Still = () => true) {
+  if (!state.members.find((m) => m.you)?.stylus) return
+  const [{ days, mark }, sent] = await Promise.all([yourDays(), getSetting<string>(STYLUS_SENT)])
+  // a new device has no plays until they've synced
+  if (mark === sent || (!sent && !Object.keys(days).length) || !still()) return
+  await api.saveStylus({ days })
+  if (still()) await setSetting(STYLUS_SENT, mark)
+}
+
+export async function pullStylus(api: CloudApi, state: HouseholdState, still: Still = () => true) {
+  const kept = await sharedStylus()
+  if (!state.members.find((m) => m.you)?.stylus) {
+    if (kept && still()) await db.settings.bulkDelete([STYLUS, STYLUS_SENT])
+    return
+  }
+  const mark = JSON.stringify(state.members.map((m) => [m.username, m.stylus]))
+  if (kept?.mark === mark) return
+  const latest = await api.householdStylus()
+  if (still()) await setSetting(STYLUS, { ...latest, mark } satisfies SharedStylus)
+}
+
 // After signing out of the Platter account on this device, or leaving
 export async function clearHousehold() {
   await db.transaction('rw', db.housemates, db.settings, async () => {
     await db.housemates.clear()
-    await db.settings.bulkDelete([HOUSEHOLD, CURSORS, SHARED])
+    await db.settings.bulkDelete([HOUSEHOLD, CURSORS, SHARED, STYLUS, STYLUS_SENT])
   })
 }
 

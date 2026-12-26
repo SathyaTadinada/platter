@@ -29,6 +29,7 @@ import { ProfileLink } from '../components/Profile'
 import { Button, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useCloud, useYourPage } from '../hooks/cloud'
+import { useHousehold } from '../hooks/household'
 import { setPriceBasis, usePriceBasis } from '../hooks/priceBasis'
 import { useExportCollection } from '../hooks/exportCollection'
 import { useSignedIn } from '../hooks/session'
@@ -66,6 +67,7 @@ export function Settings() {
   const demo = session.kind === 'demo'
   const yours = useYourPage()
   const cloud = useCloud()
+  const invites = useHousehold().state?.invites.length ?? 0
   const crates = useCollectionMeta().data?.folders.length
   const lb = useLiveQuery(async () => (await db.settings.get(LISTENBRAINZ_KEY))?.value as ListenBrainzSettings | undefined)
   const fm = useLiveQuery(async () => (await db.settings.get(LASTFM_SETTING))?.value as LastfmSettings | undefined)
@@ -209,7 +211,7 @@ export function Settings() {
                   icon={<Disc3 size={20} />}
                   label="Platter account"
                   detail={cloud.enabled ? (cloud.syncedAt ? `Synced ${timeAgo(cloud.syncedAt)}` : 'On') : undefined}
-                  value={cloud.enabled ? undefined : 'Off'}
+                  value={cloud.enabled ? invites > 0 && plural(invites, 'invitation') : 'Off'}
                   href="/account"
                 />
               )}

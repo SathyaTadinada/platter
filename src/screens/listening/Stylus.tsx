@@ -9,29 +9,43 @@ import { toast } from '../../components/Toaster'
 import { Button, inline, List, Section } from '../../components/ui'
 import { db } from '../../db/db'
 import { checkPrices, useCurrency, usePriceCheck } from '../../hooks/prices'
+import { useHousehold } from '../../hooks/household'
 import { useSignedIn } from '../../hooks/session'
-import { saveStylusSettings, staleLengths, stylusSettings, stylusUse, type StylusSettings } from '../../lib/stylus'
-import { plural } from '../../lib/format'
+import { sharedStylus } from '../../lib/household'
+import { daysUse, saveStylusSettings, staleLengths, stylusSettings, stylusUse, type StylusSettings } from '../../lib/stylus'
+import { hoursText as hours, plural } from '../../lib/format'
+import { TRY_LATER } from '../../components/PersonRow'
 
-const hours = (h: number) => (h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString())
 const dayStart = (iso: string) => new Date(`${iso}T00:00`).getTime()
 
 // Hours on the stylus, in the Listening view. The section (heading and all) waits for the
-// numbers, so the heading doesn't show alone.
+// numbers, so the heading doesn't show alone. A stylus shared with your household has everyone's hours on it.
 export function Stylus() {
   const { client, session } = useSignedIn()
   const currency = useCurrency()
   const check = usePriceCheck()
+  const { change } = useHousehold()
   const [editing, setEditing] = useState(false)
   const data = useLiveQuery(async () => {
-    const [settings, plays, lengths, missing] = await Promise.all([
+    const [yours, shared, plays, lengths, missing] = await Promise.all([
       stylusSettings(),
+      sharedStylus(),
       db.plays.toArray(),
       db.lengths.toArray(),
       staleLengths(),
     ])
-    const use = stylusUse(plays, new Map(lengths.map((l) => [l.releaseId, l])), settings.since)
-    return { settings, use, missing: missing.length }
+    const settings = shared ? { since: shared.fitted ?? undefined, lifespan: shared.lifespan } : yours
+    // yours come from the log here, so one just logged is in already
+    const you = stylusUse(plays, new Map(lengths.map((l) => [l.releaseId, l])), settings.since)
+    const people = shared?.people.map((p) => ({ name: p.username, ...daysUse(p.days, settings.since) })) ?? []
+    const use = people.reduce((sum, p) => ({ ...sum, hours: sum.hours + p.hours, plays: sum.plays + p.plays }), you)
+    return {
+      settings,
+      shared: Boolean(shared),
+      use,
+      people: people.length ? [{ name: 'You', ...you }, ...people] : [],
+      missing: missing.length,
+    }
   })
 
   // records played since the last check have no length yet
@@ -43,14 +57,28 @@ export function Stylus() {
   }, [missing, currency, client, check.running, check.error, session.expired])
 
   if (!data) return null
-  const { settings, use } = data
+  const { settings, use, people } = data
   const share = Math.min(1, use.hours / settings.lifespan)
   const over = use.hours >= settings.lifespan
 
+  // whether it was saved. A shared one is changed for everyone.
+  async function save(s: StylusSettings) {
+    if (!data?.shared) await saveStylusSettings(s)
+    else {
+      try {
+        await change((api) => api.saveStylus({ settings: { fitted: s.since ?? null, lifespan: s.lifespan } }))
+      } catch {
+        toast(TRY_LATER, { tone: 'error' })
+        return false
+      }
+    }
+    return true
+  }
+
   async function fitted() {
     const before = settings
-    await saveStylusSettings({ ...settings, since: dayStart(localDate(Date.now())) })
-    toast('Counting from today', { action: { label: 'Undo', onClick: () => saveStylusSettings(before) } })
+    if (await save({ ...settings, since: dayStart(localDate(Date.now())) }))
+      toast('Counting from today', { action: { label: 'Undo', onClick: () => void save(before) } })
   }
 
   return (
@@ -63,7 +91,7 @@ export function Stylus() {
           </p>
           <p className="text-right text-sm text-stone-500">
             {!settings.since
-              ? 'since your first logged play'
+              ? `since ${data.shared ? 'the' : 'your'} first logged play`
               : localDate(settings.since) === localDate(Date.now())
                 ? 'since today'
                 : `since ${formatDay(localDate(settings.since))}`}
@@ -90,6 +118,16 @@ export function Stylus() {
           </p>
           <p className="tabular-nums">{plural(use.plays, 'play')}</p>
         </div>
+        {people.length > 0 && (
+          <ul className="mt-3 space-y-1 border-t border-stone-200 pt-3 text-sm dark:border-stone-800">
+            {people.map((p) => (
+              <li key={p.name} className="flex justify-between gap-3">
+                <span className="truncate">{p.name}</span>
+                <span className="shrink-0 text-stone-500 tabular-nums">{hours(p.hours)} hours</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={fitted}>
             New stylus
@@ -102,8 +140,7 @@ export function Stylus() {
           <StylusSheet
             settings={settings}
             onSave={async (s) => {
-              await saveStylusSettings(s)
-              setEditing(false)
+              if (await save(s)) setEditing(false)
             }}
             onClose={() => setEditing(false)}
           />

@@ -14,6 +14,7 @@ export const MAX_MEMBERS = 6
 const MAX_ROWS = 500 // one page of someone's records
 const MAX_VALUE = 20_000
 const MAX_CRATES = 500
+const MAX_DAYS = 20_000
 
 export type Housemate = {
   username: string
@@ -23,6 +24,7 @@ export type Housemate = {
   records: number
   publishedAt: number | null
   you: boolean
+  stylus: number | null // when their part of the shared stylus last changed, or null if they don't share it
 }
 // Which details go with each record ('rating' and Discogs field ids), and the crates left out
 export type Sharing = { details: string[]; hiddenCrates: number[] }
@@ -32,6 +34,9 @@ export type HouseholdState = {
   invites: { id: string; username: string; picture: string | null; since: number }[] // to you
   sharing: Sharing
 }
+export type StylusDays = Record<string, [seconds: number, plays: number]> // by day, "2026-12-25"
+export type StylusSet = { fitted: number | null; lifespan: number }
+export type HouseholdStylus = StylusSet & { people: { username: string; days: StylusDays }[] } // the others who share it
 export type HouseholdRow = { key: string; value: string | null }
 
 // ---- reading ----
@@ -55,8 +60,9 @@ export async function state(db: DB, me: string): Promise<HouseholdState> {
   const [members, sent, invites, sharing] = await Promise.all([
     db
       .prepare(
-        `SELECT m.account, a.name, m.picture, m.joined_at, m.seq, m.records, m.published_at
-         FROM household_members m JOIN accounts a ON a.id = m.account WHERE m.household = ?1 ORDER BY m.owner DESC, m.joined_at, m.account`,
+        `SELECT m.account, a.name, m.picture, m.joined_at, m.seq, m.records, m.published_at, s.updated_at AS stylus
+         FROM household_members m JOIN accounts a ON a.id = m.account LEFT JOIN household_stylus s ON s.account = m.account
+         WHERE m.household = ?1 ORDER BY m.owner DESC, m.joined_at, m.account`,
       )
       .bind(household ?? '')
       .all<{
@@ -67,6 +73,7 @@ export async function state(db: DB, me: string): Promise<HouseholdState> {
         seq: number
         records: number
         published_at: number | null
+        stylus: number | null
       }>(),
     db
       .prepare(
@@ -98,6 +105,7 @@ export async function state(db: DB, me: string): Promise<HouseholdState> {
       records: m.records,
       publishedAt: m.published_at,
       you: m.account === me,
+      stylus: m.stylus,
     })),
     sent: sent.results.map(({ username, since }) => ({ username, since })),
     invites: invites.results.map(({ id, username, since, about }) => ({ id, username, since, picture: avatarOf(about) })),
@@ -163,6 +171,9 @@ async function tidy(db: DB, household: string) {
       .bind(household),
     db
       .prepare(`DELETE FROM household_rows WHERE account IN (SELECT account FROM household_members WHERE household = ?1) AND ${alone}`)
+      .bind(household),
+    db
+      .prepare(`DELETE FROM household_stylus WHERE account IN (SELECT account FROM household_members WHERE household = ?1) AND ${alone}`)
       .bind(household),
     db.prepare(`DELETE FROM household_members WHERE household = ?1 AND ${alone}`).bind(household),
   ])
@@ -267,6 +278,7 @@ export async function leave(db: DB, me: string) {
   if (!household) return
   await db.batch([
     db.prepare('DELETE FROM household_rows WHERE account = ?1').bind(me),
+    db.prepare('DELETE FROM household_stylus WHERE account = ?1').bind(me),
     db.prepare('DELETE FROM household_members WHERE account = ?1').bind(me),
     db
       .prepare(
@@ -406,4 +418,84 @@ export async function publish(
   ])
   if (!results[0].meta.changes) throw new SyncError(409, 'Nobody to share with')
   return { saved: results.slice(1, -1).reduce((sum, r) => sum + r.meta.changes, 0) }
+}
+
+// ---- the stylus ----
+
+const SHARERS = `SELECT s.account FROM household_stylus s JOIN household_members m ON m.account = s.account
+  WHERE m.household = (SELECT household FROM household_members WHERE account = ?1)`
+
+// What the others who share it have played. Only for someone who shares theirs.
+export async function stylus(db: DB, me: string): Promise<HouseholdStylus> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.account, a.name, s.days, s.fitted, s.lifespan FROM household_stylus s JOIN accounts a ON a.id = s.account
+       WHERE s.account IN (${SHARERS}) ORDER BY a.name`,
+    )
+    .bind(me)
+    .all<{ account: string; name: string; days: string; fitted: number | null; lifespan: number }>()
+  const mine = results.find((r) => r.account === me)
+  if (!mine) throw new SyncError(404, 'Not sharing a stylus')
+  return {
+    fitted: mine.fitted,
+    lifespan: mine.lifespan,
+    people: results.filter((r) => r !== mine).map((r) => ({ username: r.name, days: JSON.parse(r.days) as StylusDays })),
+  }
+}
+
+const whole = (n: unknown, max: number) => Number.isSafeInteger(n) && (n as number) >= 0 && (n as number) <= max
+
+function parseDays(x: unknown): StylusDays {
+  const days = Object.entries((x ?? {}) as StylusDays)
+  const ok = ([day, v]: [string, unknown]) =>
+    /^\d{4}-\d\d-\d\d$/.test(day) && Array.isArray(v) && v.length === 2 && whole(v[0], 1e7) && whole(v[1], 1e5)
+  if (typeof x !== 'object' || days.length > MAX_DAYS || !days.every(ok)) throw new SyncError(400, 'Bad days')
+  return Object.fromEntries(days)
+}
+
+function parseStylus(x: unknown): StylusSet {
+  const { fitted = null, lifespan } = (x ?? {}) as Partial<StylusSet>
+  if ((fitted !== null && !whole(fitted, 1e14)) || !whole(lifespan, 1e6) || !lifespan) throw new SyncError(400, 'Bad stylus')
+  return { fitted, lifespan }
+}
+
+// on: starts or stops sharing. Someone starting takes on the stylus the others already share, and theirs
+// is used when nobody does. days: what they've played, which only changes a stylus still shared, so
+// another device can't turn it back on. settings alone: a new stylus or another lifespan, for everyone.
+export async function saveStylus(db: DB, me: string, input: { on?: unknown; days?: unknown; settings?: unknown }, now = Date.now()) {
+  if (input.on === false) {
+    await db.prepare('DELETE FROM household_stylus WHERE account = ?1').bind(me).run()
+    return
+  }
+  const later = 'MAX(household_stylus.updated_at + 1, ?2)' // it has to change for the others to notice
+  if (input.days === undefined) {
+    const { fitted, lifespan } = parseStylus(input.settings)
+    const r = await db
+      .prepare(
+        `UPDATE household_stylus SET fitted = ?3, lifespan = ?4, updated_at = ${later}
+         WHERE account IN (${SHARERS}) AND EXISTS (SELECT 1 FROM household_stylus WHERE account = ?1)`,
+      )
+      .bind(me, now, fitted, lifespan)
+      .run()
+    if (!r.meta.changes) throw new SyncError(404, 'Not sharing a stylus')
+    return
+  }
+  const days = JSON.stringify(parseDays(input.days))
+  if (input.on !== true) {
+    await db.prepare(`UPDATE household_stylus SET days = ?3, updated_at = ${later} WHERE account = ?1`).bind(me, now, days).run()
+    return
+  }
+  const { fitted, lifespan } =
+    (await db.prepare(`SELECT fitted, lifespan FROM household_stylus WHERE account IN (${SHARERS}) LIMIT 1`).bind(me).first<StylusSet>()) ??
+    parseStylus(input.settings)
+  const r = await db
+    .prepare(
+      `INSERT INTO household_stylus (account, days, fitted, lifespan, updated_at)
+       SELECT ?1, ?3, ?4, ?5, ?2 WHERE EXISTS (SELECT 1 FROM household_members m JOIN household_members y
+         ON y.household = m.household AND y.account <> m.account WHERE m.account = ?1)
+       ON CONFLICT (account) DO UPDATE SET days = excluded.days, updated_at = ${later}`,
+    )
+    .bind(me, now, days, fitted, lifespan)
+    .run()
+  if (!r.meta.changes) throw new SyncError(409, 'Nobody to share with')
 }

@@ -4,7 +4,7 @@ import type { DeviceInfo } from '../../worker/account'
 import type { Member } from '../../worker/admin'
 import type { Login } from '../../worker/confirm'
 import type { Person } from '../../worker/follow'
-import type { HouseholdRow, HouseholdState, Sharing } from '../../worker/household'
+import type { HouseholdRow, HouseholdState, HouseholdStylus, Sharing, StylusDays, StylusSet } from '../../worker/household'
 import type { PasskeyInfo } from '../../worker/passkeys'
 import type { About, Found, ProfileHead, ProfileRow, Sections, Section, Who } from '../../worker/profile'
 import { quiet, setCapture, SPECS, SYNCED_SETTINGS, type Kind } from '../db/capture'
@@ -31,7 +31,7 @@ export type { DeviceInfo } from '../../worker/account'
 export type { Member } from '../../worker/admin'
 export type { Login } from '../../worker/confirm'
 export type { Person } from '../../worker/follow'
-export type { HouseholdRow, HouseholdState, Housemate, Sharing } from '../../worker/household'
+export type { HouseholdRow, HouseholdState, HouseholdStylus, Housemate, Sharing, StylusDays, StylusSet } from '../../worker/household'
 export type { PasskeyInfo } from '../../worker/passkeys'
 export type { About, Found, Pinned, ProfileHead, ProfileRow, SetupSlot } from '../../worker/profile'
 export type { Badge } from '../../worker/badges'
@@ -229,6 +229,8 @@ export type CloudApi = ProfileReader & {
   removeHousemate(username: string): Promise<unknown>
   setSharing(sharing: Sharing): Promise<Sharing>
   publishHousehold(rows: HouseholdRow[], picture?: string): Promise<{ saved: number }>
+  householdStylus(): Promise<HouseholdStylus>
+  saveStylus(change: { on?: boolean; days?: StylusDays; settings?: StylusSet }): Promise<unknown>
   members(): Promise<{ members: Member[] }>
   setBadge(member: string, badge: string, on: boolean): Promise<{ badges: string[] }>
   clearWaysIn(member: string): Promise<unknown>
@@ -289,6 +291,8 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     makeOwner: (username) => c('household-owner', { username }),
     setSharing: (sharing) => c('household-sharing', { sharing }),
     publishHousehold: (rows, picture) => c('household-publish', { rows, picture }),
+    householdStylus: () => c('household-stylus'),
+    saveStylus: (change) => c('household-stylus-save', change),
     members: () => c('admin-members'),
     setBadge: (member, badge, on) => c('admin-badge', { member, badge, on }),
     clearWaysIn: (member) => c('admin-clear', { member }),

@@ -2,10 +2,12 @@ import { ChartLine, Disc3, LibraryBig, PanelLeftClose, PanelLeftOpen, ScanBarcod
 import { useState, type MouseEvent } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useYourPage } from '../hooks/cloud'
+import { useHousehold } from '../hooks/household'
 import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { onRoot, sectionFor, tabAgain, tabTarget, type Section } from '../lib/nav'
 import { ProfileLink } from './Profile'
+import { plural } from '../lib/format'
 import { readPref, writePref } from '../lib/prefs'
 
 const tabs: { section: Section; label: string; Icon: LucideIcon }[] = [
@@ -20,6 +22,22 @@ const tabs: { section: Section; label: string; Icon: LucideIcon }[] = [
 function useCurrent() {
   const [path] = useLocation()
   return (section: Section) => sectionFor(path) === section
+}
+
+// A tab's icon, with a dot on Settings until an invitation to a household is answered
+function TabIcon({ section, Icon, size }: { section: Section; Icon: LucideIcon; size: number }) {
+  const waiting = useHousehold().state?.invites.length ?? 0
+  const dot = section === 'settings' && waiting > 0
+  return (
+    <span className="relative shrink-0">
+      <Icon size={size} aria-hidden />
+      {dot && (
+        <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-red-500">
+          <span className="sr-only">{plural(waiting, 'invitation')}</span>
+        </span>
+      )}
+    </span>
+  )
 }
 
 // each tab opens its first page, as it was left, or goes to the top of it when it's showing
@@ -52,7 +70,7 @@ export function BottomNav() {
                 isCurrent(section) ? 'text-accent' : 'text-stone-500'
               }`}
             >
-              <Icon size={22} aria-hidden />
+              <TabIcon section={section} Icon={Icon} size={22} />
               {label}
             </Link>
           </li>
@@ -118,7 +136,7 @@ export function SideNav() {
                   : 'text-stone-600 hover:bg-stone-100 dark:text-stone-400 dark:hover:bg-stone-900'
               }`}
             >
-              <Icon size={20} className="shrink-0" aria-hidden />
+              <TabIcon section={section} Icon={Icon} size={20} />
               <span className={fade}>{label}</span>
             </Link>
           </li>

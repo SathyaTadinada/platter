@@ -15,11 +15,16 @@ import {
   housemateItem,
   inHousehold,
   publishHousehold,
+  publishStylus,
   pullHousehold,
+  pullStylus,
   recordHref,
   SHARED,
+  sharedStylus,
+  startStylus,
 } from '../src/lib/household'
 import { logPlay } from '../src/lib/plays'
+import { saveStylusSettings } from '../src/lib/stylus'
 import type { CopyChoice } from '../src/lib/profile'
 
 const record = (id: number, extra: Partial<LibraryItem> = {}): LibraryItem => ({
@@ -55,6 +60,8 @@ async function home() {
       householdRows: (who: string, after: number) => server.rows(d1, account, who, after),
       publishHousehold: (rows: server.HouseholdRow[], picture?: string) => server.publish(d1, account, rows, { picture }, clock),
       setSharing: (s: server.Sharing) => server.setSharing(d1, account, s),
+      householdStylus: () => server.stylus(d1, account),
+      saveStylus: (x: Parameters<CloudApi['saveStylus']>[0]) => server.saveStylus(d1, account, x, clock),
       leaveHousehold: () => server.leave(d1, account),
     } as unknown as CloudApi
     return { account, api }
@@ -240,4 +247,46 @@ describe('showing theirs', () => {
     expect(await db.collection.count()).toBe(0)
     expect(await db.unsent.count()).toBe(0)
   })
+})
+
+it('counts a shared stylus for everyone who turns it on, until they stop or leave', async () => {
+  const { ana, ben } = await home()
+  const day = (d: number) => new Date(2026, 5, d, 12).getTime()
+  const play = (d: number) => db.plays.add({ instanceId: 1, releaseId: 10, at: day(d), before: {} })
+  const pull = async (api: CloudApi) => {
+    await pullStylus(api, await api.household())
+    return sharedStylus()
+  }
+  await db.lengths.put({ releaseId: 10, seconds: 1800, estimated: false, at: 1 })
+  await play(1)
+  await play(2)
+  await saveStylusSettings({ since: day(1), lifespan: 800 })
+  await startStylus(ana.api)
+  expect(await pull(ana.api)).toMatchObject({ fitted: day(1), lifespan: 800, people: [] })
+  await expect(ben.api.householdStylus()).rejects.toMatchObject({ status: 404 }) // not his to see yet
+
+  // ben takes on the one already there, not his own
+  await ben.api.saveStylus({ on: true, days: { '2026-06-03': [3600, 1] }, settings: { fitted: null, lifespan: 5 } })
+  expect(await ben.api.householdStylus()).toEqual({
+    fitted: day(1),
+    lifespan: 800,
+    people: [{ username: 'ana', days: { '2026-06-01': [1800, 1], '2026-06-02': [1800, 1] } }],
+  })
+  expect((await pull(ana.api))!.people[0].days).toEqual({ '2026-06-03': [3600, 1] })
+
+  // another play goes up, and a new stylus is new for both
+  await play(4)
+  await publishStylus(ana.api, await ana.api.household())
+  await ben.api.saveStylus({ settings: { fitted: day(4), lifespan: 1000 } })
+  expect((await ben.api.householdStylus()).people[0].days).toHaveProperty('2026-06-04')
+  expect(await pull(ana.api)).toMatchObject({ fitted: day(4), lifespan: 1000 })
+
+  // turned off, so another device can't send more, and it's gone from here
+  await ana.api.saveStylus({ on: false })
+  await ana.api.saveStylus({ days: { '2026-06-05': [1, 1] } })
+  expect(await pull(ana.api)).toBeUndefined()
+  expect((await ben.api.householdStylus()).people).toEqual([])
+  await ben.api.leaveHousehold()
+  expect((await ana.api.household()).members).toEqual([])
+  await expect(ana.api.saveStylus({ on: true, days: {}, settings: { fitted: null, lifespan: 1 } })).rejects.toMatchObject({ status: 409 })
 })
