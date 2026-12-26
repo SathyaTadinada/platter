@@ -1,6 +1,6 @@
 import { Dices, Download, Heart, LayoutGrid, List as ListIcon, Printer, SquareCheckBig, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { useLocation, useSearch } from 'wouter'
+import { Link, useLocation, useSearch } from 'wouter'
 import { deleteInstance, editInstance, setFieldValue } from '../api/discogs/endpoints'
 import { FilterSheet } from '../components/FilterSheet'
 import { Menu } from '../components/Menu'
@@ -8,11 +8,12 @@ import { PageShown } from '../components/PageArea'
 import { SortPill } from '../components/SortPill'
 import { toast } from '../components/Toaster'
 import { NoRecords } from '../components/NoRecords'
-import { Button, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
+import { Button, buttonClass, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
-import { isCurrent, useLibrary } from '../hooks/library'
+import { isCurrent, useFoundInside, useLibrary } from '../hooks/library'
 import { useHousehold } from '../hooks/household'
+import { recordsOf } from '../lib/household'
 import { useSignedIn } from '../hooks/session'
 import { useSync } from '../hooks/sync'
 import { useFieldMatches } from '../hooks/useFields'
@@ -84,10 +85,7 @@ export function Collection() {
   const me = username.toLowerCase()
   const asked = query.filters.folder !== undefined ? me : query.whose?.toLowerCase()
   const whose = together && (asked === me || others.some((m) => m.username === asked)) ? asked : undefined
-  const items = useMemo(() => {
-    if (!library || !theirItems.length || whose === me) return library?.items
-    return whose ? theirItems.filter((i) => i.owner === whose) : [...library.items, ...theirItems]
-  }, [library, theirItems, whose, me])
+  const items = useMemo(() => library && recordsOf(library.items, theirItems, whose, me), [library, theirItems, whose, me])
 
   // a different list of records, so from its start
   const setQuery = (next: LibraryQuery) => {
@@ -167,10 +165,13 @@ export function Collection() {
     return `${formatMoney(total, currency, { whole: true })} · ${records}`
   }
 
-  const filtered = useMemo(
-    () => (items ? sortItems(filterItems(items, query), query.sort, sortCtx, query.reversed) : []),
-    [items, query, sortCtx],
-  )
+  // records a song or credit on them matched, after the ones matched by their own title, artist, and so on
+  const { found, unread } = useFoundInside(items, query.q)
+  const filtered = useMemo(() => {
+    if (!items) return []
+    const all = sortItems(filterItems(items, query, found), query.sort, sortCtx, query.reversed)
+    return found.size ? [...all.filter((i) => !found.has(i.instanceId)), ...all.filter((i) => found.has(i.instanceId))] : all
+  }, [items, query, sortCtx, found])
   function sortBy(sort: SortKey, reversed: boolean) {
     saveSort(sort, reversed)
     setPicked((n) => n + 1)
@@ -182,15 +183,19 @@ export function Collection() {
     const { folder, ...rest } = query.filters
     setQuery({ ...query, whose: next, filters: next === me ? query.filters : { ...rest, folder: undefined } })
   }
-  // only your own can be changed, exported, or priced
+  // only your own can be changed or priced
   const own = useMemo(() => (together ? filtered.filter((i) => !i.owner) : filtered), [filtered, together])
   // headings only help when groups are reasonably full; sparse ones just break up the grid
   const groups = useMemo(() => {
-    const shown = filtered.slice(0, limit)
-    const all = groupItems(filtered, query.sort, sortCtx)
-    if (all.length < 2 || filtered.length / all.length < 3) return [{ key: 'all', label: '', items: shown }]
-    return groupItems(shown, query.sort, sortCtx)
-  }, [filtered, limit, query.sort, sortCtx])
+    const first = found.size ? filtered.filter((i) => !found.has(i.instanceId)) : filtered
+    const shown = first.slice(0, limit)
+    const inside = filtered.slice(first.length, limit)
+    const last = inside.length ? [{ key: 'inside', label: 'Songs and credits', items: inside }] : []
+    const all = groupItems(first, query.sort, sortCtx)
+    if (all.length < 2 || first.length / all.length < 3)
+      return [...(shown.length ? [{ key: 'all', label: '', items: shown }] : []), ...last]
+    return [...groupItems(shown, query.sort, sortCtx), ...last]
+  }, [filtered, found, limit, query.sort, sortCtx])
   const facets = useMemo(
     () =>
       items
@@ -200,9 +205,10 @@ export function Collection() {
             whose && whose !== me ? [] : folders,
             fields,
             currency ? (n) => formatMoney(n, currency, { whole: true }) : undefined,
+            found,
           )
         : null,
-    [items, query, folders, fields, currency, whose, me],
+    [items, query, folders, fields, currency, whose, me, found],
   )
 
   const fresh = isCurrent(library?.syncedAt)
@@ -245,7 +251,7 @@ export function Collection() {
 
   const toolbar = (
     <div className="space-y-2">
-      <SearchField label="Search your collection" placeholder="Search artist, title, label, genre…" value={text} onChange={setText} />
+      <SearchField label="Search your collection" placeholder="Search artist, title, song, credit…" value={text} onChange={setText} />
       <div className="flex items-center gap-2">
         {/* Paid needs a purchase price field to read from */}
         <SortPill
@@ -285,14 +291,16 @@ export function Collection() {
     })
 
   // only what's still in the collection, so the count drops as records are removed
-  const chosen = selected ? own.filter((i) => selected.has(i.instanceId)) : []
+  const chosen = selected ? filtered.filter((i) => selected.has(i.instanceId)) : []
   const chosenCount = chosen.length
+  // a housemate's can be exported, and the rest is only done to your own
+  const mine = chosen.filter((i) => !i.owner)
 
   async function bulk(kind: 'remove' | 'move', folderId?: number, onProgress?: (d: number, t: number) => void) {
     // edits still on their way go first, or they'd land on top of this
     if (kind === 'move') await sendUnsent()
     const r = await runBulk(
-      chosen,
+      mine,
       async (i) => {
         if (kind === 'remove') {
           await deleteInstance(client, username, await targetOf(i))
@@ -316,7 +324,7 @@ export function Collection() {
     let changed = 0
     await sendUnsent()
     const r = await runBulk(
-      chosen,
+      mine,
       async (i) => {
         const wrote = await applyFields(
           i.fields,
@@ -340,10 +348,10 @@ export function Collection() {
     <>
       <button
         type="button"
-        onClick={() => setSelected(new Set(chosenCount === own.length ? [] : own.map((i) => i.instanceId)))}
+        onClick={() => setSelected(new Set(chosenCount === filtered.length ? [] : filtered.map((i) => i.instanceId)))}
         className="rounded-lg px-2 py-1.5 text-sm font-medium"
       >
-        {chosenCount === own.length ? 'Select none' : 'Select all'}
+        {chosenCount === filtered.length ? 'Select none' : 'Select all'}
       </button>
       <button type="button" onClick={() => setSelected(null)} className="rounded-lg px-2 py-1.5 text-sm font-semibold">
         Done
@@ -351,11 +359,11 @@ export function Collection() {
     </>
   )
 
-  const exportLabel = searching ? `Export these ${own.length}` : 'Export collection'
+  const exportLabel = searching || own.length < filtered.length ? `Export these ${filtered.length}` : 'Export collection'
 
   // everything less frequent goes in the More menu; refresh has its own button on desktop
   const more = [
-    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(own), disabled: !own.length },
+    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(filtered), disabled: !filtered.length },
     { label: 'Print collection', icon: <Printer size={18} />, onSelect: () => navigate('/report') },
   ]
   const refresh = {
@@ -378,7 +386,7 @@ export function Collection() {
       <IconButton label="Wantlist" onClick={() => navigate('/wantlist')}>
         <Heart size={20} />
       </IconButton>
-      <IconButton label="Select records" onClick={() => setSelected(new Set())} disabled={!own.length}>
+      <IconButton label="Select records" onClick={() => setSelected(new Set())} disabled={!filtered.length}>
         <SquareCheckBig size={20} />
       </IconButton>
       <IconButton label="Refresh from Discogs" onClick={() => sync.refresh()} disabled={sync.running} className="hidden lg:block">
@@ -392,6 +400,10 @@ export function Collection() {
       </div>
     </>
   )
+
+  // what's typed, looked for on all of Discogs
+  const onDiscogs = `/results?q=${encodeURIComponent(query.q)}`
+  const readSoFar = `Songs and credits are still loading for ${plural(unread, 'record')}.`
 
   let body
   if (!items) {
@@ -420,17 +432,24 @@ export function Collection() {
     body = (
       <Empty
         title={onlyCrate ? `Nothing in ${crateName ?? 'this crate'}` : 'No matches'}
-        text={onlyCrate ? undefined : 'Try a different search or clear the filters.'}
+        text={onlyCrate ? undefined : unread ? readSoFar : 'Try a different search or clear the filters.'}
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setText('')
-              setQuery({ ...query, q: '', filters: { fields: {} } })
-            }}
-          >
-            Clear search and filters
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setText('')
+                setQuery({ ...query, q: '', filters: { fields: {} } })
+              }}
+            >
+              Clear search and filters
+            </Button>
+            {query.q && (
+              <Link href={onDiscogs} className={buttonClass('secondary')}>
+                Search Discogs
+              </Link>
+            )}
+          </>
         }
       />
     )
@@ -454,13 +473,13 @@ export function Collection() {
                     key={i.instanceId}
                     item={i}
                     note={noteOf(i)}
+                    found={found.get(i.instanceId)}
                     lentTo={lentTo(i)}
                     owner={whose ? undefined : i.owner}
                     onPlay={() => quickPlay(i)}
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
                     onSelect={selected ? () => toggle(i.instanceId) : undefined}
-                    off={Boolean(selected && i.owner)}
                   />
                 ))}
               </ul>
@@ -471,6 +490,7 @@ export function Collection() {
                     key={i.instanceId}
                     item={i}
                     note={noteOf(i)}
+                    found={found.get(i.instanceId)}
                     noteDetail={nowOf(i)}
                     lentTo={lentTo(i)}
                     owner={whose ? undefined : i.owner}
@@ -478,7 +498,6 @@ export function Collection() {
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
                     onSelect={selected ? () => toggle(i.instanceId) : undefined}
-                    off={Boolean(selected && i.owner)}
                   />
                 ))}
               </List>
@@ -486,6 +505,14 @@ export function Collection() {
           </section>
         ))}
         {filtered.length > limit && <LoadMore onVisible={() => setLimit((n) => n + PAGE)} />}
+        {query.q && (
+          <p className="mt-2 text-sm text-stone-500">
+            {unread > 0 && <span className="mb-1 block">{readSoFar}</span>}
+            <Link href={onDiscogs} className="font-medium underline underline-offset-2">
+              Search Discogs for “{query.q}”
+            </Link>
+          </p>
+        )}
         <footer className="mt-4 text-sm">
           <DiscogsCredit url={discogsCollection(username)} />
         </footer>
@@ -504,7 +531,7 @@ export function Collection() {
       {body}
       {selected && chosenCount > 0 && (
         <BulkBar
-          count={chosenCount}
+          count={mine.length}
           folders={folders}
           onRun={bulk}
           onEdit={editFields}

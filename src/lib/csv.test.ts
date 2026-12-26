@@ -33,6 +33,12 @@ describe('parseCsv', () => {
 describe('parseDiscogsExport', () => {
   const parsed = parseDiscogsExport(sample)
 
+  it('leaves out a housemate’s records', () => {
+    const { rows, skipped } = parseDiscogsExport('release_id,Title,Owner\n1,Mine,\n2,Theirs,sam\n')
+    expect(rows.map((r) => r.releaseId)).toEqual([1])
+    expect(skipped).toHaveLength(1)
+  })
+
   it('reads each row', () => {
     expect(parsed.rows).toHaveLength(3)
     expect(parsed.rows[0]).toMatchObject({

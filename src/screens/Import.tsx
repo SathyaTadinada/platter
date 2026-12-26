@@ -127,7 +127,10 @@ export function Import() {
               <li>{plural(loaded.parsed.rows.length, 'record')} in the file</li>
               {waitingCount > 0 && <li className="text-stone-500">{plural(waitingCount, 'record')} already in the batch</li>}
               {loaded.parsed.skipped.length > 0 && (
-                <li className="text-stone-500">{plural(loaded.parsed.skipped.length, 'row')} skipped (no release ID)</li>
+                <li className="text-stone-500">
+                  {plural(loaded.parsed.skipped.length, 'row')} skipped (
+                  {[...new Set(loaded.parsed.skipped.map((s) => s.reason))].join(', ')})
+                </li>
               )}
               <li>
                 {matchedFields.length ? <>Copies {matchedFields.join(', ')}</> : <span className="text-stone-500">No matching fields</span>}

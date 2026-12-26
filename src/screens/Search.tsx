@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { History, Music2, ScanBarcode, Tag, type LucideIcon } from 'lucide-react'
+import { History, ListFilter, Music2, ScanBarcode, Search as SearchIcon, Tag, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { ReadPhotoButton } from '../components/ReadPhotoButton'
@@ -12,6 +12,7 @@ import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
 import { catnoCandidates } from '../lib/catno'
 import { discogsCollection } from '../lib/format'
 import { replaceAddress } from '../lib/nav'
+import { DETAILS, FORMATS, GENRES, type Detail } from '../lib/search'
 import { clearSearches, RECENT_SEARCHES_KEY, type RecentSearch } from '../lib/recent'
 import { Cover } from '../components/Cover'
 import { readChoice, writePref } from '../lib/prefs'
@@ -23,16 +24,23 @@ type Kind = 'music' | 'people'
 const KIND_KEY = 'platter.searchKind'
 const savedKind = () => readChoice<Kind>(KIND_KEY, ['music', 'people'], 'music')
 
-type Mode = 'barcode' | 'catno' | 'title'
+type Mode = RecentSearch['kind']
 
 const modes: { id: Mode; label: string; Icon: LucideIcon }[] = [
+  { id: 'any', label: 'Anything', Icon: SearchIcon },
   { id: 'barcode', label: 'Barcode', Icon: ScanBarcode },
   { id: 'catno', label: 'Catalog number', Icon: Tag },
   { id: 'title', label: 'Artist & title', Icon: Music2 },
+  { id: 'advanced', label: 'Advanced', Icon: ListFilter },
 ]
 // the last way picked comes back next time, like the scanner's mode
 const MODE_KEY = 'platter.searchMode'
-const savedMode = () => readChoice<Mode>(MODE_KEY, ['barcode', 'catno', 'title'], 'barcode')
+const savedMode = () =>
+  readChoice<Mode>(
+    MODE_KEY,
+    modes.map((m) => m.id),
+    'barcode',
+  )
 
 const iconFor = Object.fromEntries(modes.map((m) => [m.id, m.Icon])) as Record<Mode, LucideIcon>
 
@@ -61,19 +69,21 @@ export function Search() {
   const [catno, setCatno] = useState(params.get('catno') ?? '')
   const [artist, setArtist] = useState(params.get('artist') ?? '')
   const [title, setTitle] = useState(params.get('title') ?? '')
+  const [any, setAny] = useState(params.get('q') ?? '')
+  const [details, setDetails] = useState(() => Object.fromEntries(DETAILS.map((k) => [k, params.get(k) ?? ''])) as Record<Detail, string>)
   const [spine, setSpine] = useState<string[] | null>(null)
-
-  const ready =
-    mode === 'barcode' ? digitsOnly(barcode).length >= 8 : mode === 'catno' ? catno.trim().length > 0 : (artist + title).trim().length > 0
 
   const q = new URLSearchParams()
   if (mode === 'barcode' && digitsOnly(barcode)) q.set('barcode', digitsOnly(barcode))
   if (mode === 'catno' && catno.trim()) q.set('catno', catno.trim())
-  if (mode === 'title') {
+  if (mode === 'any' && any.trim()) q.set('q', any.trim())
+  if (mode === 'title' || mode === 'advanced') {
     if (artist.trim()) q.set('artist', artist.trim())
     if (title.trim()) q.set('title', title.trim())
   }
+  if (mode === 'advanced') for (const k of DETAILS) if (details[k].trim()) q.set(k, details[k].trim())
   const query = q.toString()
+  const ready = mode === 'barcode' ? digitsOnly(barcode).length >= 8 : Boolean(query)
 
   // the page's address follows the form, so coming back to it (Back from the results, the tab,
   // a reload) finds it as it was left, and clearing a field clears it there too
@@ -181,7 +191,20 @@ export function Search() {
                     )}
                   </>
                 )}
-                {mode === 'title' && (
+                {mode === 'any' && (
+                  <input
+                    id="any"
+                    data-tab-focus
+                    aria-label="Anything"
+                    className={input}
+                    type="search"
+                    autoComplete="off"
+                    value={any}
+                    onChange={(e) => setAny(e.target.value)}
+                    placeholder="Song, artist, album, label…"
+                  />
+                )}
+                {(mode === 'title' || mode === 'advanced') && (
                   <>
                     <label className="block">
                       <span className="mb-1 block text-sm font-medium">Artist</span>
@@ -199,6 +222,7 @@ export function Search() {
                     </label>
                   </>
                 )}
+                {mode === 'advanced' && <Details values={details} onChange={(k, v) => setDetails((d) => ({ ...d, [k]: v }))} />}
                 <Button type="submit" className="w-full" disabled={!ready}>
                   Search Discogs
                 </Button>
@@ -216,6 +240,50 @@ export function Search() {
         )}
       </div>
     </Screen>
+  )
+}
+
+// The rest of what Discogs can be searched by
+function Details({ values, onChange }: { values: Record<Detail, string>; onChange: (k: Detail, v: string) => void }) {
+  const field = (k: Detail, label: string, placeholder?: string) => (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <input
+        className={input}
+        type="search"
+        autoComplete="off"
+        value={values[k]}
+        onChange={(e) => onChange(k, e.target.value)}
+        placeholder={placeholder}
+      />
+    </label>
+  )
+  const pick = (k: Detail, label: string, options: string[]) => (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <select className={input} value={values[k]} onChange={(e) => onChange(k, e.target.value)}>
+        <option value="">Any</option>
+        {options.map((o) => (
+          <option key={o}>{o}</option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {field('track', 'Song')}
+        {field('credit', 'Credit', 'e.g. a producer or a guest')}
+        {field('label', 'Label or company', 'e.g. Blue Note, Sterling Sound')}
+        {field('style', 'Style', 'e.g. Bossa Nova')}
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {field('year', 'Year', 'e.g. 1970s')}
+        {field('country', 'Country', 'e.g. Japan')}
+        {pick('format', 'Format', FORMATS)}
+        {pick('genre', 'Genre', GENRES)}
+      </div>
+    </>
   )
 }
 
@@ -266,7 +334,7 @@ function RecentSearches() {
             <li key={r.url}>
               <Link href={r.url} className="flex items-center gap-3 px-4 py-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50">
                 <Icon size={18} className="shrink-0 text-stone-500" aria-hidden />
-                <span className={`min-w-0 truncate ${r.kind === 'title' ? '' : 'font-mono text-sm'}`}>
+                <span className={`min-w-0 truncate ${r.kind === 'barcode' || r.kind === 'catno' ? 'font-mono text-sm' : ''}`}>
                   {r.kind === 'barcode' ? formatBarcodeInput(r.label) : r.label}
                 </span>
               </Link>

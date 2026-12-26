@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DiscogsClient } from '../api/discogs/client'
 import { useProfile } from '../hooks/discogsProfile'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
+import { fetchContents, staleContents } from '../lib/contents'
 import { fetchMasterYear, staleMasters } from '../lib/masters'
 import { backgroundGapMs, fetchPrice } from '../lib/pricing'
 import { fetchLength, staleLengths } from '../lib/stylus'
@@ -15,7 +16,13 @@ import { useSignedIn } from './session'
 
 // One price check at a time, shared by every screen, so it keeps going while
 // you move around the app.
-type CheckState = { running: boolean; stage: 'years' | 'lengths' | 'prices'; done: number; total: number; error: string | null }
+type CheckState = {
+  running: boolean
+  stage: 'years' | 'lengths' | 'prices'
+  done: number
+  total: number
+  error: string | null
+}
 
 let state: CheckState = { running: false, stage: 'prices', done: 0, total: 0, error: null }
 let stopRequested = false
@@ -55,42 +62,40 @@ export async function checkPrices(client: DiscogsClient, releaseIds: number[], c
     const AHEAD = 20
     const ahead = (i: number, gets: (id: number) => { path: string; query?: Record<string, string> }[], ids: number[]) =>
       i % AHEAD === 0 ? bg.prepare(ids.slice(i, i + AHEAD).flatMap(gets)) : Promise.resolve()
-    // original years first: there's one per album, and the collection's decades depend on them
-    const masters = await staleMasters()
-    if (masters.length) {
-      set({ running: true, stage: 'years', done: 0, total: masters.length, error: null })
+    // Looks up each of a list of things, one after another. Any that fail are tried again next time.
+    const catchUp = async (
+      stage: CheckState['stage'] | null, // null goes unseen,
+      due: { id: number; upkeep: boolean }[],
+      pathOf: (id: number) => string,
+      fetchOne: (id: number) => Promise<number>, // how many requests it took
+      giveWay = () => false,
+    ) => {
+      if (!due.length || stopRequested) return
+      if (stage) set({ running: true, stage, done: 0, total: due.length, error: null })
       try {
-        const ids = masters.map((m) => m.id)
-        for (const [i, { id, upkeep }] of masters.entries()) {
-          if (!(await wait())) break
-          await ahead(i, (m) => [{ path: `/masters/${m}` }], ids)
-          const { requests } = await fetchMasterYear(bg, id)
-          set({ done: state.done + 1 })
+        const ids = due.map((d) => d.id)
+        for (const [i, { id, upkeep }] of due.entries()) {
+          if (giveWay() || !(await wait())) break
+          await ahead(i, (x) => [{ path: pathOf(x) }], ids)
+          const requests = await fetchOne(id)
+          if (stage) set({ done: state.done + 1 })
           await sleep(backgroundGapMs(client, upkeep) * requests)
         }
       } catch {
         // try again next time
       }
-      set({ running: false })
+      if (stage) set({ running: false })
     }
+    const release = (id: number) => `/releases/${id}`
+    // original years first: there's one per album, and the collection's decades depend on them
+    await catchUp(
+      'years',
+      await staleMasters(),
+      (id) => `/masters/${id}`,
+      async (id) => (await fetchMasterYear(bg, id)).requests,
+    )
     // then running times of played records, for stylus hours
-    const lengths = stopRequested ? [] : await staleLengths()
-    if (lengths.length) {
-      set({ running: true, stage: 'lengths', done: 0, total: lengths.length, error: null })
-      try {
-        const ids = lengths.map((l) => l.id)
-        for (const [i, { id, upkeep }] of lengths.entries()) {
-          if (!(await wait())) break
-          await ahead(i, (r) => [{ path: `/releases/${r}` }], ids)
-          await fetchLength(bg, id)
-          set({ done: state.done + 1 })
-          await sleep(backgroundGapMs(client, upkeep))
-        }
-      } catch {
-        // try again next time
-      }
-      set({ running: false })
-    }
+    await catchUp('lengths', await staleLengths(), release, (id) => fetchLength(bg, id).then(() => 1))
     if (todo.length && !stopRequested) {
       set({ running: true, stage: 'prices', done: 0, total: todo.length, error: null })
       const ids = todo.map((t) => t.id)
@@ -107,6 +112,16 @@ export async function checkPrices(client: DiscogsClient, releaseIds: number[], c
       }
       set({ running: false })
     }
+    // last, what's on each record, so Collection can be searched by song and credit. It takes a request
+    // for every record, so it doesn't
+    // count as running, and prices asked for meanwhile go ahead of it.
+    await catchUp(
+      null,
+      await staleContents(),
+      release,
+      (id) => fetchContents(bg, id).then(() => 1),
+      () => pending !== null,
+    )
   } catch (e) {
     set({ running: false, error: stopRequested ? null : (e as Error).message })
   } finally {
@@ -189,4 +204,25 @@ export function useNewRecordPrices() {
     const t = setTimeout(() => checkPrices(client, key.split(',').map(Number), currency), 3000)
     return () => clearTimeout(t)
   }, [key, currency, client, check.running, check.error, session.expired])
+
+  // The same for what's on them, a housemate's included. A try that gets nowhere waits for the next sync.
+  const unread = useLiveQuery(async () => {
+    const [mine, theirs, known] = await Promise.all([
+      db.collection.toArray(),
+      db.housemates.toArray(),
+      db.contents.toCollection().primaryKeys(),
+    ])
+    const have = new Set(known)
+    return [...new Set([...mine, ...theirs].map((i) => i.releaseId))].filter((id) => !have.has(id)).join(',')
+  }, [])
+  const tried = useRef('')
+  useEffect(() => {
+    if (!unread || unread === tried.current || key || !currency || session.expired) return
+    const t = setTimeout(() => {
+      if (busy) return // it's what's being done, or comes after
+      tried.current = unread
+      checkPrices(client, [], currency)
+    }, 3000)
+    return () => clearTimeout(t)
+  }, [unread, key, currency, client, session.expired])
 }

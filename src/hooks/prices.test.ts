@@ -7,7 +7,7 @@ import { holdBackground } from '../lib/task'
 import { checkPrices } from './prices'
 
 beforeEach(async () => {
-  await Promise.all([db.prices.clear(), db.settings.clear(), db.collection.clear(), db.masters.clear()])
+  await Promise.all([db.prices.clear(), db.settings.clear(), db.collection.clear(), db.masters.clear(), db.contents.clear()])
   vi.useFakeTimers({ toFake: ['setTimeout'] })
 })
 afterEach(() => vi.useRealTimers())
@@ -62,11 +62,12 @@ describe('checkPrices', () => {
     ])
   })
 
-  it('gets original years before the prices', async () => {
+  it('gets original years, then prices, then what’s on each record', async () => {
     const { fn, calls } = routeFetch([
       ['/marketplace/stats/', () => json(stats)],
       ['/price_suggestions/', () => json({})],
       ['/masters/', () => json({ id: 10, year: 1973 })],
+      ['/releases/1', () => json({ id: 1, tracklist: [{ position: 'A1', title: 'Money', duration: '' }] })],
     ])
     const k = fakeClock(Date.now())
     const client = new DiscogsClient(fakeAuth, fn, new RateLimiter(55, 60_000, k.now, k.sleep), k.sleep, k.now)
@@ -78,7 +79,13 @@ describe('checkPrices', () => {
       await vi.advanceTimersByTimeAsync(1000)
       await new Promise((r) => setImmediate(r))
     }
-    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(['/masters/10', '/marketplace/stats/1', '/marketplace/price_suggestions/1'])
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
+      '/masters/10',
+      '/marketplace/stats/1',
+      '/marketplace/price_suggestions/1',
+      '/releases/1',
+    ])
+    expect((await db.contents.get(1))?.songs[0].title).toBe('Money')
     expect((await db.masters.get(10))?.year).toBe(1973)
   })
 })

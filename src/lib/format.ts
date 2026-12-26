@@ -25,7 +25,8 @@ export const cleanLabel = (name: string) => name.replace(/\s\(\d+\)$/, '')
 export function splitTitle(full: string): { artist: string; title: string } {
   const i = full.indexOf(' - ')
   if (i < 0) return { artist: '', title: full }
-  return { artist: cleanArtist(full.slice(0, i)), title: full.slice(i + 3) }
+  // several artists come as one name here, each with its own number ("Justice (3) Feat. Michael McDonald")
+  return { artist: cleanArtist(full.slice(0, i)).replace(/\s\(\d+\)(?=[\s,])/g, ''), title: full.slice(i + 3) }
 }
 
 // Discogs files notes about a whole multi-format release ("Limited Edition" on a box

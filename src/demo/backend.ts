@@ -270,10 +270,7 @@ async function handle(url: URL, method: string, body: unknown): Promise<Response
   if (path === '/database/search') {
     const q = (k: string) => url.searchParams.get(k) ?? undefined
     // one page has everything
-    const results =
-      Number(q('page') ?? 1) > 1
-        ? []
-        : searchCatalog({ barcode: q('barcode'), catno: q('catno'), artist: q('artist'), release_title: q('release_title'), q: q('q') })
+    const results = Number(q('page') ?? 1) > 1 ? [] : searchCatalog(Object.fromEntries(url.searchParams))
     return json({ pagination: { page: 1, pages: 1, per_page: results.length, items: results.length, urls: {} }, results })
   }
   return notFound()

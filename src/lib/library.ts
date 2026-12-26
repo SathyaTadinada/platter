@@ -306,9 +306,12 @@ export function matchesText(i: LibraryItem, words: string[]): boolean {
 
 export const wordsOf = (q: string) => fold(q).split(/\s+/).filter(Boolean)
 
-export function filterItems(items: LibraryItem[], q: LibraryQuery): LibraryItem[] {
+// also: records that match the search some other way, by a song on them, say (see contents.ts)
+export type Also = { has: (instanceId: number) => boolean }
+
+export function filterItems(items: LibraryItem[], q: LibraryQuery, also?: Also): LibraryItem[] {
   const words = wordsOf(q.q)
-  return items.filter((i) => matchesText(i, words) && passes(i, q.filters))
+  return items.filter((i) => (matchesText(i, words) || also?.has(i.instanceId)) && passes(i, q.filters))
 }
 
 // ---- sorting and grouping ----
@@ -480,9 +483,10 @@ export function facets(
   folders: Folder[],
   fields: CollectionField[],
   money: (n: number) => string = String,
+  also?: Also,
 ): Facets {
   const words = wordsOf(q.q)
-  const base = items.filter((i) => matchesText(i, words))
+  const base = items.filter((i) => matchesText(i, words) || also?.has(i.instanceId))
   const without = (k: FacetKey) => base.filter((i) => passes(i, q.filters, k))
   const folderName = new Map(folders.map((f) => [String(f.id), f.name]))
   const matches = matchFields(fields)
@@ -553,6 +557,8 @@ const csvCell = (v: string | number) => {
 // Same columns as the Discogs collection export, so the file opens the same way
 export function toCsv(items: LibraryItem[], folders: Folder[], fields: CollectionField[]): string {
   const folderName = new Map(folders.map((f) => [f.id, f.name]))
+  // a housemate's records say whose they are, and importing the file leaves them out
+  const theirs = items.some((i) => i.owner)
   const head = [
     'Catalog#',
     'Artist',
@@ -571,6 +577,7 @@ export function toCsv(items: LibraryItem[], folders: Folder[], fields: Collectio
     'master_id',
     'Original Year',
     'Original Date',
+    ...(theirs ? ['Owner'] : []),
   ]
   const rows = items.map((i) => [
     i.catno ?? '',
@@ -581,12 +588,13 @@ export function toCsv(items: LibraryItem[], folders: Folder[], fields: Collectio
     i.rating || '',
     i.year || '',
     i.releaseId,
-    folderName.get(i.folderId) ?? '',
+    (!i.owner && folderName.get(i.folderId)) || '',
     i.dateAdded.replace('T', ' ').slice(0, 19),
     ...fields.map((f) => i.fields[f.id] ?? ''),
     i.masterId || '',
     i.originalYear || '',
     i.originalDate ?? '',
+    ...(theirs ? [i.owner ?? ''] : []),
   ])
   return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n'
 }

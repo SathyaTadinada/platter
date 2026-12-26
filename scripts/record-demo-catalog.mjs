@@ -59,6 +59,8 @@ for (const master of repressed) {
   for (const v of versions.filter((v) => !ids.has(v.id)).slice(0, 2)) ids.add(v.id)
 }
 
+const credits = (list) => (list?.length ? list.map(({ name, anv, role }) => ({ name, anv: anv || undefined, role })) : undefined)
+
 const keep = (r) => {
   const image = r.images?.find((i) => i.type === 'primary') ?? r.images?.[0]
   return {
@@ -75,12 +77,16 @@ const keep = (r) => {
     labels: r.labels?.map(({ name, catno }) => ({ name, catno })),
     formats: r.formats?.map(({ name, qty, descriptions, text }) => ({ name, qty, descriptions, text })),
     identifiers: r.identifiers?.map(({ type, value, description }) => ({ type, value, description })),
-    tracklist: r.tracklist?.map(({ position, title, duration, type_, artists }) => ({
+    extraartists: credits(r.extraartists),
+    companies: r.companies?.map(({ name, entity_type_name }) => ({ name, entity_type_name })),
+    series: r.series?.length ? r.series.map(({ name }) => ({ name })) : undefined,
+    tracklist: r.tracklist?.map(({ position, title, duration, type_, artists, extraartists }) => ({
       position,
       title,
       duration,
       type_,
       artists: artists?.map(({ name, anv, join }) => ({ name, anv, join })),
+      extraartists: credits(extraartists),
     })),
     images: image ? [{ type: image.type, uri: image.uri, uri150: image.uri150, width: image.width, height: image.height }] : undefined,
     thumb: r.thumb,

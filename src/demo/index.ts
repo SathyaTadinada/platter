@@ -2,8 +2,10 @@ import { saveSession } from '../auth/auth'
 import { db, setSetting, type Session } from '../db/db'
 import { resetDemoAccent } from '../lib/accent'
 import { toLibraryItem, wantFromApi } from '../lib/library'
+import { contentsOf } from '../lib/contents'
 import { type ValueSnapshot } from '../lib/value'
 import { createDemoFetch, currentDemoCollection, currentDemoPlays, currentDemoValue, DEMO_USER, resetDemo } from './backend'
+import { catalogReleases } from './catalog'
 import { setDemoFetch } from './registry'
 import { localDate } from '../lib/time'
 
@@ -39,6 +41,7 @@ export async function enterDemo(): Promise<Session> {
   const { items, wants } = await currentDemoCollection()
   await db.collection.bulkPut(items.map(toLibraryItem))
   await db.wants.bulkPut(wants.map(wantFromApi))
+  await db.contents.bulkPut(catalogReleases().map((r) => contentsOf(r)))
   await setSetting('collectionSyncedAt', Date.now())
   await setSetting('wantsSyncedAt', Date.now())
   return saveSession({ kind: 'demo', token: '', username: DEMO_USER, userId: 0 })

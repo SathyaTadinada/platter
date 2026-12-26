@@ -13,6 +13,7 @@ describe('format', () => {
 
   it('splits "Artist - Title"', () => {
     expect(splitTitle('Genesis - Invisible Touch')).toEqual({ artist: 'Genesis', title: 'Invisible Touch' })
+    expect(splitTitle('Justice (3) Feat. Michael McDonald - X').artist).toBe('Justice Feat. Michael McDonald')
     expect(splitTitle('Untitled')).toEqual({ artist: '', title: 'Untitled' })
   })
 

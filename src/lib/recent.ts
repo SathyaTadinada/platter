@@ -1,6 +1,6 @@
 import { getSetting, setSetting } from '../db/db'
 
-export type RecentSearch = { kind: 'barcode' | 'catno' | 'title'; label: string; url: string; at: number }
+export type RecentSearch = { kind: 'barcode' | 'catno' | 'title' | 'any' | 'advanced'; label: string; url: string; at: number }
 
 const KEY = 'recentSearches'
 const KEEP = 8

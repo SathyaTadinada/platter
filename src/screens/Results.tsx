@@ -21,6 +21,7 @@ import type { Ranked } from '../lib/runout'
 import { computeOwnership, type Ownership } from '../lib/ownership'
 import { rememberPage, savedPage } from '../lib/nav'
 import { rememberSearch } from '../lib/recent'
+import { DETAILS, kindOf as searchKind, searchesFor } from '../lib/search'
 import { activeResultFilters, filterResults, resultFacets, type ResultFilters } from '../lib/results'
 
 // "Artist – Title", as Discogs writes it. Spelled the way Discogs has it when a result matches what
@@ -32,7 +33,8 @@ function describeQuery(p: URLSearchParams, cards: ReleaseCard[] = []): string {
   const artist = p.get('artist') ?? ''
   const title = p.get('title') ?? ''
   const match = cards.find((c) => (!artist || loose(c.artist) === loose(artist)) && (!title || loose(c.title) === loose(title)))
-  return [artist && (match?.artist ?? artist), title && (match?.title ?? title)].filter(Boolean).join(' – ')
+  const record = [artist && (match?.artist ?? artist), title && (match?.title ?? title)].filter(Boolean).join(' – ')
+  return [p.get('q'), record, ...DETAILS.map((k) => p.get(k))].filter(Boolean).join(' · ')
 }
 
 // Formats with something etched or pressed by the label to match a runout against
@@ -70,7 +72,7 @@ export function Results() {
 
   useEffect(() => {
     const p = new URLSearchParams(qs)
-    const kind = p.get('barcode') ? 'barcode' : p.get('catno') ? 'catno' : 'title'
+    const kind = searchKind(p)
     const label = describeQuery(p)
     // without the scan flag: opened again from Recent searches, it's a search like any other
     p.delete('scan')
@@ -79,13 +81,20 @@ export function Results() {
 
   const search = (p: SearchParams) => searchReleases(client, p).then((r) => r.results)
   const catno = params.get('catno')
-  // The title goes to Discogs' general search rather than its title-only one, which needs every word
-  // as written ("maad" never finds "M.A.A.D") and leaves out albums titled otherwise, like XXIVK Magic
-  // for "24k magic". The general one also ranks the likelier records first.
-  const searchParams: SearchParams = catno ? { catno } : { artist: params.get('artist') ?? undefined, q: params.get('title') ?? undefined }
+  const [searchParams, extraParams] = searchesFor(params)
+
+  // One page of the search, with the second one's after it when there is one
+  async function searchPage(page: number, pages = [1, 1]) {
+    const [r, extra] = await Promise.all([
+      page > pages[0] ? null : searchReleases(client, searchParams, page),
+      !extraParams || page > pages[1] ? null : searchReleases(client, extraParams, page).catch(() => null),
+    ])
+    const results = [...(r?.results ?? []), ...(extra?.results ?? [])]
+    return { results, pages: page > 1 ? pages : [r?.pagination?.pages ?? 1, extra?.pagination?.pages ?? 1] }
+  }
 
   // runout: what was typed matched no catalog number, only a runout
-  const state = useAsync<LookupResult | { kind: 'search'; results: SearchResult[]; pages: number; runout?: boolean }>(async () => {
+  const state = useAsync<LookupResult | { kind: 'search'; results: SearchResult[]; pages: number[]; runout?: boolean }>(async () => {
     const barcode = params.get('barcode')
     if (barcode) return lookupBarcode(barcode, { searchDiscogs: search, searchMb: (b) => searchMbBarcode(b) })
     if (catno) {
@@ -101,12 +110,11 @@ export function Results() {
       return {
         kind: 'search',
         results: [...etched, ...byCatno.results.filter((r) => !ids.has(r.id))],
-        pages: byCatno.pagination?.pages ?? 1,
+        pages: [byCatno.pagination?.pages ?? 1],
         runout: !byCatno.results.length && etched.length > 0,
       }
     }
-    const r = await searchReleases(client, searchParams)
-    return { kind: 'search', results: r.results, pages: r.pagination?.pages ?? 1 }
+    return { kind: 'search', ...(await searchPage(1)) }
   }, [qs, client])
   // a search that only matched a runout is matched by it straight away, so the right pressing shows
   const typedRunout = state.data?.kind === 'search' && state.data.runout ? catno! : ''
@@ -114,12 +122,12 @@ export function Results() {
     if (typedRunout) setRunoutOpen(true)
   }, [typedRunout])
 
-  const pages = state.data?.kind === 'search' ? state.data.pages : 1
+  const pages = state.data?.kind === 'search' ? state.data.pages : [1]
   async function loadMore() {
     const page = more.page + 1
     setMore((m) => ({ ...m, loading: true }))
     try {
-      const r = await searchReleases(client, searchParams, page)
+      const r = await searchPage(page, pages)
       if (lastQs.current !== qs) return // searched for something else meanwhile
       setMore((m) => ({ page, results: [...m.results, ...r.results], loading: false }))
     } catch (e) {
@@ -131,8 +139,7 @@ export function Results() {
 
   const loaded = useMemo(() => {
     const base = state.data && 'results' in state.data ? state.data.results : []
-    const seen = new Set(base.map((r) => r.id))
-    return [...base, ...more.results.filter((r) => !seen.has(r.id))]
+    return [...new Map([...base, ...more.results].map((r) => [r.id, r])).values()]
   }, [state.data, more.results])
   const facets = useMemo(() => resultFacets(loaded, filters), [loaded, filters])
   const results = useMemo(() => filterResults(loaded, filters), [loaded, filters])
@@ -228,13 +235,15 @@ export function Results() {
                 />
               ))}
           </ul>
-          {state.data?.kind === 'search' && more.page < pages && (
+          {state.data?.kind === 'search' && more.page < Math.max(...pages) && (
             <Button variant="secondary" className="mt-4 w-full" disabled={more.loading} onClick={loadMore}>
               {more.loading ? 'Loading…' : 'Show more results'}
             </Button>
           )}
           <p className="mt-4">
-            <DiscogsCredit url={`https://www.discogs.com/search/?q=${encodeURIComponent(describeQuery(params))}&type=release`} />
+            <DiscogsCredit
+              url={`https://www.discogs.com/search/?${new URLSearchParams({ ...(params.get('barcode') ? { q: params.get('barcode')! } : JSON.parse(JSON.stringify(searchParams))), type: 'release' })}`}
+            />
           </p>
         </>
       )}

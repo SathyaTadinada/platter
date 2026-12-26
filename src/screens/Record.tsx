@@ -22,6 +22,7 @@ import { useFieldMatches } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
 import { discogsUrl } from '../lib/format'
 import { rememberRelease } from '../lib/barcodes'
+import { rememberContents } from '../lib/contents'
 import { rememberLength } from '../lib/stylus'
 import { copySaved, editCopy, editWant, forgetCopy, sendUnsent, targetOf, type CopyEdit } from '../lib/unsent'
 
@@ -41,6 +42,7 @@ export function Record({ id }: { id: string }) {
     const r = await getRelease(client, item.releaseId)
     rememberRelease(r) // so scanning this record later in Play mode needs no search
     rememberLength(r)
+    rememberContents(r)
     return r
   }, [item?.releaseId])
   const [error, setError] = useState<string | null>(null)

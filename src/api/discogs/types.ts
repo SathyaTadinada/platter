@@ -39,9 +39,19 @@ export type SearchParams = {
   artist?: string
   release_title?: string
   q?: string
+  track?: string
+  credit?: string // anyone credited, on the release or on a song
+  label?: string // companies too, such as where it was mastered
+  year?: string // or a range, 1970-1979
+  country?: string
+  format?: string
+  genre?: string
+  style?: string
 }
 
 export type Identifier = { type: string; value: string; description?: string }
+
+export type Credit = { name: string; anv?: string; role: string }
 
 export type Track = {
   position: string
@@ -49,6 +59,8 @@ export type Track = {
   duration?: string
   type_?: string
   artists?: { name: string; anv?: string; join?: string }[]
+  extraartists?: Credit[]
+  sub_tracks?: Track[] // the parts of a medley or a work
 }
 
 export type Release = {
@@ -67,6 +79,9 @@ export type Release = {
   labels: { name: string; catno: string }[]
   formats: SearchFormat[]
   identifiers: Identifier[]
+  extraartists?: Credit[]
+  companies?: { name: string; entity_type_name: string }[]
+  series?: { name: string }[]
   images?: { type: string; uri: string; uri150: string; width?: number; height?: number }[]
   thumb?: string
   imageCount?: number // in place of images on a copy kept longer than six hours

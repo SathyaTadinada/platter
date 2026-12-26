@@ -225,3 +225,10 @@ export function householdNote({ same, pressing }: InHousehold): string | undefin
 // Where a record opens: yours on its own page, a housemate's as the release with their copy on it
 export const recordHref = (i: Pick<LibraryItem, 'instanceId'> & Partial<Pick<LibraryItem, 'owner' | 'releaseId'>>) =>
   i.owner ? `/release/${i.releaseId}?home=${encodeURIComponent(i.owner)}&copy=${i.instanceId}` : `/collection/${i.instanceId}`
+
+// Whose records to show: one person's, or everyone's with yours first
+export function recordsOf(yours: LibraryItem[], theirs: LibraryItem[], whose: string | undefined, me: string): LibraryItem[] {
+  if (whose === me) return yours
+  if (whose) return theirs.filter((i) => i.owner === whose)
+  return theirs.length ? [...yours, ...theirs] : yours
+}

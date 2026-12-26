@@ -2,6 +2,7 @@ import Dexie, { type EntityTable, type Table } from 'dexie'
 import { captureMiddleware, newUid, type Kind } from './capture'
 import { changesMiddleware } from './changes'
 import type { SearchResult } from '../api/discogs/types'
+import type { Contents } from '../lib/contents'
 import type { Metadata } from '../lib/metadata'
 import type { Play } from '../lib/plays'
 import type { CopyDetails } from '../lib/profile'
@@ -155,6 +156,7 @@ export class PlatterDB extends Dexie {
   outbox!: Table<OutboxEntry, [Kind, string]>
   housemates!: Table<HousemateItem, [string, number]>
   unsent!: EntityTable<Unsent, 'key'>
+  contents!: EntityTable<Contents, 'releaseId'>
 
   constructor(name = 'platter') {
     super(name)
@@ -196,6 +198,8 @@ export class PlatterDB extends Dexie {
     this.version(11).stores({ housemates: '[owner+instanceId], owner, instanceId, releaseId, masterId' })
     // changes on their way to Discogs
     this.version(12).stores({ unsent: 'key, at' })
+    // songs and credits, to search by
+    this.version(13).stores({ contents: 'releaseId' })
     this.use(captureMiddleware)
     this.use(changesMiddleware)
   }

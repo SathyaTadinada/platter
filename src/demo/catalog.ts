@@ -2,6 +2,7 @@
 // scripts/record-demo-catalog.mjs. Prices are made up.
 import data from './catalog.json'
 import type { MarketplaceStats, Release, SearchParams, SearchResult } from '../api/discogs/types'
+import { songsOf } from '../lib/contents'
 import { fold, joinArtists } from '../lib/library'
 
 type Catalog = {
@@ -11,6 +12,7 @@ type Catalog = {
 }
 const catalog = data as unknown as Catalog
 
+export const catalogReleases = () => Object.values(catalog.releases)
 export const catalogRelease = (id: number): Release | undefined => catalog.releases[id]
 
 // main releases outside the catalog, only asked for their date
@@ -64,18 +66,33 @@ function asResult(r: Release): SearchResult {
 export function searchCatalog(p: SearchParams): SearchResult[] {
   const found = Object.values(catalog.releases).filter((r) => {
     const artist = fold(artistOf(r))
-    if (p.artist && !words(p.artist).every((w) => artist.includes(w))) return false
-    if (p.release_title && !words(p.release_title).every((w) => fold(r.title).includes(w))) return false
+    const has = (typed: string, text: string) => words(typed).every((w) => fold(text).includes(w))
+    const songs = songsOf(r.tracklist)
+    const people = [r, ...songs].flatMap((x) => [...(x.artists ?? []), ...(x.extraartists ?? [])]).map((a) => a.name)
+    if (p.artist && !has(p.artist, artist)) return false
+    if (p.release_title && !has(p.release_title, r.title)) return false
     if (p.q) {
-      const all = fold([artistOf(r), r.title, ...r.labels.flatMap((l) => [l.name, l.catno])].join(' '))
-      if (!words(p.q).every((w) => all.includes(w))) return false
+      const all = [artistOf(r), r.title, ...r.labels.flatMap((l) => [l.name, l.catno]), ...songs.map((t) => t.title), ...people]
+      if (!has(p.q, all.join(' '))) return false
+    }
+    if (p.track && !songs.some((t) => has(p.track!, t.title))) return false
+    if (p.credit && !people.some((n) => has(p.credit!, n))) return false
+    if (p.label && ![...r.labels, ...(r.companies ?? [])].some((l) => has(p.label!, l.name))) return false
+    if (p.country && fold(r.country ?? '') !== fold(p.country)) return false
+    if (p.genre && !r.genres?.includes(p.genre)) return false
+    if (p.style && !r.styles?.some((s) => has(p.style!, s))) return false
+    if (p.format && !r.formats.some((f) => [f.name, ...(f.descriptions ?? [])].includes(p.format!))) return false
+    if (p.year) {
+      const [from, to = from] = p.year.split('-').map(Number)
+      if (!r.year || r.year < from || r.year > to) return false
     }
     if (p.catno && !r.labels.some((l) => compact(l.catno).includes(compact(p.catno!)))) return false
     if (p.barcode) {
       const code = compact(p.barcode)
       if (code.length < 3 || !r.identifiers.some((i) => compact(i.value).includes(code))) return false
     }
-    return Boolean(p.artist || p.release_title || p.q || p.catno || p.barcode)
+    // more than how to page through it
+    return Object.entries(p).some(([k, v]) => v && !['type', 'per_page', 'page'].includes(k))
   })
   // exact titles first
   const title = p.q ?? p.release_title

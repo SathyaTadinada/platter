@@ -2,8 +2,10 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import type { Release } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
+import { songsOf } from '../lib/contents'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
+import { Credits, hasSongCredits, songBy, SongCredits } from './Credits'
 import { Identifiers } from './Identifiers'
 import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
@@ -57,14 +59,22 @@ export function RecordLayout({
 }) {
   const stickyColumn = useStickyColumn()
   const [viewing, setViewing] = useState(false)
+  const [credits, setCredits] = useState(false)
   // a genre can also be one of its styles ("Classical" is both), so each shows once
   const shownTags = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
   const photos = release?.images?.length ?? release?.imageCount ?? 0
 
   const tracklist = showTracklist && (
-    <Section title="Tracklist">
+    <Section
+      title="Tracklist"
+      action={
+        hasSongCredits(songsOf(release?.tracklist))
+          ? { label: credits ? 'Hide credits' : 'Show credits', onClick: () => setCredits(!credits) }
+          : undefined
+      }
+    >
       {release ? (
-        <Tracklist release={release} />
+        <Tracklist release={release} artist={artist} credits={credits} />
       ) : loading ? (
         <Spinner label="Loading tracklist" />
       ) : (
@@ -131,6 +141,7 @@ export function RecordLayout({
           <div className="mt-6">
             <div className="lg:hidden">{tracklist}</div>
             {children}
+            {showTracklist && release && <Credits release={release} />}
             {/* shown even when empty, so a pressing with nothing listed doesn't look like a missing section */}
             {release && (
               <Section title="Identifiers">
@@ -149,7 +160,7 @@ export function RecordLayout({
   )
 }
 
-function Tracklist({ release }: { release: Release }) {
+function Tracklist({ release, artist, credits }: { release: Release; artist: string; credits: boolean }) {
   const tracks = release.tracklist ?? []
   if (!tracks.length) return <p className="text-sm text-stone-500">No tracklist on Discogs.</p>
   return (
@@ -162,7 +173,11 @@ function Tracklist({ release }: { release: Release }) {
         ) : (
           <li key={i} className="flex gap-3 border-t border-stone-100 px-4 py-2 text-sm first:border-t-0 dark:border-stone-800">
             <span className="w-8 shrink-0 text-stone-500 tabular-nums">{t.position}</span>
-            <span className="min-w-0 flex-1">{t.title}</span>
+            <span className="min-w-0 flex-1">
+              {t.title}
+              {songBy(t, artist) && <span className="block text-xs text-stone-500">{songBy(t, artist)}</span>}
+              {credits && <SongCredits track={t} />}
+            </span>
             {t.duration && <span className="shrink-0 text-stone-500 tabular-nums">{t.duration}</span>}
           </li>
         ),

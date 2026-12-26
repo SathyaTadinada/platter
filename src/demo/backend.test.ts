@@ -70,6 +70,10 @@ describe('demo backend', () => {
     expect(byTitle[0]).toMatchObject({ id: r.id, title: 'Kate Bush - Hounds Of Love' })
     expect(byTitle[0].thumb).toBeTruthy()
     expect((await call(f, 'GET', '/database/search?barcode=075678164125')).data.results[0].id).toBe(10176645)
+    // someone credited on a song, who isn't the record's artist
+    const credited = (await call(f, 'GET', '/database/search?credit=quincy+jones&year=1980-1989&type=release&per_page=50&page=1')).data
+      .results
+    expect(credited.map((x: { title: string }) => x.title)).toContain('Michael Jackson - Thriller')
     expect((await call(f, 'GET', '/releases/1')).status).toBe(404)
     expect(real.calls).toHaveLength(0)
   })

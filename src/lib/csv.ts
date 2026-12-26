@@ -81,6 +81,7 @@ export function parseDiscogsExport(text: string): ParsedImport {
     master: col('master_id', 'master id', 'masterid'),
     original: col('original year'),
     originalDate: col('original date'),
+    owner: col('owner'),
   }
   const fieldCols = head
     .map((h, i) => ({
@@ -99,6 +100,10 @@ export function parseDiscogsExport(text: string): ParsedImport {
     const releaseId = Number(get(r, idCol))
     if (!Number.isInteger(releaseId) || releaseId <= 0) {
       skipped.push({ line, reason: 'no release ID' })
+      return
+    }
+    if (get(r, c.owner)) {
+      skipped.push({ line, reason: 'a housemate’s record' })
       return
     }
     const fields: Record<string, string> = {}

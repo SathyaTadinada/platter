@@ -226,7 +226,8 @@ export function Screen({
               {backName && <span className="hidden max-w-40 truncate text-sm font-medium text-stone-500 sm:inline">{backName}</span>}
             </button>
           )}
-          <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl">{title}</h1>
+          {/* a tab's name is only a label, but a record's or a search's is worth copying */}
+          <h1 className={`min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl ${back ? 'select-text' : ''}`}>{title}</h1>
           {actions}
         </div>
       </div>
@@ -258,18 +259,21 @@ export function Screen({
 
 // info: a note about the section, behind an (i) next to the title. Or the section shows more
 // itself: details is whether that's open, and the (i) toggles it.
-// link: a way on from the section (See all, someone's profile), at the end of its title
+// link: a way on from the section (See all, someone's profile), at the end of its title. action: the
+// same, for something done right here.
 export function Section({
   title,
   info,
   details,
   link,
+  action,
   children,
 }: {
   title?: string
   info?: ReactNode
   details?: { open: boolean; toggle: () => void }
   link?: { label: string; href: string }
+  action?: { label: string; onClick: () => void }
   children: ReactNode
 }) {
   const [noteOpen, setNoteOpen] = useState(false)
@@ -294,6 +298,15 @@ export function Section({
             <Link href={link.href} className="ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
               {link.label}
             </Link>
+          )}
+          {action && (
+            <button
+              type="button"
+              onClick={action.onClick}
+              className="ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+            >
+              {action.label}
+            </button>
           )}
         </div>
       )}

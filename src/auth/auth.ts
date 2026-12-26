@@ -4,17 +4,19 @@ import { capture } from '../lib/cloud'
 import { clearPrefs } from '../lib/prefs'
 import { AuthError, type Auth, type Identity, type SignableRequest } from './types'
 
-// Album years and record lengths are public catalog data with nothing about the account, and
+// Album years, record lengths, and what's on each record are public catalog data with nothing about the account, and
 // looking them all up again is what made signing back in slow, so they stay unless asked.
 // `everything` also drops them and the per-device preferences (theme, accent, sort…).
 export async function wipeLocalData({ everything = false } = {}) {
   // what's cleared here was signed out of, not deleted, so none of it goes to the cloud copy
   capture(false)
-  const [years, lengths] = everything ? [[], []] : await Promise.all([db.masters.toArray(), db.lengths.toArray()])
+  const [years, lengths, contents] = everything
+    ? [[], [], []]
+    : await Promise.all([db.masters.toArray(), db.lengths.toArray(), db.contents.toArray()])
   await db.delete()
   forgetKept()
   await db.open()
-  await Promise.all([db.masters.bulkPut(years), db.lengths.bulkPut(lengths)])
+  await Promise.all([db.masters.bulkPut(years), db.lengths.bulkPut(lengths), db.contents.bulkPut(contents)])
   sessionStorage.clear()
   if (everything) clearPrefs()
 }
