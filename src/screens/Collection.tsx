@@ -42,7 +42,7 @@ import {
   type SortKey,
 } from '../lib/library'
 import { fieldFor } from '../lib/fields'
-import { rememberTitle, toTop } from '../lib/nav'
+import { onStartOver, rememberTitle, toTop } from '../lib/nav'
 import { discogsCollection, discogsPage, plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
@@ -101,6 +101,10 @@ export function Collection() {
     toTop()
   }
   const setFilters = (filters: Filters) => setQuery({ ...query, filters })
+  function showAll() {
+    setText('')
+    setQuery({ ...query, q: '', exact: undefined, filters: { fields: {} } })
+  }
 
   // typing updates the URL after a short pause
   useEffect(() => {
@@ -249,6 +253,8 @@ export function Collection() {
     setFiltersOpen(false)
     setPicking(false)
   }, [shown])
+  // tapping the tab again at the top. Listed afresh each time, for the latest query.
+  useEffect(() => (shown ? onStartOver(showAll) : undefined))
   const shuffle = () => filtered.length && setPicking(true)
   // what the picker is choosing from, when it's not the whole collection
   const pickScope = onlyCrate
@@ -466,13 +472,7 @@ export function Collection() {
         text={onlyCrate ? undefined : unread ? readSoFar : 'Try a different search or clear the filters.'}
         actions={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setText('')
-                setQuery({ ...query, q: '', exact: undefined, filters: { fields: {} } })
-              }}
-            >
+            <Button variant="secondary" onClick={showAll}>
               Clear search and filters
             </Button>
             {query.q && (

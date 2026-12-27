@@ -19,15 +19,17 @@ export function useStuckTabs() {
     return () => scroller.removeEventListener('scroll', check)
   }, [marker])
 
-  // back to where they pin, if the page is further down than that
+  // back to where they pin, if the page is further down than that. Says whether it was.
   const toStart = useCallback(
     (smooth = false) => {
       const scroller = marker?.closest('main')
-      if (!marker || !scroller) return
+      if (!marker || !scroller) return false
       const over = past(marker, scroller)
       // a pixel past it, so rounding can't leave the header's line showing
       const top = Math.ceil(scroller.scrollTop - over + OVERLAP + 1)
+      const further = scroller.scrollTop - top > 1
       if (over >= OVERLAP) scroller.scrollTo({ top, behavior: smooth ? glide() : 'auto' })
+      return further
     },
     [marker],
   )

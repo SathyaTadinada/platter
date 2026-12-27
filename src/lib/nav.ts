@@ -287,13 +287,26 @@ export const toTop = () => scroller()?.scrollTo(0, 0)
 // Whether a tab's icon would only open the page that's showing
 export const onRoot = (section: Section, path: string) => path === ROOTS[section]
 
-// Tapping the tab you're on goes back to the top, and to the field on a page that has one to fill
-// in. It has to happen during the tap, or iOS won't open the keyboard.
+// What a page does when its tab is tapped at its top, such as clearing a search
+let startOver: (() => void) | undefined
+export function onStartOver(fn: () => void) {
+  startOver = fn
+  return () => {
+    if (startOver === fn) startOver = undefined
+  }
+}
+
+// Tapping the tab you're on goes back to the top, and from there to the page as it starts, or to the
+// field on a page that has one to fill in, with what's there selected so typing replaces it. It has to
+// happen during the tap, or iOS won't open the keyboard.
 export function tabAgain() {
   const el = scroller()
+  if (el && el.scrollTop <= 1) startOver?.()
   el?.scrollTo({ top: 0, behavior: glide() })
   // in the page or its header, which is beside the scrolling area
-  el?.parentElement?.querySelector<HTMLElement>('[data-tab-focus]')?.focus({ preventScroll: true })
+  const field = el?.parentElement?.querySelector<HTMLInputElement>('[data-tab-focus]')
+  field?.focus({ preventScroll: true })
+  field?.select()
 }
 
 // Anything else a page wants back when you return to it, like the filters on search results

@@ -142,6 +142,24 @@ describe('back navigation', () => {
     expect(nav.backTarget()).toMatchObject({ to: '/' })
   })
 
+  it('starts a page over when its tab is tapped at the top, not from further down', async () => {
+    const nav = await fresh()
+    document.body.innerHTML = '<div><main></main></div>'
+    const main = document.querySelector('main')!
+    main.scrollTo = vi.fn()
+    const over = vi.fn()
+    const stop = nav.onStartOver(over)
+    main.scrollTop = 500
+    nav.tabAgain()
+    expect(over).not.toHaveBeenCalled()
+    main.scrollTop = 0
+    nav.tabAgain()
+    expect(over).toHaveBeenCalledOnce()
+    stop()
+    nav.tabAgain()
+    expect(over).toHaveBeenCalledOnce()
+  })
+
   it('opens Scan on the camera rather than where it was left', async () => {
     const nav = await fresh()
     track(nav)
