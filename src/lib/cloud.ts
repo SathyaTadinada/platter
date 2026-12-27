@@ -112,7 +112,25 @@ async function proofFor(name: string, password: string, iterations = 310_000): P
 
 // ---- talking to the server ----
 
-async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promise<T> {
+// What pages show. When the server has had too many requests, these wait and ask again for up to a minute,
+// so a page fills in by itself. Sync, the household, and publishing have their own next try.
+const WAITS = new Set([
+  'account',
+  'devices',
+  'passkeys',
+  'follows',
+  'feed',
+  'admin-members',
+  'admin-badges',
+  'profile',
+  'profile-rows',
+  'profile-item',
+  'profile-people',
+])
+const BUSY_WAIT = 15_000
+const BUSY_TRIES = 4
+
+async function call<T>(fetchFn: typeof fetch, path: string, body: object, tries = BUSY_TRIES): Promise<T> {
   let res: Response
   try {
     res = await fetchFn(`/api/sync/${path}`, {
@@ -122,6 +140,10 @@ async function call<T>(fetchFn: typeof fetch, path: string, body: object): Promi
     })
   } catch {
     throw new CloudError(0, reasonFor(0))
+  }
+  if (res.status === 429 && tries > 0 && WAITS.has(path)) {
+    await new Promise((r) => setTimeout(r, BUSY_WAIT))
+    return call(fetchFn, path, body, tries - 1)
   }
   if (!res.ok) throw new CloudError(res.status, reasonFor(res.status))
   return res.json() as Promise<T>

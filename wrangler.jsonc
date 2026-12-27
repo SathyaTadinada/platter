@@ -16,7 +16,8 @@
   "ratelimits": [
     { "name": "SIGN_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
     { "name": "AUTH_LIMITER", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
-    { "name": "SYNC_LIMITER", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } },
+    // accounts and profiles, per device (per IP for visitors). Opening the app takes about 9.
+    { "name": "SYNC_LIMITER", "namespace_id": "1003", "simple": { "limit": 180, "period": 60 } },
     // wrong sync passwords, per account name, wherever they come from
     { "name": "LOGIN_LIMITER", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
     // Discogs login checks through Browser Run, which has 10 minutes a day on the free plan

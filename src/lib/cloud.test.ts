@@ -407,4 +407,25 @@ describe('batch across devices', () => {
     await expect(claimBatch(answers(429, 429, 429, 429), item, 'phone', 1, sleep)).rejects.toMatchObject({ status: 429 })
     await expect(claimBatch(answers(401), item, 'phone', 1, sleep)).rejects.toMatchObject({ status: 401 })
   })
+
+  it('waits for what a page shows when the server is busy, but not for something tapped', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    const answers = [429, 429, 200]
+    const api = cloudApi('x', (async (url: string) => {
+      asked.push(url)
+      return new Response(JSON.stringify({ devices: [] }), { status: answers.shift() ?? 429 })
+    }) as unknown as typeof fetch)
+    const devices = api.devices()
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(await devices).toEqual({ devices: [] })
+    expect(asked).toHaveLength(3)
+
+    await expect(api.follow('ana')).rejects.toMatchObject({ status: 429 })
+    // and says so when it stays busy
+    const stuck = expect(api.follows()).rejects.toMatchObject({ status: 429 })
+    await vi.advanceTimersByTimeAsync(60_000)
+    await stuck
+    vi.useRealTimers()
+  })
 })
