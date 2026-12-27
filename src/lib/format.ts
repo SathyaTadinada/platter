@@ -86,6 +86,8 @@ export const sentences = (messages: string[]) => messages.map((m) => (/[.!?]$/.t
 export const discogsUser = (name: string) => `https://www.discogs.com/user/${encodeURIComponent(name)}`
 // where the picture is changed: Discogs' API can't do it
 export const DISCOGS_PROFILE_SETTINGS = 'https://www.discogs.com/settings/user'
+// someone's page, or a company's, from "artist/123" or "label/123"
+export const discogsPage = (page: string) => (/^(artist|label)\/\d+$/.test(page) ? `https://www.discogs.com/${page}` : undefined)
 export const discogsCollection = (name: string) => `${discogsUser(name)}/collection`
 
 // "1 record", "1,204 records"

@@ -1,39 +1,63 @@
 import { useState } from 'react'
 import { Link } from 'wouter'
-import { cleanArtist } from '../lib/format'
-import { creditOf, creditsOf, type Credit } from '../lib/contents'
+import type { useOthersWith } from '../hooks/library'
+import { cleanArtist, discogsPage, plural } from '../lib/format'
+import { creditsOf, withPage, type Named } from '../lib/contents'
 import { joinArtists } from '../lib/library'
 import type { Release, Track } from '../api/discogs/types'
 import { List, Section } from './ui'
 
 const FEW = 6 // roles shown before "Show all"
 
-// Everything in the collection a person or company is on
-const Name = ({ children }: { children: string }) => (
-  <Link href={`/?q=${encodeURIComponent(children)}`} className="hover:underline">
-    {children}
-  </Link>
-)
+export type Others = ReturnType<typeof useOthersWith>
+
+// Someone on other records in the collection links to those, with how many there are. Anyone else links to
+// their page on Discogs.
+function Name({ who: { name, page }, others }: { who: Named; others: Others }) {
+  if (!others) return name
+  const n = others(name)
+  if (n)
+    return (
+      <Link
+        href={`/?${new URLSearchParams({ q: name, exact: page ?? 'name' })}`}
+        title={`${plural(n, 'record')} in Collection`}
+        className="hover:underline"
+      >
+        {name} <span className="text-xs text-stone-500 tabular-nums">{n}</span>
+      </Link>
+    )
+  return (
+    <a
+      href={(page && discogsPage(page)) ?? `https://www.discogs.com/search/?${new URLSearchParams({ q: name })}`}
+      target="_blank"
+      rel="noopener"
+      title="On Discogs"
+      className="hover:underline"
+    >
+      {name}
+    </a>
+  )
+}
 
 // People with the same role go on one line, as on Discogs
-function byRole(credits: Credit[]): [string, string[]][] {
-  const roles = new Map<string, string[]>()
-  for (const { role, name } of credits) {
-    const names = roles.get(role) ?? []
-    if (!names.includes(name)) roles.set(role, [...names, name])
+function byRole(credits: Named[]): [string, Named[]][] {
+  const roles = new Map<string, Named[]>()
+  for (const c of credits) {
+    const all = roles.get(c.role) ?? []
+    if (!all.some((o) => o.name === c.name)) roles.set(c.role, [...all, c])
   }
   return [...roles]
 }
 
-const Names = ({ names }: { names: string[] }) =>
-  names.map((n, i) => (
-    <span key={n}>
+const Names = ({ names, others }: { names: Named[]; others: Others }) =>
+  names.map((who, i) => (
+    <span key={who.name}>
       {i > 0 && ', '}
-      <Name>{n}</Name>
+      <Name who={who} others={others} />
     </span>
   ))
 
-export function Credits({ release }: { release: Release }) {
+export function Credits({ release, others }: { release: Release; others: Others }) {
   const [all, setAll] = useState(false)
   const roles = byRole(creditsOf(release))
   if (!roles.length) return null
@@ -48,7 +72,7 @@ export function Credits({ release }: { release: Release }) {
           <li key={role} className="px-4 py-2.5">
             <p className="text-xs text-stone-500">{role}</p>
             <p className="mt-0.5 text-sm break-words">
-              <Names names={names} />
+              <Names names={names} others={others} />
             </p>
           </li>
         ))}
@@ -70,12 +94,12 @@ export function songBy(t: Track, artist: string): string {
 
 export const hasSongCredits = (tracks: Track[]) => tracks.some((t) => t.extraartists?.some((c) => !FEATURING.test(c.role)))
 
-export function SongCredits({ track }: { track: Track }) {
-  return byRole((track.extraartists ?? []).filter((c) => !FEATURING.test(c.role)).map(creditOf)).map(([role, names]) => (
+export function SongCredits({ track, others }: { track: Track; others: Others }) {
+  return byRole((track.extraartists ?? []).filter((c) => !FEATURING.test(c.role)).map(withPage)).map(([role, names]) => (
     <span key={role} className="mt-0.5 block text-xs text-stone-500">
       {role}{' '}
       <span className="text-stone-700 dark:text-stone-300">
-        <Names names={names} />
+        <Names names={names} others={others} />
       </span>
     </span>
   ))

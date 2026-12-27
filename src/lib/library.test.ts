@@ -10,6 +10,7 @@ import {
   groupItems,
   itemFromSearch,
   joinArtists,
+  matcher,
   parseQuery,
   saveSort,
   saveWhose,
@@ -249,6 +250,13 @@ describe('facets', () => {
     expect(withEmpty.folder.find((o) => o.label === 'Empty')?.count).toBe(0)
     expect(f.fields.map((x) => x.field.name)).toContain('Location')
   })
+})
+
+it('finds a record by a whole name', () => {
+  const by = (artist: string, name: string) => matcher({ q: name, exact: 'name' })({ artist } as (typeof items)[number])
+  expect(by('Metro Boomin & Swae Lee, Offset', 'Swae Lee')).toBe(true)
+  expect(by('Simon & Garfunkel, Offset', 'Simon & Garfunkel')).toBe(true)
+  expect(by('Boo Radleys', 'Boo')).toBe(false)
 })
 
 describe('query in the URL', () => {

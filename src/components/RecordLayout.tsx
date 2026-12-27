@@ -3,9 +3,10 @@ import { Link } from 'wouter'
 import type { Release } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { songsOf } from '../lib/contents'
+import { useOthersWith } from '../hooks/library'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
-import { Credits, hasSongCredits, songBy, SongCredits } from './Credits'
+import { Credits, hasSongCredits, songBy, SongCredits, type Others } from './Credits'
 import { Identifiers } from './Identifiers'
 import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
@@ -60,6 +61,7 @@ export function RecordLayout({
   const stickyColumn = useStickyColumn()
   const [viewing, setViewing] = useState(false)
   const [credits, setCredits] = useState(false)
+  const others = useOthersWith(releaseId)
   const photos = release?.images?.length ?? release?.imageCount ?? 0
 
   const tracklist = showTracklist && (
@@ -72,7 +74,7 @@ export function RecordLayout({
       }
     >
       {release ? (
-        <Tracklist release={release} artist={artist} credits={credits} />
+        <Tracklist release={release} artist={artist} credits={credits} others={others} />
       ) : loading ? (
         <Spinner label="Loading tracklist" />
       ) : (
@@ -125,7 +127,7 @@ export function RecordLayout({
           <div className="mt-6">
             <div className="lg:hidden">{tracklist}</div>
             {children}
-            {showTracklist && release && <Credits release={release} />}
+            {showTracklist && release && <Credits release={release} others={others} />}
             {/* shown even when empty, so a pressing with nothing listed doesn't look like a missing section */}
             {release && (
               <Section title="Identifiers">
@@ -144,7 +146,7 @@ export function RecordLayout({
   )
 }
 
-function Tracklist({ release, artist, credits }: { release: Release; artist: string; credits: boolean }) {
+function Tracklist({ release, artist, credits, others }: { release: Release; artist: string; credits: boolean; others: Others }) {
   const tracks = release.tracklist ?? []
   if (!tracks.length) return <p className="text-sm text-stone-500">No tracklist on Discogs.</p>
   return (
@@ -160,7 +162,7 @@ function Tracklist({ release, artist, credits }: { release: Release; artist: str
             <span className="min-w-0 flex-1">
               {t.title}
               {songBy(t, artist) && <span className="block text-xs text-stone-500">{songBy(t, artist)}</span>}
-              {credits && <SongCredits track={t} />}
+              {credits && <SongCredits track={t} others={others} />}
             </span>
             {t.duration && <span className="shrink-0 text-stone-500 tabular-nums">{t.duration}</span>}
           </li>

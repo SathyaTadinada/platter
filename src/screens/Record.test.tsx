@@ -15,7 +15,7 @@ const refused = vi.fn()
 const no = () => new DiscogsError(422, 'No luck')
 const meta = { data: { folders: [{ id: 1, name: 'Uncategorized', count: 1 }], fields: [notes, text(4, 'Shop'), text(5, 'Shelf')] } }
 vi.mock('../api/discogs/endpoints', async (original) => ({ ...(await original<object>()), ...api, getRelease: async () => undefined }))
-vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn }))
+vi.mock('../hooks/session', () => ({ useSignedIn: () => signedIn, useSession: () => ({ session: signedIn }) }))
 vi.mock('../hooks/useCollectionMeta', () => ({ useCollectionMeta: () => meta, invalidateCollectionMeta: () => {} }))
 vi.mock('../hooks/useFields', () => ({ useFieldMatches: () => null, useFieldSuggestions: () => [[], [], []] }))
 vi.mock('../hooks/discogsProfile', () => ({ useProfile: () => undefined }))

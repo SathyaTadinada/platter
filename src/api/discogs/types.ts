@@ -51,7 +51,7 @@ export type SearchParams = {
 
 export type Identifier = { type: string; value: string; description?: string }
 
-export type Credit = { name: string; anv?: string; role: string }
+export type Credit = { id?: number; name: string; anv?: string; role: string }
 
 export type Track = {
   position: string
@@ -80,7 +80,7 @@ export type Release = {
   formats: SearchFormat[]
   identifiers: Identifier[]
   extraartists?: Credit[]
-  companies?: { name: string; entity_type_name: string }[]
+  companies?: { id?: number; name: string; entity_type_name: string }[]
   series?: { name: string }[]
   images?: { type: string; uri: string; uri150: string; width?: number; height?: number }[]
   thumb?: string

@@ -180,7 +180,8 @@ export type Filters = {
 }
 
 // whose: one person's records, by username, when a household shares them. Everyone's without it.
-export type LibraryQuery = { q: string; sort: SortKey; reversed: boolean; filters: Filters; whose?: string }
+// exact: q is someone's whole name, from a link on a record, with their page on Discogs ("artist/123") when known
+export type LibraryQuery = { q: string; exact?: string; sort: SortKey; reversed: boolean; filters: Filters; whose?: string }
 
 // the filters with one value each, as opposed to custom fields
 const FILTER_KEYS = ['folder', 'format', 'tag', 'genre', 'style', 'decade', 'rating'] as const
@@ -215,6 +216,7 @@ export function parseQuery(search: string): LibraryQuery {
   const { sort, reversed } = parseSort(p.get('sort')) ?? savedSort()
   return {
     q: p.get('q') ?? '',
+    exact: p.get('exact') ?? undefined,
     whose: (p.get('whose') ?? savedWhose()) || undefined,
     sort,
     reversed,
@@ -234,6 +236,7 @@ export function parseQuery(search: string): LibraryQuery {
 export function serializeQuery(q: LibraryQuery): string {
   const p = new URLSearchParams()
   if (q.q) p.set('q', q.q)
+  if (q.q && q.exact) p.set('exact', q.exact)
   const saved = savedSort()
   if (q.sort !== saved.sort || q.reversed !== saved.reversed) p.set('sort', sortParam(q.sort, q.reversed))
   if ((q.whose ?? '') !== savedWhose()) p.set('whose', q.whose ?? '')
@@ -306,12 +309,37 @@ export function matchesText(i: LibraryItem, words: string[]): boolean {
 
 export const wordsOf = (q: string) => fold(q).split(/\s+/).filter(Boolean)
 
+// Everyone in a line like "Metro Boomin & Swae Lee, Offset", along with every run of them, since some
+// names have a joiner of their own ("Simon & Garfunkel")
+const JOINER = /\s*[,;/+]\s*|\s+(?:&|and|x|with|vs\.?|feat\.?|ft\.?|featuring|presents)\s+/gi
+export function namesIn(line: string): string[] {
+  const joins = [...line.matchAll(JOINER)]
+  const starts = [0, ...joins.map((m) => m.index + m[0].length)]
+  const ends = [...joins.map((m) => m.index), line.length]
+  return starts.flatMap((from, i) => ends.slice(i).map((to) => line.slice(from, to)))
+}
+
+const bys = new WeakMap<LibraryItem, Set<string>>()
+// Who a record is by, and its label
+export function namesOf(i: LibraryItem): Set<string> {
+  let names = bys.get(i)
+  if (!names) bys.set(i, (names = new Set([...namesIn(i.artist), ...(i.label ? [i.label] : [])])))
+  return names
+}
+
+// Whether the record itself matches a search, leaving out what's on it
+export function matcher({ q, exact }: Pick<LibraryQuery, 'q' | 'exact'>): (i: LibraryItem) => boolean {
+  if (exact) return (i) => namesOf(i).has(q)
+  const words = wordsOf(q)
+  return (i) => matchesText(i, words)
+}
+
 // also: records that match the search some other way, by a song on them, say (see contents.ts)
 export type Also = { has: (instanceId: number) => boolean }
 
 export function filterItems(items: LibraryItem[], q: LibraryQuery, also?: Also): LibraryItem[] {
-  const words = wordsOf(q.q)
-  return items.filter((i) => (matchesText(i, words) || also?.has(i.instanceId)) && passes(i, q.filters))
+  const matches = matcher(q)
+  return items.filter((i) => (matches(i) || also?.has(i.instanceId)) && passes(i, q.filters))
 }
 
 // A record that several people in a household have is shown once: as your copy when you have one, else as
@@ -501,8 +529,8 @@ export function facets(
   money: (n: number) => string = String,
   also?: Also,
 ): Facets {
-  const words = wordsOf(q.q)
-  const base = items.filter((i) => matchesText(i, words) || also?.has(i.instanceId))
+  const matchesQuery = matcher(q)
+  const base = items.filter((i) => matchesQuery(i) || also?.has(i.instanceId))
   const without = (k: FacetKey) => base.filter((i) => passes(i, q.filters, k))
   const folderName = new Map(folders.map((f) => [String(f.id), f.name]))
   const matches = matchFields(fields)

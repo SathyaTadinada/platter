@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest'
 import type { Release } from '../api/discogs/types'
 import { db } from '../db/db'
-import { contentsOf, findInside, rememberContents, staleContents } from './contents'
+import { contentsOf, findInside, findNamed, rememberContents, staleContents } from './contents'
 
 const release = {
   id: 7,
@@ -47,6 +47,20 @@ it('takes the words from one song or person, with the record’s own title and a
   expect(find('album ster')).toBeUndefined()
   expect(find('ann')).toBeUndefined() // not Joanna
   expect(find('various')).toBeUndefined() // the record itself matches that
+})
+
+it('finds someone from a link by their whole name', () => {
+  const c = contentsOf(release)
+  expect(findNamed(c, 'Michael McDonald')).toBe('Starting From Zero · Justice Feat. Michael McDonald')
+  expect(findNamed(c, 'Mike Dean')).toBe('Mike Dean · Producer, Mixed By')
+  expect(findNamed(c, 'Mike')).toBeUndefined()
+})
+
+it('keeps what someone did short, unless a detail was searched for', () => {
+  const roles = ['Producer [Executive]', 'Producer', 'Drums', 'Bass', 'Edited By [Vocal Editing]']
+  const c = contentsOf({ ...release, extraartists: roles.map((role) => ({ name: 'Ana', role })) })
+  expect(findInside(c, 'ana', '')).toBe('Ana · Producer, Drums and 2 more')
+  expect(findInside(c, 'vocal editing', '')).toBe('Ana · Edited By [Vocal Editing]')
 })
 
 beforeEach(async () => {

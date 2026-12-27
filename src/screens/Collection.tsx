@@ -9,7 +9,7 @@ import { PageShown } from '../components/PageArea'
 import { SortPill } from '../components/SortPill'
 import { toast } from '../components/Toaster'
 import { NoRecords } from '../components/NoRecords'
-import { Button, buttonClass, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
+import { ExternalLink, Button, buttonClass, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { isCurrent, useFoundInside, useLibrary } from '../hooks/library'
@@ -43,7 +43,7 @@ import {
 } from '../lib/library'
 import { fieldFor } from '../lib/fields'
 import { rememberTitle, toTop } from '../lib/nav'
-import { discogsCollection, plural } from '../lib/format'
+import { discogsCollection, discogsPage, plural } from '../lib/format'
 import { parseLoan } from '../lib/loans'
 import { formatMoney, parseMoney, valueOf } from '../lib/value'
 import { applyFields, runBulk } from '../lib/bulk'
@@ -105,7 +105,7 @@ export function Collection() {
   // typing updates the URL after a short pause
   useEffect(() => {
     if (text === query.q) return
-    const t = setTimeout(() => setQuery({ ...query, q: text }), 200)
+    const t = setTimeout(() => setQuery({ ...query, q: text, exact: undefined }), 200)
     return () => clearTimeout(t)
   })
 
@@ -173,7 +173,7 @@ export function Collection() {
   }
 
   // records a song or credit on them matched, after the ones matched by their own title, artist, and so on
-  const { found, unread } = useFoundInside(items, query.q)
+  const { found, unread } = useFoundInside(items, query)
   const { filtered, copies } = useMemo(() => {
     const { shown, copies } = oneOfEach(filterItems(items ?? [], query, found))
     const all = sortItems(shown, query.sort, sortCtx, query.reversed)
@@ -431,7 +431,8 @@ export function Collection() {
     </>
   )
 
-  // what's typed, looked for on all of Discogs
+  // what's typed, looked for on all of Discogs, or the page of whoever a record linked to
+  const theirPage = query.exact && discogsPage(query.exact)
   const onDiscogs = `/results?q=${encodeURIComponent(query.q)}`
   const readSoFar = `Songs and credits are still loading for ${plural(unread, 'record')}.`
 
@@ -469,7 +470,7 @@ export function Collection() {
               variant="secondary"
               onClick={() => {
                 setText('')
-                setQuery({ ...query, q: '', filters: { fields: {} } })
+                setQuery({ ...query, q: '', exact: undefined, filters: { fields: {} } })
               }}
             >
               Clear search and filters
@@ -538,9 +539,13 @@ export function Collection() {
         {query.q && (
           <p className="mt-2 text-sm text-stone-500">
             {unread > 0 && <span className="mb-1 block">{readSoFar}</span>}
-            <Link href={onDiscogs} className="font-medium underline underline-offset-2">
-              Search Discogs for “{query.q}”
-            </Link>
+            {theirPage ? (
+              <ExternalLink href={theirPage} className="font-medium">{`${query.q} on Discogs`}</ExternalLink>
+            ) : (
+              <Link href={onDiscogs} className="font-medium underline underline-offset-2">
+                Search Discogs for “{query.q}”
+              </Link>
+            )}
           </p>
         )}
         <footer className="mt-4 text-sm">
