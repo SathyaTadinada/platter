@@ -51,6 +51,11 @@ export function Menu({
   const byPointer = useRef(false)
   const menuItems = () => [...(ref.current?.querySelectorAll<HTMLButtonElement>('[role^=menuitem]:not(:disabled)') ?? [])]
 
+  // in the browser's top layer, where the page's scrolling area can't shift it or a header cover it
+  useLayoutEffect(() => {
+    if (open && short) panel.current?.showPopover?.()
+  }, [open, short])
+
   // a button near the right edge of a phone would open its menu past it
   useLayoutEffect(() => {
     const over = panel.current ? panel.current.getBoundingClientRect().right - (document.documentElement.clientWidth - 8) : 0
@@ -77,11 +82,11 @@ export function Menu({
       const r = trigger.current.getBoundingClientRect()
       const below = innerHeight - r.bottom - 12
       const up = below < 160 && r.top > below
-      const side = align === 'right' ? { right: innerWidth - r.right } : { left: r.left }
+      const side = align === 'right' ? { right: innerWidth - r.right, left: 'auto' } : { left: r.left, right: 'auto' }
       setPlace({
         position: 'fixed',
         ...side,
-        ...(up ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
+        ...(up ? { bottom: innerHeight - r.top + 4, top: 'auto' } : { top: r.bottom + 4, bottom: 'auto' }),
         maxHeight: Math.min(240, up ? r.top - 12 : below),
       })
     }
@@ -133,10 +138,11 @@ export function Menu({
         <div
           ref={panel}
           role="menu"
+          popover={short ? 'manual' : undefined}
           aria-label={label}
           tabIndex={-1}
           style={short ? place : undefined}
-          className={`z-30 min-w-56 overflow-y-auto overscroll-contain ${short ? '' : `absolute top-full mt-1 max-h-[70dvh] ${align === 'right' ? 'right-0' : 'left-0'}`} rounded-xl bg-white py-1 shadow-xl focus:outline-none ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700`}
+          className={`z-30 min-w-56 overflow-y-auto overscroll-contain ${short ? '' : `absolute top-full mt-1 max-h-[70dvh] ${align === 'right' ? 'right-0' : 'left-0'}`} rounded-xl bg-white py-1 text-stone-900 shadow-xl focus:outline-none ring-1 ring-stone-200 dark:text-stone-100 dark:bg-stone-900 dark:ring-stone-700`}
         >
           {items.map((item) => (
             <button

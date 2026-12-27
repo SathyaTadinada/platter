@@ -6,7 +6,7 @@ import { songsOf } from '../lib/contents'
 import { useOthersWith } from '../hooks/library'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
-import { Credits, hasSongCredits, songBy, SongCredits, type Others } from './Credits'
+import { Credits, hasSongCredits, SongBy, SongCredits, type Others } from './Credits'
 import { Identifiers } from './Identifiers'
 import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
@@ -161,7 +161,7 @@ function Tracklist({ release, artist, credits, others }: { release: Release; art
             <span className="w-8 shrink-0 text-stone-500 tabular-nums">{t.position}</span>
             <span className="min-w-0 flex-1">
               {t.title}
-              {songBy(t, artist) && <span className="block text-xs text-stone-500">{songBy(t, artist)}</span>}
+              <SongBy track={t} artist={artist} others={others} />
               {credits && <SongCredits track={t} others={others} />}
             </span>
             {t.duration && <span className="shrink-0 text-stone-500 tabular-nums">{t.duration}</span>}

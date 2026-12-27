@@ -17,7 +17,7 @@ const catnoOf = (catno?: string) => (catno && catno !== 'none' ? catno : undefin
 // ---- building items ----
 
 // Discogs gives each artist a joiner for the next one: "&", "feat.", or plain ","
-function joiner(join?: string): string {
+export function joiner(join?: string): string {
   const j = join?.trim()
   if (!j || j === ',') return ', '
   return /^[,;/]$/.test(j) ? `${j} ` : ` ${j} `

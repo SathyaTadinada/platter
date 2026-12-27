@@ -58,7 +58,7 @@ export type Track = {
   title: string
   duration?: string
   type_?: string
-  artists?: { name: string; anv?: string; join?: string }[]
+  artists?: { id?: number; name: string; anv?: string; join?: string }[]
   extraartists?: Credit[]
   sub_tracks?: Track[] // the parts of a medley or a work
 }
