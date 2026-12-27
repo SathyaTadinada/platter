@@ -368,7 +368,8 @@ export function parseRows(x: unknown): HouseholdRow[] {
   })
 }
 
-// Saves what changed. A row that's the same as before isn't written again, so another device sending
+// Saves what changed, for whoever is in the household or invited to it, so it's there the moment they
+// join. They can't read it before that (see rows), and tidy deletes it if nobody does. A row that's the same as before isn't written again, so another device sending
 // what this one already has costs nothing.
 export async function publish(
   db: DB,
@@ -380,7 +381,13 @@ export async function publish(
   const household = await householdOf(db, me)
   const others =
     household &&
-    (await db.prepare('SELECT 1 AS x FROM household_members WHERE household = ?1 AND account <> ?2').bind(household, me).first())
+    (await db
+      .prepare(
+        `SELECT 1 AS x FROM household_members WHERE household = ?1 AND account <> ?2
+         UNION ALL SELECT 1 FROM household_invites WHERE household = ?1 LIMIT 1`,
+      )
+      .bind(household, me)
+      .first())
   if (!others) throw new SyncError(409, 'Nobody to share with')
   const picture =
     typeof about.picture === 'string' && about.picture.startsWith('https://') && about.picture.length <= 500 ? about.picture : null

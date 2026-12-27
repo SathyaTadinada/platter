@@ -5,8 +5,10 @@ import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
 import type { CloudApi, HouseholdState, Housemate, Sharing } from '../lib/cloud'
+import { andList } from '../lib/format'
 import {
   clearHousehold,
+  hasCompany,
   HOUSEHOLD,
   householdIndex,
   housemateItem,
@@ -30,9 +32,9 @@ const PATH = '/account/household'
 const SHOWN = new Set(['collection', 'plays'])
 const BACKGROUND = new Set(['masters', 'lengths'])
 const EVERY = 60_000 // while the app is on screen, household or not, since an invitation can come any time
-const WATCHING = 15_000 // on the household page, or with an invitation just sent, when someone may be about to join
+const WATCHING = 5000 // on the household page, or with an invitation just sent, when someone may be about to join
 const JUST_SENT = 10 * 60_000
-const ARRIVING = 5000 // just after someone joins, while their records are on the way
+const ARRIVING = 3000 // just after someone joins, while their records are on the way
 const ARRIVES_WITHIN = 2 * 60_000
 
 type HouseholdCtx = {
@@ -82,7 +84,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const again = useRef(async () => {}) // refresh, below
   const send = useCallback(
     async (now: boolean) => {
-      if (!api || ((await getSetting<HouseholdState>(HOUSEHOLD))?.members.length ?? 0) < 2) return true
+      if (!api || !hasCompany(await getSetting<HouseholdState>(HOUSEHOLD))) return true
       // asked for again, since another device may have changed what's shared
       const latest = await api.household()
       const still = () => current.current === api
@@ -119,16 +121,24 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await pullHousehold(api, latest, still)
       await pullStylus(api, latest, still)
       const joined = (s: HouseholdState) => s.members.find((m) => m.you)?.joinedAt
-      if (latest.members.length > 1 && (before.members.length < 2 || joined(before) !== joined(latest))) within(0)
+      if (hasCompany(latest) && (!hasCompany(before) || joined(before) !== joined(latest))) within(0)
+      // not to whoever just joined, who has everyone else to meet
+      const known = new Set(before.members.map((m) => m.username))
+      const came = latest.members.filter((m) => !m.you && !known.has(m.username)).map((m) => m.username)
+      if (came.length && joined(before) !== undefined && joined(before) === joined(latest)) {
+        toast(`${andList(came)} joined your household`, {
+          action: { label: 'View', onClick: () => navigate(came.length > 1 ? PATH : `/?whose=${encodeURIComponent(came[0])}`) },
+        })
+      }
     })
     running.current = next.catch(() => void (checkedAt.current = 0))
     return next
-  }, [api, within])
+  }, [api, within, navigate])
 
   again.current = refresh
 
   const onReturn = useCallback(() => {
-    if (Date.now() - checkedAt.current >= EVERY) refresh().catch(() => {})
+    if (Date.now() - checkedAt.current >= WATCHING) refresh().catch(() => {})
   }, [refresh])
   const nothing = useCallback(() => {}, [])
   useOnReturn(api ? onReturn : undefined, nothing)
@@ -138,6 +148,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [api, within])
 
   const watching = path === PATH || Boolean(state?.sent.some((s) => Date.now() - s.since < JUST_SENT))
+  // straight away on opening the page, not at the next check
+  useEffect(() => {
+    if (path === PATH) onReturn()
+  }, [path, onReturn])
   // worked out again with every answer, so it stops once they're in or it's been long enough
   const arriving = others.length > 0 && state!.members.some((m) => !m.publishedAt && Date.now() - m.joinedAt < ARRIVES_WITHIN)
   useEffect(() => {

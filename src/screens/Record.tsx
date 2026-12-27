@@ -211,17 +211,17 @@ export function Record({ id }: { id: string }) {
           )}
         </Section>
 
-        <Section title="Market">
-          <MarketPrice releaseId={item.releaseId} mediaCondition={mediaField !== undefined ? item.fields[mediaField] : undefined} />
-        </Section>
-
         <YourCopies
           title="Also in your collection"
           items={[...(related?.copies ?? []), ...(related?.pressings ?? [])]}
           releaseId={item.releaseId}
           same="Another copy of this pressing"
         />
-        <HouseholdCopies releaseId={item.releaseId} masterId={item.masterId} />
+        <HouseholdCopies releaseId={item.releaseId} masterId={item.masterId} mine={item} />
+
+        <Section title="Market">
+          <MarketPrice releaseId={item.releaseId} mediaCondition={mediaField !== undefined ? item.fields[mediaField] : undefined} />
+        </Section>
       </RecordLayout>
       {confirmRemove && (
         <ConfirmDialog

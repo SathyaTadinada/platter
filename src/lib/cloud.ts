@@ -137,6 +137,8 @@ async function call<T>(fetchFn: typeof fetch, path: string, body: object, tries 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      // a phone put away mid-request can leave it unanswered for good, with later ones waiting behind it
+      signal: AbortSignal.timeout(path === 'household' ? 15_000 : 60_000),
     })
   } catch {
     throw new CloudError(0, reasonFor(0))

@@ -21,6 +21,10 @@ const PAGE = 200 // the server takes this many rows at a time
 
 export const NOBODY: HouseholdState = { members: [], sent: [], invites: [], sharing: { details: [], hiddenCrates: [] } }
 
+// Whether there's anyone to send records to. Someone who's been invited counts: they can't read any of it
+// until they join, and then it's all there, whether or not this app is open.
+export const hasCompany = (s?: HouseholdState) => Boolean(s?.members.some((m) => m.you) && s.members.length + s.sent.length > 1)
+
 // Whether the account it's for is still signed in. Nothing may be saved after signing out.
 type Still = () => boolean
 
@@ -79,7 +83,7 @@ export async function publishHousehold(
 ): Promise<number> {
   const me = state.members.find((m) => m.you)
   const syncedAt = await getSetting<number>('collectionSyncedAt')
-  if (!me || state.members.length < 2 || !syncedAt) return 0
+  if (!me || !hasCompany(state) || !syncedAt) return 0
 
   const hidden = new Set(state.sharing.hiddenCrates)
   const rows = new Map(
@@ -266,8 +270,12 @@ export function householdNote({ same, pressing }: InHousehold): string | undefin
 }
 
 // Who has a record that's shown once for everyone, unless it's only you
-export function whoHas(yours: boolean, owners: string[]): string | undefined {
-  return owners.length ? andList(yours ? ['You', ...owners] : owners) : undefined
+// short: how it's marked on a cover, by how many have it when you're one of them, or whose it is
+export type WhoHas = { yours: boolean; names: string; short: string }
+export function whoHas(yours: boolean, owners: string[]): WhoHas | undefined {
+  if (!owners.length) return undefined
+  const more = owners.length > 1 ? ` +${owners.length - 1}` : ''
+  return { yours, names: andList(yours ? ['You', ...owners] : owners), short: yours ? String(owners.length + 1) : owners[0] + more }
 }
 
 // Where a record opens: yours on its own page, a housemate's as the release with their copy on it

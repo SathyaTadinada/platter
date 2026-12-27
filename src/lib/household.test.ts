@@ -1,6 +1,7 @@
+import type { Housemate } from './cloud'
 import { expect, it } from 'vitest'
 import type { LibraryItem } from '../db/db'
-import { recordsOf, whoHas } from './household'
+import { hasCompany, NOBODY, recordsOf, whoHas } from './household'
 import { facets, filterItems, oneOfEach, type LibraryQuery } from './library'
 
 it('shows only the records of whoever is picked, even if they have none', () => {
@@ -50,6 +51,13 @@ it('shows a record several people have once, yours first, and counts it once', (
   expect(facets(all, q, [], []).genre).toEqual([expect.objectContaining({ value: 'Jazz', count: 4 })])
   // what only theirs says still finds it
   expect(oneOfEach(filterItems(all, { ...q, q: 'signed' })).shown.map((i) => i.instanceId)).toEqual([11])
-  expect(whoHas(true, ['sam', 'alex'])).toBe('You, sam, and alex')
+  expect(whoHas(true, ['sam', 'alex'])).toEqual({ yours: true, names: 'You, sam, and alex', short: '3' })
+  expect(whoHas(false, ['sam', 'alex'])).toMatchObject({ short: 'sam +1' })
   expect(whoHas(true, [])).toBeUndefined()
+})
+
+it('sends records once someone is invited, without waiting for them to join', () => {
+  const me = { username: 'me', you: true } as Housemate
+  expect(hasCompany({ ...NOBODY, members: [me] })).toBe(false)
+  expect(hasCompany({ ...NOBODY, members: [me], sent: [{ username: 'sam', since: 1 }] })).toBe(true)
 })

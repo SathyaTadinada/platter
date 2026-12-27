@@ -304,7 +304,13 @@ export function Collection() {
         )}
       </div>
       {/* in the header, so what's filtered stays in view while scrolling */}
-      <ActiveFilters filters={query.filters} facets={facets} onChange={setFilters} />
+      <ActiveFilters
+        filters={query.filters}
+        facets={facets}
+        onChange={setFilters}
+        // a crate is always yours, so there's nobody else's to go back to with one picked
+        whose={whose && query.filters.folder === undefined ? { label: whose === me ? 'Mine' : whose, clear: () => showWhose() } : undefined}
+      />
     </div>
   )
 

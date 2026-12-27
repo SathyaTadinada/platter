@@ -1,10 +1,10 @@
-import { Check, Disc3 } from 'lucide-react'
+import { Check, Disc3, House } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
 import { Stars } from '../../components/Stars'
 import type { LibraryItem } from '../../db/db'
 import { Cover } from '../../components/Cover'
-import { recordHref } from '../../lib/household'
+import { recordHref, type WhoHas } from '../../lib/household'
 
 type Selectable = { selected?: boolean; onSelect?: () => void }
 
@@ -48,10 +48,21 @@ type TileProps = {
   found?: string // the song or credit a search matched
   noteDetail?: string
   lentTo?: string
-  owner?: string // who has it, when a household's records are shown together
+  owner?: WhoHas // who has it, when a household's records are shown together
   onPlay?: () => void
   playing?: boolean
 } & Selectable
+
+// A house and how many of you have it, or the name of whose it is
+const Who = ({ yours, names, short }: WhoHas) => (
+  <span title={names} className="inline-flex max-w-full items-center gap-1 align-bottom">
+    {yours && <House size={12} className="shrink-0" aria-hidden />}
+    <span className="truncate" aria-hidden>
+      {short}
+    </span>
+    <span className="sr-only">{names}</span>
+  </span>
+)
 
 // On computers, a play can be logged from the collection without opening the record. It shows
 // on hover (or keyboard focus); phones have the record page and the shuffle picker instead.
@@ -86,7 +97,7 @@ export function GridTile({ item, note, found, lentTo, owner, onPlay, playing, se
           )}
           {(owner || lentTo) && (
             <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
-              {lentTo ? `Lent to ${lentTo}` : owner}
+              {lentTo ? `Lent to ${lentTo}` : <Who {...owner!} />}
             </span>
           )}
         </div>
@@ -129,7 +140,9 @@ export function ListRow({ item, note, found, noteDetail, lentTo, owner, onPlay, 
           {found && <p className="truncate text-xs font-medium">{found}</p>}
           {meta && <p className="truncate text-xs text-stone-500">{meta}</p>}
           {(owner || lentTo) && (
-            <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">{lentTo ? `Lent to ${lentTo}` : owner}</p>
+            <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">
+              {lentTo ? `Lent to ${lentTo}` : <Who {...owner!} />}
+            </p>
           )}
         </div>
         {note ? (

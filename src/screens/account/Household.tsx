@@ -26,7 +26,7 @@ const ownerOnly = (status?: number) =>
   status === 403 ? 'You don’t own the household anymore.' : status === 404 ? 'They aren’t in your household anymore.' : undefined
 
 const detailOf = (m: Housemate) =>
-  m.publishedAt === null ? `Joined ${timeAgo(m.joinedAt)}` : `${plural(m.records, 'record')} · Updated ${timeAgo(m.publishedAt)}`
+  m.publishedAt === null ? 'Joined. Their records are on the way.' : `${plural(m.records, 'record')} · Updated ${timeAgo(m.publishedAt)}`
 
 // The people you live with, whose records show beside yours. Inviting, joining, and leaving, and what
 // they see of your collection.

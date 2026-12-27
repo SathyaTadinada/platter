@@ -39,21 +39,25 @@ describe('joining a household', () => {
     const { members, invites } = await state(db, ben)
     expect(members).toEqual([])
     expect(invites[0]).toMatchObject({ username: 'ana', picture: null })
-    // nothing to share until someone's there, and an invitation can't be used by anyone else
-    await expect(publish(db, ana, [{ key: '1', value: '{}' }])).rejects.toMatchObject({ status: 409 })
+    // sent ahead for whoever's invited, who can't read it yet, and an invitation can't be used by anyone else
+    await publish(db, ana, [{ key: '1', value: '{}' }])
+    await expect(publish(db, ben, [{ key: '1', value: '{}' }])).rejects.toMatchObject({ status: 409 })
     await expect(rows(db, ben, 'ana', 0)).rejects.toMatchObject({ status: 404 })
     await expect(respond(db, cat, invites[0].id, true)).rejects.toMatchObject({ status: 404 })
     await respond(db, ben, invites[0].id, true)
     expect(await names(db, ben)).toEqual(['ana', 'ben'])
     expect((await state(db, ana)).sent).toEqual([])
+    expect((await rows(db, ben, 'ana', 0)).rows).toEqual([{ key: '1', value: '{}' }])
   })
 
   it('leaves nothing behind when the only invitation is declined or taken back', async () => {
     const db = testDB()
     const [ana, ben] = [await person(db, 'ana'), await person(db, 'ben')]
     await invite(db, ana, 'ben')
+    await publish(db, ana, [{ key: '1', value: '{}' }])
     await respond(db, ben, (await state(db, ben)).invites[0].id, false)
     expect(await left(db, 'household_members')).toBe(0)
+    expect(await left(db, 'household_rows')).toBe(0)
     await invite(db, ana, 'ben')
     await cancelInvite(db, ana, 'ben')
     expect((await state(db, ben)).invites).toEqual([])

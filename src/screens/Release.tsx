@@ -1,9 +1,10 @@
-import { Check, Heart, House, Plus } from 'lucide-react'
+import { Check, Copy, Heart, House, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
 import { getOwnedInstances, getRelease } from '../api/discogs/endpoints'
 import { AddForm, type Added } from '../components/AddForm'
 import { HouseholdCopies } from '../components/HouseholdCopies'
+import { HousemateCopy } from '../components/HousemateCopy'
 import { MarketPrice } from '../components/MarketPrice'
 import { PlayButton } from '../components/PlayButton'
 import { RecordLayout, YourCopies } from '../components/RecordLayout'
@@ -44,6 +45,7 @@ export function Release({ id }: { id: string }) {
     [home, copyId],
   )
   const [adding, setAdding] = useState(false)
+  const [copying, setCopying] = useState(false)
 
   const r = release.data
   const own = useKept(
@@ -61,6 +63,9 @@ export function Release({ id }: { id: string }) {
   // the local index might be a few hours old; check this one live too
   const live = useAsync(() => getOwnedInstances(client, username, releaseId).catch(() => null), [releaseId], `live ${releaseId}`)
   const copyCount = Math.max(own?.copies.length ?? 0, live.data?.releases.length ?? 0)
+
+  // yours to copy their details onto, when it's clear which
+  const mine = own?.copies.length === 1 ? own.copies[0] : undefined
 
   async function toggleWant() {
     if (!r) return
@@ -156,17 +161,28 @@ export function Release({ id }: { id: string }) {
                 {theirs && (
                   <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
                     <House size={16} aria-hidden />
-                    {theirs.owner} has this
+                    {copyCount ? `You and ${theirs.owner} have this` : `${theirs.owner} has this`}
                   </p>
                 )}
-                {copyCount > 0 && (
+                {copyCount > 0 && !theirs && (
                   <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
                     <Check size={16} aria-hidden />
                     {copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}
                   </p>
                 )}
                 {/* there when wanted, beside the record, rather than a form in the way of their copy */}
-                {someones && r && (
+                {theirs && mine && shared && (
+                  <button
+                    type="button"
+                    onClick={() => setCopying(true)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-900/5 px-3 py-1.5 text-sm font-medium hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15"
+                  >
+                    <Copy size={16} aria-hidden />
+                    Copy details to mine
+                  </button>
+                )}
+                {/* one you both have isn't there to be added again */}
+                {someones && r && !(theirs && copyCount) && (
                   <button
                     type="button"
                     onClick={() => setAdding(true)}
@@ -203,6 +219,9 @@ export function Release({ id }: { id: string }) {
           <Section title={copyCount ? 'Add another copy' : 'Add to your collection'}>
             <AddForm release={r} onAdded={added} />
           </Section>
+        )}
+        {copying && theirs && mine && (
+          <HousemateCopy owner={theirs.owner!} copyId={theirs.instanceId} mine={mine} onClose={() => setCopying(false)} />
         )}
         {adding && r && (
           <AddForm
