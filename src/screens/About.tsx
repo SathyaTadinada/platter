@@ -24,12 +24,12 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <KeyRound size={20} />,
     title: 'Log in with Discogs',
-    text: 'Your Discogs sign-in is saved only in this browser, and Platter talks to Discogs directly. If you log in with Discogs, Platter’s server signs each request without storing your key or seeing the response. With a Platter account, it also checks who you are once on each new device.',
+    text: 'Your Discogs sign-in is saved in this browser, and Platter talks to Discogs directly. If you log in with Discogs, Platter’s server signs each request without storing your key or seeing the response. With a Platter account, it also checks who you are once on each new device.',
   },
   {
     icon: <Cloud size={20} />,
     title: 'Platter account',
-    text: 'An account stores your plays, value history, covers, batch, settings, and scrobbling connections on Platter’s server so they sync between devices. It also lets you share a profile, and your records and stylus hours with your household. To get back in, log in with Discogs.',
+    text: 'An account stores your plays, value history, covers, batch, settings, and scrobbling connections on Platter’s server so they sync between devices. It also lets you share a profile, and your records and stylus hours with your household. To get back in, log in with Discogs, or use a password that keeps your Discogs sign-in, encrypted so only the password opens it.',
   },
   {
     icon: <Plug size={20} />,

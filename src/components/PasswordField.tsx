@@ -53,10 +53,12 @@ export function PasswordInput({
 }
 
 const MIN_PASSWORD = 8
+// for one that opens the Discogs sign-in too
+export const MIN_ALONE = 12
 
 // 0 too short, 1 weak, 2 good, 3 strong: length counts most, mixing kinds of characters helps
-function strength(pw: string): 0 | 1 | 2 | 3 {
-  if (pw.length < MIN_PASSWORD) return 0
+function strength(pw: string, min: number): 0 | 1 | 2 | 3 {
+  if (pw.length < min) return 0
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z\d]/].filter((r) => r.test(pw)).length
   const score = (pw.length >= 12 ? 1 : 0) + (pw.length >= 16 ? 1 : 0) + (kinds >= 3 ? 1 : 0)
   return score >= 2 ? 3 : score === 1 ? 2 : 1
@@ -76,14 +78,16 @@ export function NewPassword({
   confirm,
   onConfirmChange,
   label = 'Password',
+  min = MIN_PASSWORD,
 }: {
   value: string
   onChange: (v: string) => void
   confirm: string
   onConfirmChange: (v: string) => void
   label?: string
+  min?: number
 }) {
-  const level = strength(value)
+  const level = strength(value, min)
   const mismatch = confirm.length > 0 && confirm !== value
   return (
     <div className="space-y-3">
@@ -96,7 +100,7 @@ export function NewPassword({
             ))}
           </div>
           <span className="shrink-0 text-right text-xs whitespace-nowrap text-stone-500">
-            {level ? LEVELS[level].label : `At least ${MIN_PASSWORD} characters`}
+            {level ? LEVELS[level].label : `At least ${min} characters`}
           </span>
         </div>
       </div>
@@ -106,4 +110,4 @@ export function NewPassword({
   )
 }
 
-export const newPasswordReady = (value: string, confirm: string) => value.length >= MIN_PASSWORD && value === confirm
+export const newPasswordReady = (value: string, confirm: string, min = MIN_PASSWORD) => value.length >= min && value === confirm

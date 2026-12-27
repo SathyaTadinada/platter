@@ -21,6 +21,7 @@ import {
   forgetAccount,
   joinWithCode,
   leave as leaveSync,
+  refreshLogin,
   setWhatSyncs,
   signIn as signInSync,
   signInWithDiscogs,
@@ -74,7 +75,8 @@ export type CloudCtx = {
   signIn: (password: string) => Promise<void>
   join: (code: string) => Promise<void>
   pair: () => Promise<{ code: string; expiresAt: number }>
-  changePassword: (password: string) => Promise<void>
+  // alone: it gets a new device in by itself, by keeping the Discogs sign-in locked with it
+  changePassword: (password: string, alone: boolean) => Promise<void>
   setOff: (off: Category[]) => Promise<void>
   leave: () => Promise<void>
   forget: () => Promise<void>
@@ -236,6 +238,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     })()
   }, [api, session])
 
+  useEffect(() => {
+    if (api && session) refreshLogin(api, loginOf(session)).catch(() => {})
+  }, [api, session])
+
   const anonymous = useMemo(() => cloudEntry(), [])
   const demoValue = useDemoCloud()
   const value: CloudCtx = {
@@ -271,8 +277,8 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       if (!api) throw new Error('Not syncing')
       return api.pair()
     },
-    changePassword: async (password) => {
-      if (api) await savePassword(api, username, password)
+    changePassword: async (password, alone) => {
+      if (api) await savePassword(api, username, password, alone ? loginOf(session!) : undefined)
     },
     setOff: async (next) => {
       if (api) await setWhatSyncs(api, next)

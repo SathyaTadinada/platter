@@ -64,6 +64,7 @@ import {
   signInOptions,
   signInWithPasskey,
 } from './passkeys'
+import { replaceLogin, setPassword, signIn } from './password'
 import {
   deviceAccount,
   forget,
@@ -79,9 +80,7 @@ import {
   pull,
   push,
   setOff,
-  setPassword,
   sha256,
-  signIn,
   SyncError,
   usePairing,
   type DB,
@@ -242,6 +241,7 @@ const SYNC_ACTIONS = [
   'pair',
   'password',
   'password-remove',
+  'login-replace',
   'leave',
   'forget',
   'devices',
@@ -312,6 +312,7 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
     await work
     return ok({ ok: true })
   }
+  const syncEnv = { DB: db, SYNC_KEY: env.SYNC_KEY }
   const rp = () => relyingParty(req.headers.get('Origin'), env.SITE)
 
   // Asks Discogs, through Browser Run, whose login this is. Browser time is scarce on the free plan,
@@ -372,7 +373,7 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
           const name = parseName(input.name)
           const discogsId = input.discogsId === undefined ? undefined : parseDiscogsId(input.discogsId)
           if (!(await allowed(env.LOGIN_LIMITER, discogsId ? `discogs:${discogsId}` : `name:${name}`))) return tooMany()
-          return ok(await signIn(db, { name, discogsId }, parseProof(input.proof), Date.now(), about))
+          return ok(await signIn(syncEnv, { name, discogsId, alone: input.alone === true }, parseProof(input.proof), Date.now(), about))
         }
         case 'passkey-signin-options':
           return ok(await signInOptions(db, rp(), parseDiscogsId(input.discogsId)))
@@ -388,7 +389,6 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       return tooMany()
     }
     const account = await deviceAccount(db, input.device)
-    const syncEnv = { DB: db, SYNC_KEY: env.SYNC_KEY }
     if (action.startsWith('admin-')) await requireAdmin(db, account)
     switch (action) {
       case 'pull': {
@@ -411,9 +411,11 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'pair':
         return ok(await newPairing(db, account))
       case 'password':
-        return await done(setPassword(db, account, parseProof(input.proof)))
+        return await done(setPassword(syncEnv, account, parseProof(input.proof), input.login))
       case 'password-remove':
         return await done(removePassword(db, account))
+      case 'login-replace':
+        return await done(replaceLogin(syncEnv, account, input.id, input.login))
       case 'leave':
         return await done(leave(db, input.device))
       case 'forget':

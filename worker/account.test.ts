@@ -16,7 +16,8 @@ import {
   signInWithPasskey,
   CHALLENGE_TTL,
 } from './passkeys'
-import { deviceAccount, forget, setPassword, sha256, signIn } from './sync'
+import { setPassword, signIn } from './password'
+import { deviceAccount, forget, sha256 } from './sync'
 
 const ME = { id: 42, username: 'Tadinada' }
 const YOU = { id: 7, username: 'someone' }
@@ -110,7 +111,7 @@ describe('the Platter account', () => {
     await expect(link(db, 'old', YOU)).rejects.toMatchObject({ status: 409 })
     // now found by Discogs login, and the password goes by Discogs ID
     expect(await deviceAccount(db, (await discogsSignIn(db, ME, false)).device!)).toBe('old')
-    expect(await deviceAccount(db, (await signIn(db, { discogsId: 42, name: 'tadinada' }, 'p'.repeat(64))).device)).toBe('old')
+    expect(await deviceAccount(db, (await signIn({ DB: db }, { discogsId: 42, name: 'tadinada' }, 'p'.repeat(64))).device)).toBe('old')
 
     await db.prepare("INSERT INTO accounts (id, name, proof, created_at) VALUES ('old2', 'tadinada', 'x', 0)").run()
     await expect(link(db, 'old2', ME)).rejects.toMatchObject({ status: 409 })
@@ -121,7 +122,7 @@ describe('the Platter account', () => {
     await db.prepare("INSERT INTO accounts (id, name, proof, created_at) VALUES ('old', 'tadinada', 'x', 0)").run()
     await expect(removePassword(db, 'old')).rejects.toMatchObject({ status: 409 })
     const { id } = await account(db)
-    await setPassword(db, id, 'a'.repeat(64))
+    await setPassword({ DB: db }, id, 'a'.repeat(64))
     await removePassword(db, id)
     expect((await accountById(db, id))?.password).toBe(false)
   })
@@ -262,7 +263,7 @@ describe('admin', () => {
     const me = await admin(db)
     await requireAdmin(db, me.id)
     const you = await account(db, YOU)
-    await setPassword(db, you.id, 'b'.repeat(64))
+    await setPassword({ DB: db }, you.id, 'b'.repeat(64))
 
     expect((await members(db)).map((m) => [m.name, m.admin, m.devices, m.password])).toEqual([
       ['tadinada', true, 1, false],
@@ -280,7 +281,7 @@ describe('admin', () => {
 
     // without Discogs there'd be no way back in
     await db.prepare('UPDATE accounts SET discogs_id = NULL WHERE id = ?1').bind(you.id).run()
-    await setPassword(db, you.id, 'b'.repeat(64))
+    await setPassword({ DB: db }, you.id, 'b'.repeat(64))
     await expect(clearWaysIn(db, you.id)).rejects.toMatchObject({ status: 409 })
     expect((await members(db)).find((m) => m.id === you.id)).toMatchObject({ password: true, devices: 1 })
 

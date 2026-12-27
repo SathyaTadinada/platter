@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
+import { PasswordSignIn } from '../components/PasswordSignIn'
 import { Button, Card, ExternalLink, Notice } from '../components/ui'
 import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
@@ -9,15 +10,14 @@ import { signInWithToken, tokenProblem } from '../lib/signIn'
 
 export function Welcome({ error }: { error?: string }) {
   const logo = useLogoSpin()
-  const [useToken, setUseToken] = useState(false)
-  // Back from the token form puts focus on the link that opened it
-  const tokenLink = useRef<HTMLButtonElement>(null)
-  const back = useRef(false)
+  const [form, setForm] = useState<'token' | 'password' | null>(null)
+  // Back from a form puts focus on the button that opened it
+  const buttons = useRef<HTMLDivElement>(null)
+  const last = useRef(form)
   useEffect(() => {
-    if (useToken || !back.current) return
-    back.current = false
-    tokenLink.current?.focus()
-  }, [useToken])
+    if (!form && last.current) buttons.current?.querySelector<HTMLElement>(`[data-form="${last.current}"]`)?.focus()
+    last.current = form
+  }, [form])
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<string | null>(null)
   // after signing out, the tab would otherwise keep the last page's name
@@ -53,25 +53,33 @@ export function Welcome({ error }: { error?: string }) {
           <p className="mt-2 text-stone-500">Scan your records into Discogs.</p>
           <p className="mt-4 text-sm text-stone-500">See what they’re worth, log what you play, and share your collection.</p>
 
-          <div className="mt-10 w-full space-y-3 text-left">
+          <div ref={buttons} className="mt-10 w-full space-y-3 text-left">
             {(startError ?? error) && <Notice tone="error">{startError ?? error}</Notice>}
-            {useToken ? (
-              <TokenForm
-                onCancel={() => {
-                  back.current = true
-                  setUseToken(false)
-                }}
-              />
+            {form === 'token' ? (
+              <TokenForm onCancel={() => setForm(null)} />
+            ) : form === 'password' ? (
+              <PasswordSignIn onCancel={() => setForm(null)} />
             ) : (
               <>
                 <Button className="w-full" onClick={logIn} disabled={starting}>
                   {starting ? 'Opening Discogs…' : 'Log in with Discogs'}
                 </Button>
+                {__ACCOUNTS__ && (
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    data-form="password"
+                    onClick={() => setForm('password')}
+                    disabled={starting}
+                  >
+                    Use your Platter password
+                  </Button>
+                )}
                 <p className="flex items-center justify-center gap-2 py-1 text-sm text-stone-500">
                   <button
-                    ref={tokenLink}
                     type="button"
-                    onClick={() => setUseToken(true)}
+                    data-form="token"
+                    onClick={() => setForm('token')}
                     className="py-1 hover:text-stone-700 dark:hover:text-stone-300"
                   >
                     Use a personal access token

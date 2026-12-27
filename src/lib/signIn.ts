@@ -2,6 +2,8 @@ import { DiscogsClient, DiscogsError } from '../api/discogs/client'
 import { getIdentity } from '../api/discogs/endpoints'
 import { loadSession, oauthAuth, saveSession, tokenAuth, wipeLocalData } from '../auth/auth'
 import { db, type Session } from '../db/db'
+import { cloudApi, cloudEntry, enter, proofFor } from './cloud'
+import { holdKey, openLogin } from './keptLogin'
 
 const pending = { username: '', id: 0 }
 
@@ -26,6 +28,37 @@ export const tokenProblem = (e: unknown) =>
 export async function signInWithOAuth(token: string, secret: string): Promise<Session> {
   const me = await getIdentity(new DiscogsClient(oauthAuth(token, secret, pending)))
   return save({ kind: 'oauth', token, secret, username: me.username, userId: me.id })
+}
+
+// With a Platter password and nothing else. The account keeps its Discogs sign-in, locked so only the password
+// opens it, and this device ends up in both.
+export async function signInWithPassword(username: string, password: string): Promise<Session> {
+  const name = username.trim().toLowerCase()
+  const { device, discogsId, login: kept } = await cloudEntry().signInAlone(name, await proofFor(name, password))
+  try {
+    const { login, key } = await openLogin(name, password, kept)
+    const { token, tokenSecret } = login
+    const me = await getIdentity(
+      new DiscogsClient(tokenSecret === undefined ? tokenAuth(token, pending) : oauthAuth(token, tokenSecret, pending)),
+    )
+    if (me.id !== discogsId) throw new Error('That sign-in is for another Discogs account.')
+    const session = await save({
+      ...(tokenSecret === undefined ? { kind: 'token', token } : { kind: 'oauth', token, secret: tokenSecret }),
+      username: me.username,
+      userId: me.id,
+    })
+    await enter(me.username, device)
+    await holdKey(kept.id, key, login)
+    return session
+  } catch (e) {
+    // it isn't getting in, so it shouldn't show up as a device
+    await cloudApi(device)
+      .leave()
+      .catch(() => {})
+    if (e instanceof DiscogsError && e.status === 401)
+      throw new Error('Discogs doesn’t accept your saved sign-in anymore. Log in with Discogs.', { cause: e })
+    throw e
+  }
 }
 
 // After Discogs turns down a request for your own data, whether the sign-in still works.

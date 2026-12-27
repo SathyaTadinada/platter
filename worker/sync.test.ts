@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
 import { discogsSignIn } from './account'
+import { setPassword, signIn } from './password'
 import {
   deviceAccount,
   forget,
@@ -12,9 +13,7 @@ import {
   push,
   seal,
   setOff,
-  setPassword,
   sha256,
-  signIn,
   SyncError,
   unseal,
   usePairing,
@@ -59,28 +58,28 @@ async function oldAccount(db: ReturnType<typeof testDB>, name: string, pw: strin
 
 describe('getting in', () => {
   it('turns away a wrong password, and never makes an account from one', async () => {
-    const { db } = setup()
+    const { db, env } = setup()
     const { id } = await account(db, 'tadinada', 42)
-    await setPassword(db, id, PW)
-    await expect(signIn(db, { discogsId: 42, name: 'tadinada' }, OTHER)).rejects.toMatchObject({ status: 401 })
-    await expect(signIn(db, { discogsId: 7, name: 'someone' }, PW)).rejects.toMatchObject({ status: 401 })
+    await setPassword(env, id, PW)
+    await expect(signIn(env, { discogsId: 42, name: 'tadinada' }, OTHER)).rejects.toMatchObject({ status: 401 })
+    await expect(signIn(env, { discogsId: 7, name: 'someone' }, PW)).rejects.toMatchObject({ status: 401 })
   })
 
   it("keeps letting the password into an account that hasn't met its Discogs user yet", async () => {
-    const { db } = setup()
+    const { db, env } = setup()
     const squatter = await oldAccount(db, 'tadinada', OTHER)
     const mine = await oldAccount(db, 'tadinada', PW)
-    expect(await deviceAccount(db, (await signIn(db, { discogsId: 42, name: 'tadinada' }, PW)).device)).toBe(mine)
-    expect(await deviceAccount(db, (await signIn(db, { name: 'tadinada' }, OTHER)).device)).toBe(squatter)
+    expect(await deviceAccount(db, (await signIn(env, { discogsId: 42, name: 'tadinada' }, PW)).device)).toBe(mine)
+    expect(await deviceAccount(db, (await signIn(env, { name: 'tadinada' }, OTHER)).device)).toBe(squatter)
   })
 
   it('lets any signed-in device change the password', async () => {
-    const { db } = setup()
+    const { db, env } = setup()
     const { id } = await account(db, 'tadinada', 42)
-    await setPassword(db, id, PW)
-    await setPassword(db, id, OTHER)
-    await expect(signIn(db, { discogsId: 42, name: 'tadinada' }, PW)).rejects.toMatchObject({ status: 401 })
-    expect(await deviceAccount(db, (await signIn(db, { discogsId: 42, name: 'tadinada' }, OTHER)).device)).toBe(id)
+    await setPassword(env, id, PW)
+    await setPassword(env, id, OTHER)
+    await expect(signIn(env, { discogsId: 42, name: 'tadinada' }, PW)).rejects.toMatchObject({ status: 401 })
+    expect(await deviceAccount(db, (await signIn(env, { discogsId: 42, name: 'tadinada' }, OTHER)).device)).toBe(id)
   })
 
   it('forgets a device that leaves', async () => {

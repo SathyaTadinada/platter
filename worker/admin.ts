@@ -112,7 +112,7 @@ export async function clearWaysIn(db: DB, member: unknown) {
   const id = parseMember(member)
   if (!(await accountById(db, id))?.discogsId) throw new SyncError(409, 'This account has no other way in')
   await db.batch([
-    db.prepare('UPDATE accounts SET proof = NULL WHERE id = ?1').bind(id),
+    db.prepare('UPDATE accounts SET proof = NULL, kept_login = NULL WHERE id = ?1').bind(id),
     db.prepare('DELETE FROM passkeys WHERE account = ?1').bind(id),
     db.prepare('DELETE FROM pairings WHERE account = ?1').bind(id),
     db.prepare('DELETE FROM devices WHERE account = ?1').bind(id),

@@ -207,7 +207,14 @@ function SignedIn() {
             </div>
           </Sheet>
         )}
-        {changing && <ChangePassword first={account?.password === false} onClose={() => setChanging(false)} onSaved={reload} />}
+        {changing && (
+          <ChangePassword
+            first={account?.password === false}
+            alone={Boolean(account?.alone)}
+            onClose={() => setChanging(false)}
+            onSaved={reload}
+          />
+        )}
         {editing && (
           <EditPasskey
             passkey={editing}

@@ -10,6 +10,7 @@ export type Account = {
   name: string
   discogsId: number | null
   password: boolean
+  alone: boolean // the password gets a new device in without a Discogs login
   passkeys: number
   admin: boolean
   badges: string[]
@@ -20,13 +21,14 @@ type AccountRow = {
   name: string
   discogs_id: number | null
   proof: string | null
+  alone: number
   admin: number
   badges: string
   passkeys: number
 }
 
 const SELECT =
-  'SELECT a.id, a.name, a.discogs_id, a.proof, a.admin, a.badges, (SELECT COUNT(*) FROM passkeys p WHERE p.account = a.id) AS passkeys FROM accounts a'
+  'SELECT a.id, a.name, a.discogs_id, a.proof, a.kept_login IS NOT NULL AS alone, a.admin, a.badges, (SELECT COUNT(*) FROM passkeys p WHERE p.account = a.id) AS passkeys FROM accounts a'
 
 function account(r: AccountRow): Account {
   let badges: string[] = []
@@ -36,7 +38,16 @@ function account(r: AccountRow): Account {
   } catch {
     // none
   }
-  return { id: r.id, name: r.name, discogsId: r.discogs_id, password: r.proof !== null, passkeys: r.passkeys, admin: r.admin === 1, badges }
+  return {
+    id: r.id,
+    name: r.name,
+    discogsId: r.discogs_id,
+    password: r.proof !== null,
+    alone: r.alone === 1,
+    passkeys: r.passkeys,
+    admin: r.admin === 1,
+    badges,
+  }
 }
 
 export function parseDiscogsId(x: unknown): number {
@@ -98,7 +109,10 @@ export async function link(db: DB, accountId: string, who: Identity): Promise<vo
 
 // Only once the account has its Discogs user, which is then always a way back in
 export async function removePassword(db: DB, accountId: string) {
-  const r = await db.prepare('UPDATE accounts SET proof = NULL WHERE id = ?1 AND discogs_id IS NOT NULL').bind(accountId).run()
+  const r = await db
+    .prepare('UPDATE accounts SET proof = NULL, kept_login = NULL WHERE id = ?1 AND discogs_id IS NOT NULL')
+    .bind(accountId)
+    .run()
   if (!r.meta.changes) throw new SyncError(409, 'Log in with Discogs here first')
 }
 

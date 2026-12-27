@@ -39,7 +39,7 @@ Without a Platter account, everything stays in your browser and the app calls `a
 
 The account lives in a Cloudflare D1 database:
 
-- **Sign-in:** your Discogs username and user ID, a hash of your password's proof (the password is stretched in the browser and never sent), passkeys' public keys, and each device's name, type, and when it was last seen. Device keys and pairing codes are stored as hashes.
+- **Sign-in:** your Discogs username and user ID, a hash of your password's proof (the password is stretched in the browser and never sent), passkeys' public keys, and each device's name, type, and when it was last seen. If you turn on "Sign in without Discogs" with a password, also your Discogs sign-in, encrypted in the browser with a key only the password gives, so the server can't read it. Device keys and pairing codes are stored as hashes.
 - **Synced data:** plays, value history, covers you picked, the Batch queue, settings, and album years, record lengths, and barcodes. ListenBrainz and Last.fm sign-ins are encrypted. Switching a category off deletes it from the server.
 - **Profile:** private until you change it. It holds what you choose to show (collection, wantlist, stats, bio, setup, links, location, pronouns), plus who you follow and block. Ratings and other fields of your copies only show if you pick them.
 - **Household:** off until you invite someone or join. The others in it see your records, except crates you hide, and only the details of your copies you pick. They go to the server when you invite someone, who can only see them after joining. Leaving, or taking the invitation back, deletes them, and an invitation nobody answers ends after 14 days.
@@ -48,7 +48,7 @@ To confirm a new account or device belongs to your Discogs account, the Worker a
 
 Deleting your account removes all of it. Cloudflare keeps point-in-time restores of the database for 7 days on the free plan (30 on paid), so deleted data is gone for good after that.
 
-Whoever runs a copy can read its database (apart from the encrypted sign-ins). In the app, admins see each member's name, sign-in methods, devices, and last visit, and can hide a profile, reset someone's sign-in, or delete an account.
+Whoever runs a copy can read its database (apart from the encrypted sign-ins, and only the password opens a kept Discogs one). In the app, admins see each member's name, sign-in methods, devices, and last visit, and can hide a profile, reset someone's sign-in, or delete an account.
 
 ### Other services
 
@@ -90,7 +90,7 @@ Sync between devices, profiles, following, and households, for you and anyone us
 
 1. `npx wrangler d1 create platter`, and put the `database_id` it prints in `wrangler.jsonc`.
 2. `npx wrangler d1 migrations apply platter --remote`, and again after updates that add migrations.
-3. `openssl rand -base64 32 | npx wrangler secret put SYNC_KEY`. It encrypts secrets kept on the server, like ListenBrainz and Last.fm sign-ins, so don't change it later.
+3. `openssl rand -base64 32 | npx wrangler secret put SYNC_KEY`. It encrypts secrets kept on the server, like ListenBrainz and Last.fm sign-ins, and protects passwords, so don't change it later.
 4. `npm run deploy`
 
 Discogs turns away requests from Cloudflare's servers, so accounts check Discogs logins through [Browser Run](https://developers.cloudflare.com/browser-rendering/). The free plan's 10 minutes a day is plenty for a small group. To make yourself an admin, sign in once, then run `npx wrangler d1 execute platter --remote --command "UPDATE accounts SET admin = 1 WHERE name = '<your Discogs username in lowercase>'"`.

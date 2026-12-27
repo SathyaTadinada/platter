@@ -99,32 +99,6 @@ export async function nameExists(db: DB, name: string): Promise<boolean> {
   return Boolean(await db.prepare('SELECT 1 AS x FROM accounts WHERE name = ?1 LIMIT 1').bind(name).first())
 }
 
-// Lets a browser in with a password. Accounts are found by Discogs user ID; one that hasn't been
-// tied to its Discogs user yet (made before the server could confirm them) by name. A password
-// never makes an account.
-export async function signIn(
-  db: DB,
-  who: { discogsId?: number; name: string },
-  proof: string,
-  now = Date.now(),
-  about: About = UNSAID,
-): Promise<{ device: string }> {
-  const proofHash = await sha256(proof)
-  const found =
-    (who.discogsId !== undefined
-      ? await db
-          .prepare('SELECT id FROM accounts WHERE discogs_id = ?1 AND proof = ?2')
-          .bind(who.discogsId, proofHash)
-          .first<{ id: string }>()
-      : null) ??
-    (await db
-      .prepare('SELECT id FROM accounts WHERE name = ?1 AND proof = ?2 AND discogs_id IS NULL')
-      .bind(who.name, proofHash)
-      .first<{ id: string }>())
-  if (!found) throw new SyncError(401, 'Wrong password')
-  return { device: await newDevice(db, found.id, now, about) }
-}
-
 const SEEN_EVERY = 60 * 60 * 1000
 
 export async function deviceAccount(db: DB, device: unknown, now = Date.now()): Promise<string> {
@@ -147,13 +121,6 @@ export async function nameDevice(db: DB, device: string, about: About) {
   await db
     .prepare('UPDATE devices SET name = COALESCE(name, ?2), kind = COALESCE(kind, ?3) WHERE token = ?1 AND (name IS NULL OR kind IS NULL)')
     .bind(await sha256(device), about.name, about.kind)
-    .run()
-}
-
-export async function setPassword(db: DB, account: string, proof: string) {
-  await db
-    .prepare('UPDATE accounts SET proof = ?2 WHERE id = ?1')
-    .bind(account, await sha256(proof))
     .run()
 }
 
@@ -251,7 +218,7 @@ export async function setOff(db: DB, account: string, off: unknown): Promise<Cat
 // ---- secrets ----
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
-const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
 async function aesKey(env: SyncEnv): Promise<CryptoKey> {
   if (!env.SYNC_KEY) throw new SyncError(500, 'Sync key missing')

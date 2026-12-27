@@ -65,6 +65,10 @@ export function Privacy() {
                   'Ways to sign in',
                   'your passkeys’ public keys, and a scrambled form of your password if you set one. The password itself is never sent.',
                 ],
+                [
+                  'Your Discogs sign-in',
+                  'only if you set a password with “Sign in without Discogs” on. It’s encrypted in your browser first, and only your password opens it, so Platter can’t read it. Turning that off or changing the password deletes the old copy.',
+                ],
                 ['Your devices', 'each one’s name, type, and when it was last used.'],
                 [
                   'What you sync',
@@ -82,8 +86,8 @@ export function Privacy() {
               ]}
             />
             <p>
-              When you create an account or add a device, the server uses your Discogs sign-in once to check who you are. It doesn’t keep
-              the sign-in.
+              When you create an account or add a device, the server uses your Discogs sign-in once to check who you are, and doesn’t keep
+              it.
             </p>
           </Part>
 
@@ -102,7 +106,7 @@ export function Privacy() {
                 ['Other people', 'only what you show on your profile or share with your household.'],
                 [
                   'Whoever runs Platter',
-                  'can read what’s on the server, but only does to keep it working or to help you. Scrobbling connections are encrypted in the database. Platter’s admins can see your username, ways to sign in, devices, and last visit.',
+                  'can read what’s on the server, apart from a Discogs sign-in kept with your password, but only does to keep it working or to help you. Scrobbling connections are encrypted in the database. Platter’s admins can see your username, ways to sign in, devices, and last visit.',
                 ],
                 [
                   'Cloudflare',

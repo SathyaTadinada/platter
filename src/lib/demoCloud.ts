@@ -55,6 +55,7 @@ export function demoCloudApi(): CloudApi {
     { id: 'demo', name: 'Safari on iPhone', createdAt: now - 90 * 86_400_000, lastUsedAt: now - 30 * 86_400_000 },
   ]
   let password = false
+  let passwordAlone = false
   let sections: Sections = { collection: 'public', wantlist: 'off', stats: 'off', year: 'off' }
   let who: Who = 'public'
   let details: string[] = []
@@ -93,11 +94,13 @@ export function demoCloudApi(): CloudApi {
     pull: async () => ({ rows: [], seq: 0, more: false, off: [] }),
     push: async () => ({ seq: 0, seqs: [] }),
     pair: async () => ({ code: 'ABC-DEF', expiresAt: Date.now() + 600_000 }),
-    password: async () => {
+    password: async (_proof, login) => {
       await pause()
       password = true
+      passwordAlone = Boolean(login)
       return {}
     },
+    replaceLogin: nothing,
     setOff: async (off) => ({ off }),
     leave: nothing,
     forget: nothing,
@@ -105,6 +108,7 @@ export function demoCloudApi(): CloudApi {
       name: 'demo',
       discogsId: 1,
       password,
+      alone: passwordAlone,
       passkeys: passkeys.length,
       admin: false,
       badges: [],

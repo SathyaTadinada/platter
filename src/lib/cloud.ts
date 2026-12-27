@@ -6,6 +6,7 @@ import type { Login } from '../../worker/confirm'
 import type { Person } from '../../worker/follow'
 import type { HouseholdRow, HouseholdState, HouseholdStylus, Sharing, StylusDays, StylusSet } from '../../worker/household'
 import type { PasskeyInfo } from '../../worker/passkeys'
+import type { KeptLogin } from '../../worker/password'
 import type { About, Found, ProfileHead, ProfileRow, Sections, Section, Who } from '../../worker/profile'
 import { quiet, setCapture, SPECS, SYNCED_SETTINGS, type Kind } from '../db/capture'
 import { db, getSetting, setSetting, type OutboxEntry, type QueueItem } from '../db/db'
@@ -21,6 +22,7 @@ import {
 import { applyAccent } from './accent'
 import { showChoice } from './covers'
 import { deviceKind, deviceName } from './deviceName'
+import { dropKey, holdKey, keepLogin, newerLogin, stretch } from './keptLogin'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
 import { applyTheme } from './theme'
@@ -68,6 +70,7 @@ function reasonFor(status: number) {
   if (status === 401) return 'This device isn’t signed in anymore.'
   if (status === 403) return 'Log in to Discogs again on this device first.'
   if (status === 404) return 'That isn’t there anymore.'
+  if (status === 423) return 'Too many wrong passwords today. Log in with Discogs instead.'
   if (status === 410) return 'That took too long. Try again.'
   if (status === 429) return 'Too many tries. Wait a minute and try again.'
   if (status === 503) return 'Can’t check with Discogs right now. Try again in a minute.'
@@ -99,15 +102,9 @@ export const deviceFor = (username: string) => {
 
 // The password, stretched here so the server never sees it and guessing it is slow. The name is the
 // salt, so the same password makes a different proof for every account.
-async function proofFor(name: string, password: string, iterations = 310_000): Promise<string> {
-  const enc = new TextEncoder()
-  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(`platter-sync\n${name.toLowerCase()}`), iterations },
-    base,
-    256,
-  )
-  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('')
+export async function proofFor(name: string, password: string): Promise<string> {
+  const bits = await stretch(password, `platter-sync\n${name.toLowerCase()}`, 310_000)
+  return [...bits].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 // ---- talking to the server ----
@@ -156,6 +153,7 @@ export type AccountInfo = {
   name: string
   discogsId: number | null
   password: boolean
+  alone: boolean // the password works from the welcome screen too
   passkeys: number
   admin: boolean
   badges: string[]
@@ -209,6 +207,9 @@ export const cloudEntry = (fetchFn: typeof fetch = (...a) => fetch(...a)) => {
       c<{ device: string | null; created: boolean; name: string; discogsId: number }>('discogs', { login, create, ...thisDevice() }),
     signIn: (name: string, proof: string, discogsId?: number) =>
       c<{ device: string }>('signin', { name, proof, discogsId, ...thisDevice() }),
+    // with no Discogs login here: the account's kept one comes back, locked with the password
+    signInAlone: (name: string, proof: string) =>
+      c<{ device: string; discogsId: number; login: KeptLogin }>('signin', { name, proof, alone: true, ...thisDevice() }),
     join: (code: string) => c<{ device: string; name: string }>('join', { code, ...thisDevice() }),
     passkeyOptions: (discogsId: number) => c<Challenge<PublicKeyCredentialRequestOptionsJSON>>('passkey-signin-options', { discogsId }),
     passkeySignIn: (discogsId: number, id: string, response: AuthenticationResponseJSON) =>
@@ -220,7 +221,8 @@ export type CloudApi = ProfileReader & {
   pull(since: number): Promise<PullResult>
   push(rows: Row[]): Promise<{ seq: number; seqs: number[] }>
   pair(): Promise<{ code: string; expiresAt: number }>
-  password(proof: string): Promise<unknown>
+  password(proof: string, login?: KeptLogin): Promise<unknown>
+  replaceLogin(id: string, login: string): Promise<unknown>
   setOff(off: Category[]): Promise<{ off: Category[] }>
   leave(): Promise<unknown>
   forget(): Promise<unknown>
@@ -290,7 +292,8 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     pull: (since) => c('pull', { since }),
     push: (rows) => c('push', { rows }),
     pair: () => c('pair'),
-    password: (proof) => c('password', { proof }),
+    password: (proof, login) => c('password', { proof, login }),
+    replaceLogin: (id, login) => c('login-replace', { id, login }),
     setOff: (off) => c('off', { off }),
     leave: () => c('leave'),
     forget: () => c('forget'),
@@ -595,6 +598,7 @@ async function resetDevice() {
   saveDevice(null)
   off = new Set()
   await db.outbox.clear()
+  await dropKey()
   for (const key of [CLOUD.cursor, CLOUD.syncedAt, CLOUD.off]) await db.settings.delete(key)
 }
 
@@ -607,9 +611,14 @@ async function firstRound(api: CloudApi) {
   await setSetting(CLOUD.syncedAt, Date.now())
 }
 
-async function start(name: string, device: string) {
+// This browser is in. Its first sync brings everything down.
+export async function enter(name: string, device: string) {
   saveDevice({ name: name.toLowerCase(), device })
   await db.settings.delete(CLOUD.left)
+}
+
+async function start(name: string, device: string) {
+  await enter(name, device)
   try {
     await firstRound(cloudApi(device))
   } catch (e) {
@@ -663,8 +672,25 @@ export async function joinWithCode(username: string, code: string, entry = cloud
   await start(username, device)
 }
 
-export async function changePassword(api: CloudApi, username: string, password: string) {
-  await api.password(await proofFor(username, password))
+// login: the Discogs sign-in to keep, for a password that gets a new device in by itself
+export async function changePassword(api: CloudApi, username: string, password: string, login?: Login) {
+  const [proof, lock] = await Promise.all([proofFor(username, password), login && keepLogin(username, password, login)])
+  await api.password(proof, lock?.kept)
+  if (login && lock) await holdKey(lock.kept.id, lock.key, login)
+  else await dropKey()
+}
+
+// Logged in to Discogs again: the account keeps the newer sign-in, if it keeps one
+export async function refreshLogin(api: CloudApi, login: Login) {
+  const next = await newerLogin(login)
+  if (!next) return
+  try {
+    await api.replaceLogin(next.id, next.login)
+    await next.sent()
+  } catch (e) {
+    // the password was changed on another device, so this key is no use anymore
+    if (statusOf(e) === 409) await dropKey()
+  }
 }
 
 export async function setWhatSyncs(api: CloudApi, next: Category[]) {
