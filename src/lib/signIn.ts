@@ -2,8 +2,10 @@ import { DiscogsClient, DiscogsError } from '../api/discogs/client'
 import { getIdentity } from '../api/discogs/endpoints'
 import { loadSession, oauthAuth, saveSession, tokenAuth, wipeLocalData } from '../auth/auth'
 import { db, type Session } from '../db/db'
+import type { KeptLogin } from '../../worker/keptLogin'
 import { cloudApi, cloudEntry, enter, proofFor } from './cloud'
-import { holdKey, openLogin } from './keptLogin'
+import { holdKey, openLogin, passkeyKey, passwordKey } from './keptLogin'
+import { askPasskey } from './passkeys'
 
 const pending = { username: '', id: 0 }
 
@@ -30,13 +32,17 @@ export async function signInWithOAuth(token: string, secret: string): Promise<Se
   return save({ kind: 'oauth', token, secret, username: me.username, userId: me.id })
 }
 
-// With a Platter password and nothing else. The account keeps its Discogs sign-in, locked so only the password
+// With a Platter password or passkey and nothing else. The account keeps its Discogs sign-in, locked so only that
 // opens it, and this device ends up in both.
-export async function signInWithPassword(username: string, password: string): Promise<Session> {
-  const name = username.trim().toLowerCase()
-  const { device, discogsId, login: kept } = await cloudEntry().signInAlone(name, await proofFor(name, password))
+async function enterAlone(
+  { device, discogsId, login: kept }: { device: string; discogsId: number; login: KeptLogin },
+  way: Promise<CryptoKey>,
+  passkey?: string,
+): Promise<Session> {
   try {
-    const { login, key } = await openLogin(name, password, kept)
+    const { login, key } = await openLogin(await way, kept).catch((e) => {
+      throw new Error('Your saved Discogs sign-in couldn’t be opened. Log in with Discogs.', { cause: e })
+    })
     const { token, tokenSecret } = login
     const me = await getIdentity(
       new DiscogsClient(tokenSecret === undefined ? tokenAuth(token, pending) : oauthAuth(token, tokenSecret, pending)),
@@ -48,7 +54,7 @@ export async function signInWithPassword(username: string, password: string): Pr
       userId: me.id,
     })
     await enter(me.username, device)
-    await holdKey(kept.id, key, login)
+    await holdKey(kept.id, key, login, passkey)
     return session
   } catch (e) {
     // it isn't getting in, so it shouldn't show up as a device
@@ -59,6 +65,21 @@ export async function signInWithPassword(username: string, password: string): Pr
       throw new Error('Discogs doesn’t accept your saved sign-in anymore. Log in with Discogs.', { cause: e })
     throw e
   }
+}
+
+export async function signInWithPassword(username: string, password: string): Promise<Session> {
+  const name = username.trim().toLowerCase()
+  return enterAlone(await cloudEntry().signInAlone(name, await proofFor(name, password)), passwordKey(name, password))
+}
+
+// The passkey says whose account it is, so there's no username
+export async function signInWithPasskey(): Promise<Session> {
+  const entry = cloudEntry()
+  const { id, options } = await entry.passkeyOptions()
+  const { response, secret } = await askPasskey(options)
+  if (!secret) throw new Error('That passkey can’t sign in without Discogs in this browser. Log in with Discogs.')
+  const r = await entry.passkeySignIn(undefined, id, response)
+  return enterAlone({ ...r, login: r.login! }, passkeyKey(secret), response.id)
 }
 
 // After Discogs turns down a request for your own data, whether the sign-in still works.

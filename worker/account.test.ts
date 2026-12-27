@@ -5,7 +5,9 @@ import { testDB } from '../tests/d1'
 import { accountById, discogsSignIn, link, listDevices, removeDevice, removePassword, renameDevice, waysIn } from './account'
 import { clearWaysIn, deleteMember, members, requireAdmin, setBadge } from './admin'
 import { Busy, confirm, IDENTITY, type Browse } from './confirm'
+import { replaceLogin } from './keptLogin'
 import {
+  keepWithPasskey,
   listPasskeys,
   register,
   registerOptions,
@@ -194,7 +196,7 @@ describe('passkeys', () => {
 
     const ch = await signInOptions(db, rp, ME.id, 2000)
     expect(ch.options.allowCredentials?.map((c) => c.id)).toEqual([key.id])
-    const r = await signInWithPasskey(db, rp, ch.id, key.signIn(ch.options), 2000, { name: 'Firefox on Linux', kind: 'computer' })
+    const r = await signInWithPasskey({ DB: db }, rp, ch.id, key.signIn(ch.options), 2000, { name: 'Firefox on Linux', kind: 'computer' })
     expect(r.name).toBe('tadinada')
     expect(await deviceAccount(db, r.device)).toBe(id)
   })
@@ -204,18 +206,18 @@ describe('passkeys', () => {
     const { key: yours } = await withPasskey(db, YOU)
     await withPasskey(db)
     const ch = await signInOptions(db, rp, ME.id)
-    await expect(signInWithPasskey(db, rp, ch.id, yours.signIn(ch.options))).rejects.toMatchObject({ status: 401 })
+    await expect(signInWithPasskey({ DB: db }, rp, ch.id, yours.signIn(ch.options))).rejects.toMatchObject({ status: 401 })
   })
 
   it('takes each challenge once, and not after 5 minutes', async () => {
     const db = testDB()
     const { key } = await withPasskey(db)
     const ch = await signInOptions(db, rp, ME.id, 0)
-    await expect(signInWithPasskey(db, rp, ch.id, key.signIn(ch.options), CHALLENGE_TTL + 1)).rejects.toMatchObject({ status: 410 })
+    await expect(signInWithPasskey({ DB: db }, rp, ch.id, key.signIn(ch.options), CHALLENGE_TTL + 1)).rejects.toMatchObject({ status: 410 })
     const again = await signInOptions(db, rp, ME.id, 0)
     const response = key.signIn(again.options)
-    await signInWithPasskey(db, rp, again.id, response, 1)
-    await expect(signInWithPasskey(db, rp, again.id, response, 2)).rejects.toMatchObject({ status: 410 })
+    await signInWithPasskey({ DB: db }, rp, again.id, response, 1)
+    await expect(signInWithPasskey({ DB: db }, rp, again.id, response, 2)).rejects.toMatchObject({ status: 410 })
   })
 
   it('turns away a response made for another site or a forged signature', async () => {
@@ -223,12 +225,61 @@ describe('passkeys', () => {
     const { key } = await withPasskey(db)
     const local = relyingParty('http://localhost:5173', SITE)
     const ch = await signInOptions(db, rp, ME.id)
-    await expect(signInWithPasskey(db, local, ch.id, key.signIn(ch.options))).rejects.toMatchObject({ status: 401 })
+    await expect(signInWithPasskey({ DB: db }, local, ch.id, key.signIn(ch.options))).rejects.toMatchObject({ status: 401 })
 
     const ch2 = await signInOptions(db, rp, ME.id)
     const forged = key.signIn(ch2.options)
     forged.response.signature = forged.response.signature.slice(0, -4) + 'AAAA'
-    await expect(signInWithPasskey(db, rp, ch2.id, forged)).rejects.toMatchObject({ status: 401 })
+    await expect(signInWithPasskey({ DB: db }, rp, ch2.id, forged)).rejects.toMatchObject({ status: 401 })
+  })
+
+  describe('with nothing else', () => {
+    const KEPT = { id: 'one', key: 'bG9ja2Vk', login: 'c2VjcmV0' }
+    async function keeping() {
+      const env = { DB: testDB(), SYNC_KEY: btoa('k'.repeat(32)) }
+      const mine = await withPasskey(env.DB)
+      await keepWithPasskey(env, mine.id, mine.key.id, KEPT)
+      const enter = async (key = mine.key) => {
+        const ch = await signInOptions(env.DB, rp)
+        expect(ch.options.allowCredentials).toBeUndefined()
+        return signInWithPasskey(env, rp, ch.id, key.signIn(ch.options))
+      }
+      const devices = async () => (await env.DB.prepare('SELECT token FROM devices').all()).results.length
+      return { env, ...mine, enter, devices }
+    }
+
+    it('finds the account by the passkey and gives back what it locked', async () => {
+      const { env, id, key, enter } = await keeping()
+      expect(JSON.stringify(await env.DB.prepare('SELECT * FROM passkeys').all())).not.toContain(KEPT.key)
+      expect((await listPasskeys(env.DB, id))[0].alone).toBe(true)
+      const r = await enter()
+      expect(r).toMatchObject({ name: 'tadinada', discogsId: ME.id, login: KEPT })
+      expect(await deviceAccount(env.DB, r.device)).toBe(id)
+      // a browser with its own Discogs login doesn't get it
+      const ch = await signInOptions(env.DB, rp, ME.id)
+      expect((await signInWithPasskey(env, rp, ch.id, key.signIn(ch.options))).login).toBeNull()
+    })
+
+    it('adds no device for a passkey that keeps nothing, is gone, or skipped the face, fingerprint, or PIN', async () => {
+      const { env, id, key, enter, devices } = await keeping()
+      const ch = await signInOptions(env.DB, rp)
+      await expect(signInWithPasskey(env, rp, ch.id, key.signIn(ch.options, false))).rejects.toMatchObject({ status: 401 })
+      await keepWithPasskey(env, id, key.id, null)
+      await expect(enter()).rejects.toMatchObject({ status: 409 })
+      await removePasskey(env.DB, id, key.id)
+      await expect(enter()).rejects.toMatchObject({ status: 401 })
+      expect(await devices()).toBe(1)
+    })
+
+    it('only its own account can change what it keeps, and a newer sign-in needs its current key', async () => {
+      const { env, id, key, enter } = await keeping()
+      const you = await account(env.DB, YOU)
+      await expect(keepWithPasskey(env, you.id, key.id, KEPT)).rejects.toMatchObject({ status: 404 })
+      await expect(replaceLogin(env, you.id, 'one', 'bmV3ZXI=', key.id)).rejects.toMatchObject({ status: 409 })
+      await expect(replaceLogin(env, id, 'old', 'bmV3ZXI=', key.id)).rejects.toMatchObject({ status: 409 })
+      await replaceLogin(env, id, 'one', 'bmV3ZXI=', key.id)
+      expect((await enter()).login).toEqual({ ...KEPT, login: 'bmV3ZXI=' })
+    })
   })
 
   it('renames and removes them, and goes with the account', async () => {

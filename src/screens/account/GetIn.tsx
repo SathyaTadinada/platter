@@ -4,7 +4,8 @@ import { PairingCodeInput } from '../../components/PairingCode'
 import { fieldClass, PasswordInput } from '../../components/PasswordField'
 import { Button, Card, Notice, Section } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { passkeysHere, statusOf, whyNot, type WaysIn } from '../../lib/cloud'
+import { statusOf, whyNot, type WaysIn } from '../../lib/cloud'
+import { passkeysHere } from '../../lib/passkeys'
 import { created, explain } from './shared'
 
 // Not in yet: make the account, or get into the one this Discogs user has

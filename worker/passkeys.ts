@@ -1,5 +1,6 @@
 // Passkeys for the Platter account: any number, each with a name. Registering needs a device that's
-// already in; signing in with one gives this browser a device key, like a password or pairing code.
+// already in; signing in with one gives this browser a device key, like a password or pairing code. One can also
+// keep the account's Discogs sign-in, locked with the passkey, so it's enough by itself on a new device.
 
 import {
   generateAuthenticationOptions,
@@ -11,7 +12,8 @@ import {
 } from '@simplewebauthn/server'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import { accountByDiscogs, accountById } from './account'
-import { newDevice, newId, SyncError, UNSAID, type About, type DB } from './sync'
+import { readKept, toKeep, type KeptLogin } from './keptLogin'
+import { newDevice, newId, SyncError, UNSAID, type About, type DB, type SyncEnv } from './sync'
 
 // Passkeys belong to a domain, so they only work on the site (SITE in wrangler.jsonc) and in local
 // testing. Preview links and 127.0.0.1 (an IP can't have passkeys) use the other ways in.
@@ -35,8 +37,10 @@ type PasskeyRow = {
   name: string
   created_at: number
   last_used_at: number | null
+  kept_login: string | null
 }
-export type PasskeyInfo = { id: string; name: string; createdAt: number; lastUsedAt: number | null }
+// alone: it gets a new device in without a Discogs login
+export type PasskeyInfo = { id: string; name: string; createdAt: number; lastUsedAt: number | null; alone: boolean }
 
 const transportsOf = (r: PasskeyRow): string[] => {
   try {
@@ -102,7 +106,8 @@ export async function registerOptions(db: DB, account: string, rp: RelyingParty,
     userID: new TextEncoder().encode(acc.id),
     attestationType: 'none',
     excludeCredentials: (await rows(db, account)).map((r) => ({ id: r.id, transports: transportsOf(r) })),
-    authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+    // found without a username, and only after a face, fingerprint, or PIN: signing in with it alone needs both
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
   })
   return { id: await saveChallenge(db, account, options.challenge, 'register', now), options }
 }
@@ -125,7 +130,7 @@ export async function register(
       expectedChallenge: ch.challenge,
       expectedOrigin: rp.origin,
       expectedRPID: rp.id,
-      requireUserVerification: false,
+      requireUserVerification: true,
     })
   } catch {
     throw new SyncError(400, "That passkey didn't work")
@@ -138,14 +143,19 @@ export async function register(
     )
     .bind(c.id, account, isoBase64URL.fromBuffer(c.publicKey), c.counter, JSON.stringify(c.transports ?? []), name, now)
     .run()
-  return { id: c.id, name, createdAt: now, lastUsedAt: null }
+  return { id: c.id, name, createdAt: now, lastUsedAt: null, alone: false }
 }
 
 // ---- signing in with one ----
 
 // For the account of the Discogs user logged in here: only its passkeys are offered, and only they're
-// accepted, so a passkey never brings in someone else's account
-export async function signInOptions(db: DB, rp: RelyingParty, discogsId: number, now = Date.now()) {
+// accepted, so a passkey never brings in someone else's account. A browser with no Discogs login doesn't
+// say whose it wants, and the passkey picked there does.
+export async function signInOptions(db: DB, rp: RelyingParty, discogsId?: number, now = Date.now()) {
+  if (discogsId === undefined) {
+    const options = await generateAuthenticationOptions({ rpID: rp.id, userVerification: 'required' })
+    return { id: await saveChallenge(db, null, options.challenge, 'signin', now), options }
+  }
   const acc = await accountByDiscogs(db, discogsId)
   if (!acc?.passkeys) throw new SyncError(404, 'No passkeys for this account')
   const options = await generateAuthenticationOptions({
@@ -157,18 +167,20 @@ export async function signInOptions(db: DB, rp: RelyingParty, discogsId: number,
 }
 
 export async function signInWithPasskey(
-  db: DB,
+  env: SyncEnv,
   rp: RelyingParty,
   challengeId: unknown,
   response: unknown,
   now = Date.now(),
   about: About = UNSAID,
-): Promise<{ device: string; name: string }> {
+): Promise<{ device: string; name: string; discogsId: number | null; login: KeptLogin | null }> {
+  const db = env.DB
   const ch = await takeChallenge(db, challengeId, 'signin', now)
   const res = response as AuthenticationResponseJSON
   if (typeof res?.id !== 'string') throw new SyncError(400, "That passkey didn't work")
   const key = await db.prepare('SELECT * FROM passkeys WHERE id = ?1').bind(res.id).first<PasskeyRow>()
-  if (!key || key.account !== ch.account) throw new SyncError(401, "That passkey isn't for this account")
+  const alone = ch.account === null
+  if (!key || (!alone && key.account !== ch.account)) throw new SyncError(401, "That passkey isn't for this account")
   let result: Awaited<ReturnType<typeof verifyAuthenticationResponse>>
   try {
     result = await verifyAuthenticationResponse({
@@ -176,26 +188,34 @@ export async function signInWithPasskey(
       expectedChallenge: ch.challenge,
       expectedOrigin: rp.origin,
       expectedRPID: rp.id,
-      requireUserVerification: false,
+      requireUserVerification: alone,
       credential: { id: key.id, publicKey: isoBase64URL.toBuffer(key.public_key), counter: key.counter, transports: transportsOf(key) },
     })
   } catch {
     throw new SyncError(401, "That passkey didn't work")
   }
   if (!result.verified) throw new SyncError(401, "That passkey didn't work")
+  const login = alone ? await readKept(env, key.kept_login) : null
+  if (alone && !login) throw new SyncError(409, 'No Discogs sign-in kept')
   await db
     .prepare('UPDATE passkeys SET counter = ?2, last_used_at = ?3 WHERE id = ?1')
     .bind(key.id, result.authenticationInfo.newCounter, now)
     .run()
   const acc = await accountById(db, key.account)
   if (!acc) throw new SyncError(401, "That passkey isn't for this account")
-  return { device: await newDevice(db, acc.id, now, about), name: acc.name }
+  return { device: await newDevice(db, acc.id, now, about), name: acc.name, discogsId: acc.discogsId, login }
 }
 
 // ---- managing them ----
 
 export async function listPasskeys(db: DB, account: string): Promise<PasskeyInfo[]> {
-  return (await rows(db, account)).map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, lastUsedAt: r.last_used_at }))
+  return (await rows(db, account)).map((r) => ({
+    id: r.id,
+    name: r.name,
+    createdAt: r.created_at,
+    lastUsedAt: r.last_used_at,
+    alone: r.kept_login !== null,
+  }))
 }
 
 const parseKeyId = (x: unknown) => {
@@ -208,6 +228,14 @@ export async function renamePasskey(db: DB, account: string, id: unknown, name: 
     .prepare('UPDATE passkeys SET name = ?3 WHERE account = ?1 AND id = ?2')
     .bind(account, parseKeyId(id), parsePasskeyName(name))
     .run()
+}
+
+// The Discogs sign-in, locked with this passkey, or nothing to stop keeping it
+export async function keepWithPasskey(env: SyncEnv, account: string, id: unknown, login: unknown) {
+  const r = await env.DB.prepare('UPDATE passkeys SET kept_login = ?3 WHERE account = ?1 AND id = ?2')
+    .bind(account, parseKeyId(id), await toKeep(env, login))
+    .run()
+  if (!r.meta.changes) throw new SyncError(404, 'No such passkey')
 }
 
 export async function removePasskey(db: DB, account: string, id: unknown) {

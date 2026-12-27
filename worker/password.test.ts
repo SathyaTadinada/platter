@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
 import { accountById, discogsSignIn, removePassword } from './account'
 import { clearWaysIn } from './admin'
-import { replaceLogin, setPassword, signIn, TRIES } from './password'
+import { replaceLogin } from './keptLogin'
+import { setPassword, signIn, TRIES } from './password'
 import { deviceAccount, sha256, type SyncEnv } from './sync'
 
 const PW = 'a'.repeat(64)

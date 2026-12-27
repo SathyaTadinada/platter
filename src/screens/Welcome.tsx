@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
-import { PasswordSignIn } from '../components/PasswordSignIn'
+import { PlatterSignIn } from '../components/PlatterSignIn'
 import { Button, Card, ExternalLink, Notice } from '../components/ui'
 import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
@@ -10,7 +10,7 @@ import { signInWithToken, tokenProblem } from '../lib/signIn'
 
 export function Welcome({ error }: { error?: string }) {
   const logo = useLogoSpin()
-  const [form, setForm] = useState<'token' | 'password' | null>(null)
+  const [form, setForm] = useState<'token' | 'platter' | null>(null)
   // Back from a form puts focus on the button that opened it
   const buttons = useRef<HTMLDivElement>(null)
   const last = useRef(form)
@@ -57,22 +57,16 @@ export function Welcome({ error }: { error?: string }) {
             {(startError ?? error) && <Notice tone="error">{startError ?? error}</Notice>}
             {form === 'token' ? (
               <TokenForm onCancel={() => setForm(null)} />
-            ) : form === 'password' ? (
-              <PasswordSignIn onCancel={() => setForm(null)} />
+            ) : form === 'platter' ? (
+              <PlatterSignIn onCancel={() => setForm(null)} />
             ) : (
               <>
                 <Button className="w-full" onClick={logIn} disabled={starting}>
                   {starting ? 'Opening Discogs…' : 'Log in with Discogs'}
                 </Button>
                 {__ACCOUNTS__ && (
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    data-form="password"
-                    onClick={() => setForm('password')}
-                    disabled={starting}
-                  >
-                    Use your Platter password
+                  <Button variant="secondary" className="w-full" data-form="platter" onClick={() => setForm('platter')} disabled={starting}>
+                    Use your Platter account
                   </Button>
                 )}
                 <p className="flex items-center justify-center gap-2 py-1 text-sm text-stone-500">

@@ -82,10 +82,11 @@ export class Authenticator {
     }
   }
 
-  signIn(options: Options) {
+  // verified: whether it asked for a face, fingerprint, or PIN
+  signIn(options: Options, verified = true) {
     this.counter++
     const count = new Uint8Array([0, 0, 0, this.counter])
-    const authData = concat(sha(options.rpId!), new Uint8Array([0x05]), count)
+    const authData = concat(sha(options.rpId!), new Uint8Array([verified ? 0x05 : 0x01]), count)
     const clientData = this.clientData('webauthn.get', options.challenge)
     const signature = sign('sha256', concat(authData, sha(clientData)), { key: this.key, dsaEncoding: 'der' })
     return {

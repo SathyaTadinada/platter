@@ -52,7 +52,7 @@ export function demoCloudApi(): CloudApi {
     },
   ]
   let passkeys: PasskeyInfo[] = [
-    { id: 'demo', name: 'Safari on iPhone', createdAt: now - 90 * 86_400_000, lastUsedAt: now - 30 * 86_400_000 },
+    { id: 'demo', name: 'Safari on iPhone', createdAt: now - 90 * 86_400_000, lastUsedAt: now - 30 * 86_400_000, alone: false },
   ]
   let password = false
   let passwordAlone = false
@@ -140,6 +140,11 @@ export function demoCloudApi(): CloudApi {
     removePasskey: async (id) => {
       await pause()
       passkeys = passkeys.filter((p) => p.id !== id)
+      return {}
+    },
+    keepWithPasskey: async (id, login) => {
+      await pause()
+      passkeys = passkeys.map((p) => (p.id === id ? { ...p, alone: Boolean(login) } : p))
       return {}
     },
     profileSettings: async () => ({

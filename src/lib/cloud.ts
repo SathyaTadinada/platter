@@ -6,23 +6,21 @@ import type { Login } from '../../worker/confirm'
 import type { Person } from '../../worker/follow'
 import type { HouseholdRow, HouseholdState, HouseholdStylus, Sharing, StylusDays, StylusSet } from '../../worker/household'
 import type { PasskeyInfo } from '../../worker/passkeys'
-import type { KeptLogin } from '../../worker/password'
+import type { KeptLogin } from '../../worker/keptLogin'
 import type { About, Found, ProfileHead, ProfileRow, Sections, Section, Who } from '../../worker/profile'
 import { quiet, setCapture, SPECS, SYNCED_SETTINGS, type Kind } from '../db/capture'
 import { db, getSetting, setSetting, type OutboxEntry, type QueueItem } from '../db/db'
-import {
-  browserSupportsWebAuthn,
-  startAuthentication,
-  startRegistration,
-  type AuthenticationResponseJSON,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
-  type RegistrationResponseJSON,
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
 } from '@simplewebauthn/browser'
 import { applyAccent } from './accent'
 import { showChoice } from './covers'
 import { deviceKind, deviceName } from './deviceName'
-import { dropKey, holdKey, keepLogin, newerLogin, stretch } from './keptLogin'
+import { dropKey, dropKeys, holdKey, keepLogin, newerLogins, passkeyKey, passwordKey, stretch } from './keptLogin'
+import { createPasskey, secretOf, askPasskey } from './passkeys'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 import { LAYOUTS } from './statsLayout'
 import { applyTheme } from './theme'
@@ -211,9 +209,15 @@ export const cloudEntry = (fetchFn: typeof fetch = (...a) => fetch(...a)) => {
     signInAlone: (name: string, proof: string) =>
       c<{ device: string; discogsId: number; login: KeptLogin }>('signin', { name, proof, alone: true, ...thisDevice() }),
     join: (code: string) => c<{ device: string; name: string }>('join', { code, ...thisDevice() }),
-    passkeyOptions: (discogsId: number) => c<Challenge<PublicKeyCredentialRequestOptionsJSON>>('passkey-signin-options', { discogsId }),
-    passkeySignIn: (discogsId: number, id: string, response: AuthenticationResponseJSON) =>
-      c<{ device: string; name: string }>('passkey-signin', { discogsId, id, response, ...thisDevice() }),
+    // with no Discogs user, any passkey for this site will do, and the account's kept Discogs login comes back
+    passkeyOptions: (discogsId?: number) => c<Challenge<PublicKeyCredentialRequestOptionsJSON>>('passkey-signin-options', { discogsId }),
+    passkeySignIn: (discogsId: number | undefined, id: string, response: AuthenticationResponseJSON) =>
+      c<{ device: string; name: string; discogsId: number; login: KeptLogin | null }>('passkey-signin', {
+        discogsId,
+        id,
+        response,
+        ...thisDevice(),
+      }),
   }
 }
 
@@ -222,7 +226,7 @@ export type CloudApi = ProfileReader & {
   push(rows: Row[]): Promise<{ seq: number; seqs: number[] }>
   pair(): Promise<{ code: string; expiresAt: number }>
   password(proof: string, login?: KeptLogin): Promise<unknown>
-  replaceLogin(id: string, login: string): Promise<unknown>
+  replaceLogin(id: string, login: string, passkey?: string): Promise<unknown>
   setOff(off: Category[]): Promise<{ off: Category[] }>
   leave(): Promise<unknown>
   forget(): Promise<unknown>
@@ -236,6 +240,7 @@ export type CloudApi = ProfileReader & {
   passkeys(): Promise<{ passkeys: PasskeyInfo[] }>
   renamePasskey(id: string, name: string): Promise<unknown>
   removePasskey(id: string): Promise<unknown>
+  keepWithPasskey(id: string, login: KeptLogin | null): Promise<unknown>
   profileSettings(): Promise<
     {
       sections: Sections
@@ -293,7 +298,7 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     push: (rows) => c('push', { rows }),
     pair: () => c('pair'),
     password: (proof, login) => c('password', { proof, login }),
-    replaceLogin: (id, login) => c('login-replace', { id, login }),
+    replaceLogin: (id, login, passkey) => c('login-replace', { id, login, passkey }),
     setOff: (off) => c('off', { off }),
     leave: () => c('leave'),
     forget: () => c('forget'),
@@ -307,6 +312,7 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     passkeys: () => c('passkeys'),
     renamePasskey: (id, name) => c('passkey-rename', { id, name }),
     removePasskey: (id) => c('passkey-remove', { id }),
+    keepWithPasskey: (id, login) => c('passkey-login', { id, login }),
     profileSettings: () => c('profile-settings'),
     setSections: (sections) => c('profile-sections', { sections }),
     setWho: (who) => c('profile-who', { who }),
@@ -598,7 +604,7 @@ async function resetDevice() {
   saveDevice(null)
   off = new Set()
   await db.outbox.clear()
-  await dropKey()
+  await dropKeys()
   for (const key of [CLOUD.cursor, CLOUD.syncedAt, CLOUD.off]) await db.settings.delete(key)
 }
 
@@ -645,20 +651,40 @@ export async function signInWithDiscogs(username: string, login: Login, create: 
 
 export async function signInWithPasskey(username: string, discogsId: number, entry = cloudEntry()) {
   const { id, options } = await entry.passkeyOptions(discogsId)
-  const response = await startAuthentication({ optionsJSON: options })
+  const { response } = await askPasskey(options)
   const { device } = await entry.passkeySignIn(discogsId, id, response)
   await start(username, device)
 }
 
-export async function addPasskey(api: CloudApi): Promise<PasskeyInfo> {
+// login: the Discogs sign-in to keep, for a passkey that gets a new device in by itself. False when it was added
+// but can't do that: this browser, or what holds the passkey, has no way to lock things with one.
+export async function addPasskey(api: CloudApi, login?: Login): Promise<boolean> {
   const { id, options } = await api.passkeyOptions()
-  const response = await startRegistration({ optionsJSON: options })
+  const { response, secret, able } = await createPasskey(options)
   // a passkey made in the app works in the browser too, so it's named for the browser
-  return api.registerPasskey(id, response, deviceName(undefined, undefined, false))
+  const passkey = await api.registerPasskey(id, response, deviceName(undefined, undefined, false))
+  if (!login) return true
+  if (!able) return false
+  return keepWithPasskey(api, passkey.id, login, secret ?? undefined).catch(() => false)
 }
 
-// Passkeys belong to the site's address (SITE in wrangler.jsonc) and localhost for testing
-export const passkeysHere = () => browserSupportsWebAuthn() && (location.origin === __SITE__ || location.hostname === 'localhost')
+// Lets a passkey on the account get a new device in by itself. False when it can't.
+export async function keepWithPasskey(api: CloudApi, id: string, login: Login, known?: Uint8Array<ArrayBuffer>): Promise<boolean> {
+  const secret = known ?? (await secretOf(id))
+  if (!secret) return false
+  const { kept, key } = await keepLogin(await passkeyKey(secret), login)
+  await api.keepWithPasskey(id, kept)
+  await holdKey(kept.id, key, login, id)
+  return true
+}
+
+// Turned on for a passkey that has no way to lock things, or a browser that can't ask it to
+export class CantAlone extends Error {}
+
+export async function stopKeepingWithPasskey(api: CloudApi, id: string) {
+  await api.keepWithPasskey(id, null)
+  await dropKey(id)
+}
 
 // With a code from a device that's already in. The code has to be for the Discogs account signed in here.
 export async function joinWithCode(username: string, code: string, entry = cloudEntry()) {
@@ -674,22 +700,25 @@ export async function joinWithCode(username: string, code: string, entry = cloud
 
 // login: the Discogs sign-in to keep, for a password that gets a new device in by itself
 export async function changePassword(api: CloudApi, username: string, password: string, login?: Login) {
-  const [proof, lock] = await Promise.all([proofFor(username, password), login && keepLogin(username, password, login)])
+  const [proof, lock] = await Promise.all([
+    proofFor(username, password),
+    login && passwordKey(username, password).then((way) => keepLogin(way, login)),
+  ])
   await api.password(proof, lock?.kept)
   if (login && lock) await holdKey(lock.kept.id, lock.key, login)
   else await dropKey()
 }
 
-// Logged in to Discogs again: the account keeps the newer sign-in, if it keeps one
+// Logged in to Discogs again: what the account keeps is replaced with the newer sign-in, for each key this device has
 export async function refreshLogin(api: CloudApi, login: Login) {
-  const next = await newerLogin(login)
-  if (!next) return
-  try {
-    await api.replaceLogin(next.id, next.login)
-    await next.sent()
-  } catch (e) {
-    // the password was changed on another device, so this key is no use anymore
-    if (statusOf(e) === 409) await dropKey()
+  for (const next of await newerLogins(login)) {
+    try {
+      await api.replaceLogin(next.id, next.login, next.passkey)
+      await next.sent()
+    } catch (e) {
+      // the password was changed on another device, or the passkey removed, so this key is no use anymore
+      if (statusOf(e) === 409) await dropKey(next.passkey)
+    }
   }
 }
 

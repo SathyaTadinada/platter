@@ -3,8 +3,8 @@ import { fakeAuth, json, routeFetch } from '../../tests/helpers'
 import { DiscogsClient } from '../api/discogs/client'
 import { saveSession } from '../auth/auth'
 import { db } from '../db/db'
-import { changePassword, cloudApi, deviceFor, refreshLogin } from './cloud'
-import { checkSignIn, signInWithPassword, signInWithToken } from './signIn'
+import { addPasskey, changePassword, cloudApi, deviceFor, refreshLogin } from './cloud'
+import { checkSignIn, signInWithPasskey, signInWithPassword, signInWithToken } from './signIn'
 
 const client = (identity: () => Response) => new DiscogsClient(fakeAuth, routeFetch([['/oauth/identity', identity]]).fn)
 
@@ -63,7 +63,17 @@ describe('signing in again', () => {
   })
 })
 
-describe('signing in with a Platter password', () => {
+// what the browser asks passkeys for. Each gives its own secret, unless it can't.
+const passkey = vi.hoisted(() => ({ id: 'key-1', secret: null as Uint8Array | null }))
+vi.mock('@simplewebauthn/browser', () => {
+  const answer = async () => ({
+    id: passkey.id,
+    clientExtensionResults: { prf: { enabled: Boolean(passkey.secret), results: { first: passkey.secret ?? undefined } } },
+  })
+  return { browserSupportsWebAuthn: () => true, startRegistration: answer, startAuthentication: answer }
+})
+
+describe('signing in with only a Platter account', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   // what the server was sent, and gives back
@@ -71,6 +81,7 @@ describe('signing in with a Platter password', () => {
     const sent: string[] = []
     let proof = ''
     let login: { id: string; key: string; login: string } | undefined
+    let byPasskey: typeof login | null
     let left = 0
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (String(url).includes('/oauth/identity')) return identity()
@@ -80,7 +91,12 @@ describe('signing in with a Platter password', () => {
       const action = String(url).split('/').pop()
       sent.push(body)
       if (action === 'password') [proof, login] = [b.proof, b.login]
-      if (action === 'login-replace') login = { ...login!, login: b.login }
+      if (action === 'passkey-options' || action === 'passkey-signin-options') return json({ id: 'challenge', options: {} })
+      if (action === 'passkey-register') return json({ id: b.response.id })
+      if (action === 'passkey-login') byPasskey = b.login
+      if (action === 'passkey-signin') return byPasskey ? json({ device: 'new', discogsId: 7, login: byPasskey }) : json({}, 409)
+      if (action === 'login-replace' && b.passkey) byPasskey = { ...byPasskey!, login: b.login }
+      else if (action === 'login-replace') login = { ...login!, login: b.login }
       if (action === 'leave') left++
       if (action === 'signin') return b.proof === proof ? json({ device: 'new', discogsId: 7, login }) : json({}, 401)
       return json({ ok: true })
@@ -127,5 +143,33 @@ describe('signing in with a Platter password', () => {
       expect(await db.session.count()).toBe(0)
       expect(left()).toBe(1)
     }
+  })
+
+  it('does the same with a passkey, whose secret never leaves the browser', async () => {
+    const { sent } = server()
+    passkey.secret = new Uint8Array(32).fill(7)
+    const api = cloudApi('old')
+    await changePassword(api, 'Me', 'correct horse battery', LOGIN)
+    expect(await addPasskey(api, LOGIN)).toBe(true)
+    // a newer Discogs login reaches both
+    await refreshLogin(api, { token: 'personal-token' })
+    await db.delete()
+    await db.open()
+
+    expect(await signInWithPasskey()).toMatchObject({ kind: 'token', token: 'personal-token', username: 'Me', userId: 7 })
+    expect(await signInWithPassword('me', 'correct horse battery')).toMatchObject({ token: 'personal-token' })
+    for (const text of ['prf', '7,7,7', '"0":7', LOGIN.token, 'personal-token']) expect(sent.join()).not.toContain(text)
+
+    passkey.secret = new Uint8Array(32).fill(8)
+    await expect(signInWithPasskey()).rejects.toThrow(/couldn’t be opened/)
+  })
+
+  it('adds a passkey that can’t lock anything as a backup, and signs in nothing with it', async () => {
+    const { sent } = server()
+    passkey.secret = null
+    expect(await addPasskey(cloudApi('old'), LOGIN)).toBe(false)
+    await expect(signInWithPasskey()).rejects.toThrow(/Log in with Discogs/)
+    expect(sent.some((body) => body.includes('"login"'))).toBe(false)
+    expect(await db.session.count()).toBe(0)
   })
 })

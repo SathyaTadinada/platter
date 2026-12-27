@@ -19,14 +19,15 @@ import type { Category } from '../../worker/categories'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PairingCodeDisplay } from '../components/PairingCode'
 import { Sheet } from '../components/Sheet'
-import { toast } from '../components/Toaster'
 import { Button, Card, endsPage, ExpandRow, howMany, List, Notice, Row, Screen, Section, Switch } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
 import { useEdits } from '../hooks/useEdits'
-import { addPasskey, passkeysHere, type AccountInfo, type DeviceInfo, type PasskeyInfo } from '../lib/cloud'
+import type { AccountInfo, DeviceInfo, PasskeyInfo } from '../lib/cloud'
 import { andList, plural } from '../lib/format'
+import { passkeysHere } from '../lib/passkeys'
 import { timeAgo } from '../lib/time'
+import { AddPasskey } from './account/AddPasskey'
 import { ChangePassword } from './account/ChangePassword'
 import { Device } from './account/Device'
 import { EditPasskey } from './account/EditPasskey'
@@ -107,6 +108,7 @@ function SignedIn() {
   const [signingOut, setSigningOut] = useState<DeviceInfo | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [editing, setEditing] = useState<PasskeyInfo | null>(null)
+  const [adding, setAdding] = useState(false)
   const [offer, setOffer] = useState(() => created.now && passkeysHere())
   const attempt = async (task: () => Promise<unknown>) => {
     setError(null)
@@ -120,14 +122,11 @@ function SignedIn() {
   const setCategory = (c: Category, on: boolean) =>
     attempt(() => editOff((off) => (on ? off.filter((x) => x !== c) : [...off, c]).filter((x) => x !== 'catalog')))
   const newCode = () => attempt(async () => setPairing(await cloud.pair()))
-  const newPasskey = () =>
-    attempt(async () => {
-      created.now = false
-      setOffer(false)
-      await addPasskey(cloud.api!)
-      await reload()
-      toast('Passkey added', { tone: 'success' })
-    })
+  const newPasskey = () => {
+    created.now = false
+    setOffer(false)
+    setAdding(true)
+  }
 
   const deleteRow = (
     <Section>
@@ -215,6 +214,7 @@ function SignedIn() {
             onSaved={reload}
           />
         )}
+        {adding && <AddPasskey onClose={() => setAdding(false)} onSaved={reload} />}
         {editing && (
           <EditPasskey
             passkey={editing}

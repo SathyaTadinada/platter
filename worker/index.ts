@@ -53,7 +53,9 @@ import {
   sweep as sweepProfile,
   unpublish as unpublishProfile,
 } from './profile'
+import { replaceLogin } from './keptLogin'
 import {
+  keepWithPasskey,
   listPasskeys,
   parsePasskeyName,
   register,
@@ -64,7 +66,7 @@ import {
   signInOptions,
   signInWithPasskey,
 } from './passkeys'
-import { replaceLogin, setPassword, signIn } from './password'
+import { setPassword, signIn } from './password'
 import {
   deviceAccount,
   forget,
@@ -252,6 +254,7 @@ const SYNC_ACTIONS = [
   'passkeys',
   'passkey-rename',
   'passkey-remove',
+  'passkey-login',
   // your own profile
   'profile-settings',
   'profile-sections',
@@ -358,11 +361,12 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
     // so nobody can guess their way in however many addresses they use
     if (ENTRY.has(action)) {
       if (!(await allowed(env.AUTH_LIMITER, ipKey(req)))) return tooMany()
+      const discogsUser = input.discogsId === undefined ? undefined : parseDiscogsId(input.discogsId)
       switch (action) {
         case 'join':
           return ok(await usePairing(db, input.code, Date.now(), about))
         case 'exists':
-          if (input.discogsId !== undefined) return ok(await waysIn(db, parseDiscogsId(input.discogsId)))
+          if (discogsUser) return ok(await waysIn(db, discogsUser))
           return ok({ exists: await nameExists(db, parseName(input.name)) })
         case 'discogs': {
           const who = await confirmed(input.login)
@@ -371,15 +375,23 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         }
         case 'signin': {
           const name = parseName(input.name)
-          const discogsId = input.discogsId === undefined ? undefined : parseDiscogsId(input.discogsId)
-          if (!(await allowed(env.LOGIN_LIMITER, discogsId ? `discogs:${discogsId}` : `name:${name}`))) return tooMany()
-          return ok(await signIn(syncEnv, { name, discogsId, alone: input.alone === true }, parseProof(input.proof), Date.now(), about))
+          if (!(await allowed(env.LOGIN_LIMITER, discogsUser ? `discogs:${discogsUser}` : `name:${name}`))) return tooMany()
+          return ok(
+            await signIn(
+              syncEnv,
+              { name, discogsId: discogsUser, alone: input.alone === true },
+              parseProof(input.proof),
+              Date.now(),
+              about,
+            ),
+          )
         }
         case 'passkey-signin-options':
-          return ok(await signInOptions(db, rp(), parseDiscogsId(input.discogsId)))
+          return ok(await signInOptions(db, rp(), discogsUser))
         case 'passkey-signin': {
-          if (!(await allowed(env.LOGIN_LIMITER, `discogs:${parseDiscogsId(input.discogsId)}`))) return tooMany()
-          return ok(await signInWithPasskey(db, rp(), input.id, input.response, Date.now(), about))
+          // with no Discogs user there's nothing to count by but the address, which already is
+          if (discogsUser && !(await allowed(env.LOGIN_LIMITER, `discogs:${discogsUser}`))) return tooMany()
+          return ok(await signInWithPasskey(syncEnv, rp(), input.id, input.response, Date.now(), about))
         }
       }
     }
@@ -415,7 +427,7 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
       case 'password-remove':
         return await done(removePassword(db, account))
       case 'login-replace':
-        return await done(replaceLogin(syncEnv, account, input.id, input.login))
+        return await done(replaceLogin(syncEnv, account, input.id, input.login, input.passkey))
       case 'leave':
         return await done(leave(db, input.device))
       case 'forget':
@@ -436,6 +448,8 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return await done(renamePasskey(db, account, input.id, input.name))
       case 'passkey-remove':
         return await done(removePasskey(db, account, input.id))
+      case 'passkey-login':
+        return await done(keepWithPasskey(syncEnv, account, input.id, input.login))
 
       case 'profile-settings':
         return ok(await profileSettings(db, account))

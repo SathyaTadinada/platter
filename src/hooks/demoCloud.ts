@@ -98,6 +98,10 @@ export function useDemoCloud(): CloudCtx {
       return { code: `${code.slice(0, 3)}-${code.slice(3)}`, expiresAt: Date.now() + 10 * 60_000 }
     },
     changePassword: () => pause(500),
+    addPasskey: async () => {
+      throw new Error('Not in the demo')
+    },
+    setPasskeyAlone: async (id, alone) => void (await api.keepWithPasskey(id, alone ? { id: '', key: '', login: '' } : null)),
     setOff: async (next) => setOff(next),
     leave: async () => setEnabled(false),
     forget: async () => {

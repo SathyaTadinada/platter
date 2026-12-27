@@ -10,6 +10,7 @@ import { quiet } from '../db/capture'
 import { db, getSetting, type QueueItem, type Session } from '../db/db'
 import { forgetKept } from '../db/kept'
 import {
+  addPasskey,
   capture,
   changePassword as savePassword,
   claimBatch,
@@ -20,6 +21,7 @@ import {
   deviceFor,
   forgetAccount,
   joinWithCode,
+  keepWithPasskey,
   leave as leaveSync,
   refreshLogin,
   setWhatSyncs,
@@ -27,8 +29,10 @@ import {
   signInWithDiscogs,
   signInWithPasskey,
   signOutOfSync,
+  stopKeepingWithPasskey,
   syncNow,
   takeNeedCandidates,
+  CantAlone,
   type About,
   type CloudApi,
   type Login,
@@ -77,6 +81,9 @@ export type CloudCtx = {
   pair: () => Promise<{ code: string; expiresAt: number }>
   // alone: it gets a new device in by itself, by keeping the Discogs sign-in locked with it
   changePassword: (password: string, alone: boolean) => Promise<void>
+  // whether the passkey does what was asked. One that can't sign in by itself is still added.
+  addPasskey: (alone: boolean) => Promise<boolean>
+  setPasskeyAlone: (id: string, alone: boolean) => Promise<void>
   setOff: (off: Category[]) => Promise<void>
   leave: () => Promise<void>
   forget: () => Promise<void>
@@ -279,6 +286,12 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     },
     changePassword: async (password, alone) => {
       if (api) await savePassword(api, username, password, alone ? loginOf(session!) : undefined)
+    },
+    addPasskey: async (alone) => (api ? addPasskey(api, alone ? loginOf(session!) : undefined) : false),
+    setPasskeyAlone: async (id, alone) => {
+      if (!api) return
+      if (!alone) await stopKeepingWithPasskey(api, id)
+      else if (!(await keepWithPasskey(api, id, loginOf(session!)))) throw new CantAlone()
     },
     setOff: async (next) => {
       if (api) await setWhatSyncs(api, next)
