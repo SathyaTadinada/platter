@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   AudioLines,
   Boxes,
@@ -28,6 +27,7 @@ import { useInstallPrompt } from '../components/InstallHint'
 import { ProfileLink } from '../components/Profile'
 import { Button, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
+import { useKept } from '../db/kept'
 import { useCloud, useYourPage } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
 import { setPriceBasis, usePriceBasis } from '../hooks/priceBasis'
@@ -69,19 +69,23 @@ export function Settings() {
   const cloud = useCloud()
   const invites = useHousehold().state?.invites.length ?? 0
   const crates = useCollectionMeta().data?.folders.length
-  const lb = useLiveQuery(async () => (await db.settings.get(LISTENBRAINZ_KEY))?.value as ListenBrainzSettings | undefined)
-  const fm = useLiveQuery(async () => (await db.settings.get(LASTFM_SETTING))?.value as LastfmSettings | undefined)
+  const lb = useKept(LISTENBRAINZ_KEY, async () => (await getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY)) ?? null, [])
+  const fm = useKept(LASTFM_SETTING, async () => (await getSetting<LastfmSettings>(LASTFM_SETTING)) ?? null, [])
 
-  const stats = useLiveQuery(async () => ({
-    records: await db.collection.count(),
-    wants: await db.wants.count(),
-    syncedAt: (await db.settings.get('collectionSyncedAt'))?.value as number | undefined,
-    backedUpAt: (await db.settings.get(BACKED_UP_KEY))?.value as number | undefined,
-    // what a backup would save that Discogs doesn't have
-    plays: await db.plays.count(),
-    covers: await db.covers.count(),
-    values: await db.valueHistory.count(),
-  }))
+  const stats = useKept(
+    'settings',
+    async () => ({
+      records: await db.collection.count(),
+      wants: await db.wants.count(),
+      syncedAt: (await db.settings.get('collectionSyncedAt'))?.value as number | undefined,
+      backedUpAt: (await db.settings.get(BACKED_UP_KEY))?.value as number | undefined,
+      // what a backup would save that Discogs doesn't have
+      plays: await db.plays.count(),
+      covers: await db.covers.count(),
+      values: await db.valueHistory.count(),
+    }),
+    [],
+  )
   const onlyHere =
     stats !== undefined &&
     (cloud.enabled
@@ -118,10 +122,14 @@ export function Settings() {
   const [everything, setEverything] = useState(false)
   const [backedUp, setBackedUp] = useState(false)
 
-  const fields = useAsync(async () => {
-    const [{ fields }, map] = await Promise.all([getFields(client, session.username), getSetting<FieldMap>('fieldMap')])
-    return matchFields(fields, map ?? {}).filter((m) => m.field && !m.spec.optional).length
-  }, [client, session.username])
+  const fields = useAsync(
+    async () => {
+      const [{ fields }, map] = await Promise.all([getFields(client, session.username), getSetting<FieldMap>('fieldMap')])
+      return matchFields(fields, map ?? {}).filter((m) => m.field && !m.spec.optional).length
+    },
+    [client, session.username],
+    'fieldsSetUp',
+  )
 
   const signOut = useSignOut()
   const exportCollection = useExportCollection()

@@ -11,6 +11,7 @@ import { timeAgo } from '../lib/time'
 import { WHO_LABELS } from './account/ProfileArea'
 import { BadgeCell, BadgesSheet } from './admin/Badges'
 import { plural } from '../lib/format'
+import { useKeptState } from '../db/kept'
 
 const joined = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -64,8 +65,8 @@ function Name({ m, link }: { m: Member; link?: boolean }) {
 // Members of Platter, for accounts with the admin flag. Anyone else is sent back to their account.
 export function Admin() {
   const { api } = useCloud()
-  const [members, setMembers] = useState<Member[] | null>(null)
-  const [badges, setBadges] = useState<Badge[]>([])
+  const [members, setMembers] = useKeptState<Member[] | null>('members', null)
+  const [badges, setBadges] = useKeptState<Badge[]>('badges', [])
   // the badge list, and whether it opened to make a new one
   const [managing, setManaging] = useState<{ startNew: boolean } | null>(null)
   const [query, setQuery] = useState('')

@@ -1,4 +1,5 @@
 import { getSetting, setSetting } from '../db/db'
+import { keep } from '../db/kept'
 
 export type RecentSearch = { kind: 'barcode' | 'catno' | 'title' | 'any' | 'advanced'; label: string; url: string; at: number }
 
@@ -10,6 +11,7 @@ export async function rememberSearch(entry: Omit<RecentSearch, 'at'>, now = Date
   const list = (await getSetting<RecentSearch[]>(KEY)) ?? []
   const next = [{ ...entry, at: now }, ...list.filter((r) => r.url !== entry.url)].slice(0, KEEP)
   await setSetting(KEY, next)
+  keep(KEY, next) // Search isn't open to notice
 }
 
 export const clearSearches = () => setSetting(KEY, [])

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Link } from 'wouter'
 import { Cover } from '../../components/Cover'
 import { Section } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { recordFrom, type ProfileItem } from '../../lib/profile'
+import { useKeptState } from '../../db/kept'
 
 type Added = { username: string; key: string; item: ProfileItem }
 const SHOWN = 12
@@ -12,8 +13,8 @@ const SHOWN = 12
 // whole list a tap away. Nothing at all until someone you follow has added something.
 export function NewFromFollowing() {
   const { api } = useCloud()
-  const [added, setAdded] = useState<Added[] | null>(null)
-  const [more, setMore] = useState(false)
+  const [added, setAdded] = useKeptState<Added[] | null>('newest', null)
+  const [more, setMore] = useKeptState('newestMore', false)
 
   useEffect(() => {
     if (!api) return

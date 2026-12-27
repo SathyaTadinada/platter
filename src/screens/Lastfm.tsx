@@ -1,14 +1,14 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { useSearch } from 'wouter'
 import { authUrl, getSession, LastfmError } from '../api/lastfm'
 import { Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
-import { db, setSetting } from '../db/db'
+import { db, getSetting, setSetting } from '../db/db'
+import { useKept } from '../db/kept'
 import { replaceAddress } from '../lib/nav'
 import { LASTFM_SETTING, type LastfmSettings } from '../lib/plays'
 
 export function Lastfm() {
-  const saved = useLiveQuery(async () => ((await db.settings.get(LASTFM_SETTING))?.value as LastfmSettings | undefined) ?? null)
+  const saved = useKept(LASTFM_SETTING, async () => (await getSetting<LastfmSettings>(LASTFM_SETTING)) ?? null, [])
   const token = new URLSearchParams(useSearch()).get('token')
   const [busy, setBusy] = useState(Boolean(token))
   const [error, setError] = useState<string | null>(null)

@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
@@ -11,6 +10,7 @@ import { DiscogsCredit, ReleaseCardView } from '../components/ReleaseCardView'
 import { toast } from '../components/Toaster'
 import { Button, buttonClass, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
+import { useKept } from '../db/kept'
 import { useSignedIn } from '../hooks/session'
 import { useSignOut } from '../hooks/signOut'
 import { useAsync } from '../hooks/useAsync'
@@ -102,30 +102,34 @@ export function Results() {
   }
 
   // runout: what was typed matched no catalog number, only a runout
-  const state = useAsync<LookupResult | { kind: 'search'; results: SearchResult[]; pages: number[]; runout?: boolean }>(async () => {
-    const barcode = params.get('barcode')
-    if (barcode) return lookupBarcode(barcode, { searchDiscogs: search, searchMb: (b) => searchMbBarcode(b) })
-    if (catno) {
-      // What's etched near the label is easy to take for the catalog number, and often starts with it.
-      // Discogs keeps runouts with a release's other identifiers, which its barcode search covers, so
-      // the same text goes there too. Pressings whose runout has it come first.
-      const [byCatno, byRunout] = await Promise.all([
-        searchReleases(client, searchParams),
-        searchReleases(client, { barcode: catno }).catch(() => null),
-      ])
-      const etched = byRunout?.results ?? []
-      const results = [...etched, ...byCatno.results]
-      return {
-        kind: 'search',
-        // when only runouts matched, their order is what matters
-        results: byCatno.results.length ? await ownFirst(results) : byId(results),
-        pages: [byCatno.pagination?.pages ?? 1],
-        runout: !byCatno.results.length && etched.length > 0,
+  const state = useAsync<LookupResult | { kind: 'search'; results: SearchResult[]; pages: number[]; runout?: boolean }>(
+    async () => {
+      const barcode = params.get('barcode')
+      if (barcode) return lookupBarcode(barcode, { searchDiscogs: search, searchMb: (b) => searchMbBarcode(b) })
+      if (catno) {
+        // What's etched near the label is easy to take for the catalog number, and often starts with it.
+        // Discogs keeps runouts with a release's other identifiers, which its barcode search covers, so
+        // the same text goes there too. Pressings whose runout has it come first.
+        const [byCatno, byRunout] = await Promise.all([
+          searchReleases(client, searchParams),
+          searchReleases(client, { barcode: catno }).catch(() => null),
+        ])
+        const etched = byRunout?.results ?? []
+        const results = [...etched, ...byCatno.results]
+        return {
+          kind: 'search',
+          // when only runouts matched, their order is what matters
+          results: byCatno.results.length ? await ownFirst(results) : byId(results),
+          pages: [byCatno.pagination?.pages ?? 1],
+          runout: !byCatno.results.length && etched.length > 0,
+        }
       }
-    }
-    const first = await searchPage(1)
-    return { kind: 'search', ...first, results: await ownFirst(first.results) }
-  }, [qs, client])
+      const first = await searchPage(1)
+      return { kind: 'search', ...first, results: await ownFirst(first.results) }
+    },
+    [qs, client],
+    `results ${qs}`,
+  )
   // a search that only matched a runout is matched by it straight away, so the right pressing shows
   const typedRunout = state.data?.kind === 'search' && state.data.runout ? catno! : ''
   useEffect(() => {
@@ -173,11 +177,15 @@ export function Results() {
   )
 
   // badges come from the local index, so they update live after an add
-  const own = useLiveQuery(async () => {
-    if (!loaded.length) return new Map()
-    const [owned, wants] = await Promise.all([db.collection.toArray(), db.wants.toArray()])
-    return new Map(loaded.map(toCard).map((c) => [c.id, computeOwnership(c.id, c.masterId, owned, wants)]))
-  }, [loaded])
+  const own = useKept(
+    `resultsOwned ${qs}`,
+    async () => {
+      if (!loaded.length) return new Map()
+      const [owned, wants] = await Promise.all([db.collection.toArray(), db.wants.toArray()])
+      return new Map(loaded.map(toCard).map((c) => [c.id, computeOwnership(c.id, c.masterId, owned, wants)]))
+    },
+    [loaded],
+  )
 
   return (
     <Screen
@@ -185,7 +193,7 @@ export function Results() {
       back={back}
       width="wide"
     >
-      {state.loading && <Spinner label="Searching Discogs" />}
+      {state.loading && !state.data && <Spinner label="Searching Discogs" />}
       {state.error && <Notice tone="error">{state.error.message}</Notice>}
 
       {state.data?.kind === 'musicbrainz' && <MbNotice mb={state.data.mb} />}

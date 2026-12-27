@@ -173,8 +173,14 @@ export function useFreshPrices(currency: string | undefined) {
 export function usePrice(releaseId: number | undefined, currency: string | undefined) {
   const { client } = useSignedIn()
   // tagged with the release it's for: when releaseId changes, the last answer sticks around until
-  // the new one is in, and taking it for this release's would mean fetching a price that's fresh
-  const found = useLiveQuery(async () => ({ releaseId, entry: releaseId ? ((await db.prices.get(releaseId)) ?? null) : null }), [releaseId])
+  // the new one is in, and taking it for this release's would mean fetching a price that's fresh.
+  // A kept one that isn't fresh waits for the database, which may have a newer one.
+  const found = useKept(
+    `price ${releaseId}`,
+    async () => ({ releaseId, entry: releaseId ? ((await db.prices.get(releaseId)) ?? null) : null }),
+    [releaseId],
+    ({ entry }) => Boolean(entry && currency && isFresh(entry, currency)),
+  )
   const entry = found && found.releaseId === releaseId ? found.entry : undefined
   const fresh = entry && currency && isFresh(entry, currency) ? entry : undefined
   const missing = entry !== undefined && Boolean(currency) && !fresh

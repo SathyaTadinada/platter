@@ -5,6 +5,7 @@ import { List, Notice, Screen, Section, Segmented, Spinner, useBack } from '../.
 import { useCloud } from '../../hooks/cloud'
 import { statusOf, whyNot, type Person } from '../../lib/cloud'
 import { replaceAddress } from '../../lib/nav'
+import { useKeptState } from '../../db/kept'
 
 type List = 'followers' | 'following'
 const TITLES: Record<List, string> = { followers: 'Followers', following: 'Following' }
@@ -18,7 +19,7 @@ export function ProfilePeople({ username }: { username: string }) {
   const { reader } = useCloud()
   const asked = new URLSearchParams(useSearch()).get('list')
   const [list, setList] = useState<List>(asked === 'following' ? 'following' : 'followers')
-  const [found, setFound] = useState<{ list: List; people: Person[]; more: number } | null>(null)
+  const [found, setFound] = useKeptState<{ list: List; people: Person[]; more: number } | null>(`people ${username}`, null)
   const [error, setError] = useState<string | null>(null)
   const [gone, setGone] = useState(false)
 

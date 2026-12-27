@@ -1,8 +1,8 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Disc3, Undo2 } from 'lucide-react'
 import { Link } from 'wouter'
 import { buttonClass, IconButton } from '../../components/ui'
 import { db, type QueueItem } from '../../db/db'
+import { useKept } from '../../db/kept'
 import { formatBarcodeInput } from '../../lib/barcode'
 
 const STATUS: Partial<Record<QueueItem['status'], string>> = {
@@ -17,16 +17,17 @@ const STATUS: Partial<Record<QueueItem['status'], string>> = {
 // Batch mode, under the camera: the record just scanned (with an Undo, for the wrong barcode), and
 // the way to the batch with how many are waiting
 export function LastScanned() {
-  const last = useLiveQuery(
-    () =>
-      db.queue
+  const last = useKept(
+    'lastScanned',
+    async () =>
+      (await db.queue
         .orderBy('createdAt')
         .reverse()
         .filter((i) => i.source !== 'csv' && i.status !== 'added')
-        .first(),
+        .first()) ?? null,
     [],
   )
-  const waiting = useLiveQuery(() => db.queue.where('status').noneOf(['added']).count(), []) ?? 0
+  const waiting = useKept('batchWaiting', () => db.queue.where('status').noneOf(['added']).count(), []) ?? 0
 
   if (!last) {
     return (

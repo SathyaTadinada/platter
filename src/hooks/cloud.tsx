@@ -8,6 +8,7 @@ import { searchMbBarcode } from '../api/musicbrainz'
 import { toast } from '../components/Toaster'
 import { quiet } from '../db/capture'
 import { db, getSetting, type QueueItem, type Session } from '../db/db'
+import { forgetKept } from '../db/kept'
 import {
   capture,
   changePassword as savePassword,
@@ -104,6 +105,8 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     off: (await getSetting<Category[]>(CLOUD.off)) ?? [],
   }))
   const enabled = Boolean(api)
+  // what pages kept was this account's, so it goes when this device gets out
+  useEffect(() => (api ? forgetKept : undefined), [api])
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

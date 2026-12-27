@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { History, ListFilter, Music2, ScanBarcode, Search as SearchIcon, Tag, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
@@ -7,7 +6,8 @@ import { DiscogsCredit } from '../components/ReleaseCardView'
 import { useSignedIn } from '../hooks/session'
 import { Menu, MenuArrow } from '../components/Menu'
 import { Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
-import { db } from '../db/db'
+import { db, getSetting } from '../db/db'
+import { useKept } from '../db/kept'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
 import { catnoCandidates } from '../lib/catno'
 import { discogsCollection } from '../lib/format'
@@ -320,7 +320,7 @@ function SearchBy({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void 
 }
 
 function RecentSearches() {
-  const recent = useLiveQuery(async () => ((await db.settings.get(RECENT_SEARCHES_KEY))?.value as RecentSearch[] | undefined) ?? [], [])
+  const recent = useKept(RECENT_SEARCHES_KEY, async () => (await getSetting<RecentSearch[]>(RECENT_SEARCHES_KEY)) ?? [], [])
   if (!recent?.length) return null
   return (
     <section className="mb-6">
@@ -352,7 +352,7 @@ function RecentSearches() {
 // Desktop only: a quick way back to what was just added
 function RecentlyAdded() {
   const { username } = useSignedIn()
-  const items = useLiveQuery(() => db.collection.orderBy('dateAdded').reverse().limit(5).toArray(), [])
+  const items = useKept('newestFive', () => db.collection.orderBy('dateAdded').reverse().limit(5).toArray(), [])
   if (!items?.length) return null
   return (
     <div className="hidden lg:block">

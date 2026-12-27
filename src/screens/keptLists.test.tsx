@@ -1,7 +1,9 @@
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { forgetKept } from '../db/kept'
 import { trackLocation } from '../lib/nav'
+import { Connections } from './account/Connections'
 import { Following } from './Following'
 import { People } from './search/People'
 
@@ -15,6 +17,7 @@ const cloud = vi.hoisted(() => ({
   api: { follows: vi.fn(), feed: vi.fn() },
   reader: { searchProfiles: vi.fn() },
   username: 'me',
+  enabled: true,
 }))
 vi.mock('../hooks/cloud', () => ({ useCloud: () => cloud }))
 vi.mock('./search/NewFromFollowing', () => ({ NewFromFollowing: () => null }))
@@ -74,4 +77,20 @@ it('keeps every page of what the people you follow added', async () => {
   expect(host.textContent).toContain('Record 2')
   expect(host.textContent).toContain('Record 1')
   expect(cloud.api.feed).toHaveBeenCalledTimes(2)
+})
+
+it('shows people as they were while they load again, and nothing kept from an account that was left', async () => {
+  const everyone = { followers: [{ username: 'ana' }], following: [], requests: [], blocked: [] }
+  cloud.api.follows.mockResolvedValueOnce(everyone).mockReturnValue(new Promise(() => {}))
+  await show(<Connections />)
+  expect(host.textContent).toContain('ana')
+  await leave()
+
+  await show(<Connections />)
+  expect(host.textContent).toContain('ana')
+  await leave()
+
+  forgetKept()
+  await show(<Connections />)
+  expect(host.textContent).not.toContain('ana')
 })

@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Disc3 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'wouter'
@@ -13,6 +12,7 @@ import { ResolveSheet } from '../components/ResolveSheet'
 import { liftStatus } from '../components/StatusBar'
 import { Button, buttonClass, Empty, List, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
+import { useKept, useKeptState } from '../db/kept'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
 import { SHARED_KEY, useQueue } from '../hooks/queue'
@@ -28,18 +28,22 @@ const inFlight = (i: QueueItem) => i.status === 'pending' || i.status === 'looki
 
 export function Batch() {
   const { username } = useSignedIn()
-  const items = useLiveQuery(() => db.queue.orderBy('createdAt').toArray(), [])
+  const items = useKept('batch', () => db.queue.orderBy('createdAt').toArray(), [])
   const atHome = useHouseholdNote()
-  const owned = useLiveQuery(async () => {
-    const all = await db.collection.toArray()
-    return {
-      releases: new Set(all.map((c) => c.releaseId)),
-      masters: new Set(all.map((c) => c.masterId).filter(Boolean)),
-      // imported rows come without covers; once a record is in the collection, its cover is known
-      covers: new Map(all.map((c) => [c.releaseId, c.thumb ?? c.cover])),
-    }
-  }, [])
-  const wants = useLiveQuery(async () => new Set((await db.wants.toArray()).map((w) => w.releaseId)), [])
+  const owned = useKept(
+    'batchOwned',
+    async () => {
+      const all = await db.collection.toArray()
+      return {
+        releases: new Set(all.map((c) => c.releaseId)),
+        masters: new Set(all.map((c) => c.masterId).filter(Boolean)),
+        // imported rows come without covers; once a record is in the collection, its cover is known
+        covers: new Map(all.map((c) => [c.releaseId, c.thumb ?? c.cover])),
+      }
+    },
+    [],
+  )
+  const wants = useKept('batchWants', async () => new Set((await db.wants.toArray()).map((w) => w.releaseId)), [])
   const { run, online, kick, startAdding } = useQueue()
   const meta = useCollectionMeta()
   const [folderId, setFolderId] = useState<number>()
@@ -50,7 +54,7 @@ export function Batch() {
   const matches = useFieldMatches()
   const currency = useProfile()?.curr_abbr ?? 'USD'
   // local copy so fast typing never writes back a stale value; saved as it changes
-  const [shared, setShared] = useState<Metadata | null>(null)
+  const [shared, setShared] = useKeptState<Metadata | null>('batchDetails', null)
   useEffect(() => {
     getSetting<Metadata>(SHARED_KEY).then((m) => setShared(m ?? {}))
   }, [])

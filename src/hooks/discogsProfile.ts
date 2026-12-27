@@ -1,6 +1,6 @@
 import { getProfile, forgetProfile } from '../api/discogs/endpoints'
 import type { UserProfile } from '../api/discogs/types'
-import { keep, lastKept } from '../db/kept'
+import { lastKept } from '../db/kept'
 import { useSignedIn } from './session'
 import { useAsync } from './useAsync'
 import { createVersion } from './version'
@@ -13,11 +13,7 @@ export function useProfile() {
   const { client, username } = useSignedIn()
   const version = profile.useVersion()
   const key = `profile ${username}`
-  const { data } = useAsync(async () => {
-    const found = await getProfile(client, username)
-    keep(key, found)
-    return found
-  }, [client, username, version])
+  const { data } = useAsync(() => getProfile(client, username), [client, username, version], key)
   return data ?? lastKept<UserProfile>(key)
 }
 

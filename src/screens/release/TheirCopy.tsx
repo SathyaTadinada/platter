@@ -18,15 +18,19 @@ export function useProfileRecord(releaseId: number): { owner: string; item: Prof
   const { reader } = useCloud()
   // a link to one of your own copies isn't someone else's copy
   const me = useSession().session?.username.toLowerCase()
-  const found = useAsync(async () => {
-    if (!owner || !key || owner.toLowerCase() === me) return null
-    const row = await reader.profileItem(owner, key)
-    const item = JSON.parse(row.value) as ProfileItem
-    // only for this release, so an old link can't put one record's details on another
-    return item.id === releaseId ? { owner, item } : null
-  }, [owner, key, releaseId, me])
+  const found = useAsync(
+    async () => {
+      if (!owner || !key || owner.toLowerCase() === me) return null
+      const row = await reader.profileItem(owner, key)
+      const item = JSON.parse(row.value) as ProfileItem
+      // only for this release, so an old link can't put one record's details on another
+      return item.id === releaseId ? { owner, item } : null
+    },
+    [owner, key, releaseId, me],
+    `theirs ${owner} ${key} ${releaseId}`,
+  )
   // undefined while it's on its way
-  return found.loading ? undefined : (found.data ?? null)
+  return found.loading ? found.data : (found.data ?? null)
 }
 
 // What they show about their copy

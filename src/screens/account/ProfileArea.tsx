@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarRange,
   ChartLine,
@@ -12,13 +11,14 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { Link } from 'wouter'
 import type { Section as ProfileSection, Who } from '../../../worker/profile'
 import { YourAvatar } from '../../components/Profile'
 import { copyText } from '../../components/Toaster'
 import { ExpandRow, howMany, IconButton, IconLink, List, Notice, Row, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
 import { db } from '../../db/db'
+import { useKept, useKeptState } from '../../db/kept'
 import { useCloud } from '../../hooks/cloud'
 import { useSession } from '../../hooks/session'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
@@ -81,8 +81,8 @@ export function ProfileActions() {
 // people around it
 export function ProfileArea({ onError }: { onError: (e: unknown) => void }) {
   const cloud = useCloud()
-  const records = useLiveQuery(() => db.collection.count(), [])
-  const [follows, setFollows] = useState<Follows | null>(null)
+  const records = useKept('records', () => db.collection.count(), [])
+  const [follows, setFollows] = useKeptState<Follows | null>('follows', null)
 
   const reload = useCallback(async () => {
     if (cloud.api) setFollows(await cloud.api.follows())

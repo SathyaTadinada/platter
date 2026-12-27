@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Share, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
@@ -9,6 +8,7 @@ import { ChartColumns, Highlights, MonthBars, RecordList, Tile, TopArtists, Year
 import { ShareSheet } from '../components/ShareSheet'
 import { Card, IconButton, Screen, Section, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
+import { useKept } from '../db/kept'
 import { useCurrency } from '../hooks/prices'
 import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
@@ -33,10 +33,14 @@ export function YourYear({ year: asked }: { year?: string }) {
   const matches = useFieldMatches()
   const [sharing, setSharing] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const data = useLiveQuery(async () => {
-    const [items, plays, lengths] = await Promise.all([libraryItems(), db.plays.toArray(), db.lengths.toArray()])
-    return { items, plays, lengths: new Map(lengths.map((l) => [l.releaseId, l])) }
-  }, [])
+  const data = useKept(
+    'year',
+    async () => {
+      const [items, plays, lengths] = await Promise.all([libraryItems(), db.plays.toArray(), db.lengths.toArray()])
+      return { items, plays, lengths: new Map(lengths.map((l) => [l.releaseId, l])) }
+    },
+    [],
+  )
 
   const paid = matches ? fieldFor(matches, 'purchasePrice')?.id : undefined
   const date = matches ? fieldFor(matches, 'purchaseDate')?.id : undefined

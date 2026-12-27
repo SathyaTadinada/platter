@@ -1,12 +1,12 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { validateToken } from '../api/listenbrainz'
 import { Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
-import { db, setSetting } from '../db/db'
+import { db, getSetting, setSetting } from '../db/db'
+import { useKept } from '../db/kept'
 import { LISTENBRAINZ_KEY, type ListenBrainzSettings } from '../lib/plays'
 
 export function ListenBrainz() {
-  const saved = useLiveQuery(async () => ((await db.settings.get(LISTENBRAINZ_KEY))?.value as ListenBrainzSettings | undefined) ?? null)
+  const saved = useKept(LISTENBRAINZ_KEY, async () => (await getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY)) ?? null, [])
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

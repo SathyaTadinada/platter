@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Printer } from 'lucide-react'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
@@ -11,7 +10,7 @@ import { useFieldMatches } from '../hooks/useFields'
 import { fieldFor } from '../lib/fields'
 import { discogsCollection, shortGrade } from '../lib/format'
 import { collectionReport } from '../lib/report'
-import { libraryItems } from '../lib/masters'
+import { useLibrary } from '../hooks/library'
 import { recordCollectionValue } from '../lib/pricing'
 import { formatMoney } from '../lib/value'
 import { usePriceBasis } from '../hooks/priceBasis'
@@ -23,10 +22,11 @@ export function Report() {
   const prices = useFreshPrices(currency)
   const basis = usePriceBasis()
   const matches = useFieldMatches()
-  const items = useLiveQuery(libraryItems, [])
+  const items = useLibrary()?.items
   const discogs = useAsync(
     () => (currency ? recordCollectionValue(client, username, currency) : Promise.resolve(undefined)),
     [client, username, currency],
+    `value ${currency}`,
   )
 
   if (!items || !prices || !currency || !matches) {

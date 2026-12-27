@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Heart, House, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useSearch } from 'wouter'
@@ -12,6 +11,7 @@ import { ShareButton } from '../components/ShareButton'
 import { toast } from '../components/Toaster'
 import { IconButton, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
+import { useKept } from '../db/kept'
 import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
@@ -25,7 +25,7 @@ export function Release({ id }: { id: string }) {
   const releaseId = Number(id)
   const { client, username } = useSignedIn()
   const back = useBack('/search')
-  const release = useAsync(() => getRelease(client, releaseId, { photos: true }), [client, releaseId])
+  const release = useAsync(() => getRelease(client, releaseId, { photos: true }), [client, releaseId], `release ${releaseId}`)
   const published = useTheirCopy(Number(id))
   const [, navigate] = useLocation()
   const search = new URLSearchParams(useSearch())
@@ -38,20 +38,28 @@ export function Release({ id }: { id: string }) {
   const home = search.get('home')
   const copyId = Number(search.get('copy'))
   const theirs = home ? theirItems.find((i) => i.owner === home && i.instanceId === copyId && i.releaseId === releaseId) : undefined
-  const shared = useLiveQuery(async () => (home && copyId ? (await db.housemates.get([home, copyId]))?.copy : undefined), [home, copyId])
+  const shared = useKept(
+    `theirs ${home} ${copyId}`,
+    async () => (home && copyId ? (await db.housemates.get([home, copyId]))?.copy : undefined),
+    [home, copyId],
+  )
   const [adding, setAdding] = useState(false)
 
   const r = release.data
-  const own = useLiveQuery(async () => {
-    const copies = await db.collection.where('releaseId').equals(releaseId).toArray()
-    const pressings = r?.master_id
-      ? (await db.collection.where('masterId').equals(r.master_id).toArray()).filter((p) => p.releaseId !== releaseId)
-      : []
-    const wanted = Boolean(await db.wants.get(releaseId))
-    return { copies, pressings, wanted }
-  }, [releaseId, r?.master_id])
+  const own = useKept(
+    `own ${releaseId} ${r?.master_id}`,
+    async () => {
+      const copies = await db.collection.where('releaseId').equals(releaseId).toArray()
+      const pressings = r?.master_id
+        ? (await db.collection.where('masterId').equals(r.master_id).toArray()).filter((p) => p.releaseId !== releaseId)
+        : []
+      const wanted = Boolean(await db.wants.get(releaseId))
+      return { copies, pressings, wanted }
+    },
+    [releaseId, r?.master_id],
+  )
   // the local index might be a few hours old; check this one live too
-  const live = useAsync(() => getOwnedInstances(client, username, releaseId).catch(() => null), [releaseId])
+  const live = useAsync(() => getOwnedInstances(client, username, releaseId).catch(() => null), [releaseId], `live ${releaseId}`)
   const copyCount = Math.max(own?.copies.length ?? 0, live.data?.releases.length ?? 0)
 
   async function toggleWant() {

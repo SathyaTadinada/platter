@@ -31,5 +31,5 @@ export async function loadCollectionMeta(client: DiscogsClient, username: string
 export function useCollectionMeta() {
   const { client, username } = useSignedIn()
   const v = meta.useVersion()
-  return useAsync(() => loadCollectionMeta(client, username), [client, username, v])
+  return useAsync(() => loadCollectionMeta(client, username), [client, username, v], `meta ${username}`)
 }

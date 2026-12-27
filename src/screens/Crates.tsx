@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
@@ -8,6 +7,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { NewCrateDialog } from '../components/CrateSelect'
 import { Button, IconButton, List, LoadError, Notice, Screen, Spinner } from '../components/ui'
 import { db } from '../db/db'
+import { useKept } from '../db/kept'
 import { useSignedIn } from '../hooks/session'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { plural } from '../lib/format'
@@ -44,11 +44,15 @@ export function Crates() {
   }
 
   // counted here, so records just added or moved are in
-  const counts = useLiveQuery(async () => {
-    const n = new Map<number, number>()
-    for (const { folderId } of await db.collection.toArray()) n.set(folderId, (n.get(folderId) ?? 0) + 1)
-    return n
-  }, [])
+  const counts = useKept(
+    'crateCounts',
+    async () => {
+      const n = new Map<number, number>()
+      for (const { folderId } of await db.collection.toArray()) n.set(folderId, (n.get(folderId) ?? 0) + 1)
+      return n
+    },
+    [],
+  )
   const folders = (meta.data?.folders ?? []).map((f) => ({ ...f, count: counts ? (counts.get(f.id) ?? 0) : f.count }))
 
   return (

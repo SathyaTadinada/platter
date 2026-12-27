@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { useLocation } from 'wouter'
 import { deleteInstance, getRelease } from '../api/discogs/endpoints'
@@ -14,6 +13,7 @@ import { useProfile } from '../hooks/discogsProfile'
 import { Stars } from '../components/Stars'
 import { Button, LoadError, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
+import { useKept } from '../db/kept'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useRecord } from '../hooks/library'
 import { useSignedIn } from '../hooks/session'
@@ -32,34 +32,46 @@ export function Record({ id }: { id: string }) {
   const back = useBack('/')
   const [, navigate] = useLocation()
   const item = useRecord(instanceId)
-  const original = useLiveQuery(async () => (item?.masterId ? (await db.masters.get(item.masterId))?.year : 0), [item?.masterId])
+  const original = useKept(`original ${item?.masterId}`, async () => (item?.masterId ? (await db.masters.get(item.masterId))?.year : 0), [
+    item?.masterId,
+  ])
   const meta = useCollectionMeta()
   const matches = useFieldMatches()
   const currency = useProfile()?.curr_abbr ?? 'USD'
   const mediaField = matches ? fieldFor(matches, 'mediaCondition')?.id : undefined
-  const release = useAsync(async () => {
-    if (!item) return undefined
-    const r = await getRelease(client, item.releaseId)
-    rememberRelease(r) // so scanning this record later in Play mode needs no search
-    rememberLength(r)
-    rememberContents(r)
-    return r
-  }, [item?.releaseId])
+  const release = useAsync(
+    async () => {
+      if (!item) return undefined
+      const r = await getRelease(client, item.releaseId)
+      rememberRelease(r) // so scanning this record later in Play mode needs no search
+      rememberLength(r)
+      rememberContents(r)
+      return r
+    },
+    [item?.releaseId],
+    item ? `catalog ${item.releaseId}` : undefined,
+  )
   const [error, setError] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const wanted = useLiveQuery(async () => (item ? Boolean(await db.wants.get(item.releaseId)) : false), [item?.releaseId])
+  const wanted = useKept(`wanted ${item?.releaseId}`, async () => (item ? Boolean(await db.wants.get(item.releaseId)) : false), [
+    item?.releaseId,
+  ])
 
   // other copies of this release, and other pressings of the same album
-  const related = useLiveQuery(async () => {
-    if (!item) return { copies: [] as LibraryItem[], pressings: [] as LibraryItem[] }
-    const copies = await db.collection.where('releaseId').equals(item.releaseId).toArray()
-    const pressings = item.masterId ? await db.collection.where('masterId').equals(item.masterId).toArray() : []
-    return {
-      copies: copies.filter((c) => c.instanceId !== item.instanceId),
-      pressings: pressings.filter((p) => p.releaseId !== item.releaseId),
-    }
-  }, [item?.instanceId, item?.releaseId, item?.masterId])
+  const related = useKept(
+    `related ${item?.instanceId}`,
+    async () => {
+      if (!item) return { copies: [] as LibraryItem[], pressings: [] as LibraryItem[] }
+      const copies = await db.collection.where('releaseId').equals(item.releaseId).toArray()
+      const pressings = item.masterId ? await db.collection.where('masterId').equals(item.masterId).toArray() : []
+      return {
+        copies: copies.filter((c) => c.instanceId !== item.instanceId),
+        pressings: pressings.filter((p) => p.releaseId !== item.releaseId),
+      }
+    },
+    [item?.instanceId, item?.releaseId, item?.masterId],
+  )
 
   if (item === undefined) {
     return (

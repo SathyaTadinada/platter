@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Row } from '../../components/CopyDetails'
 import { DateInput } from '../../components/DateInput'
@@ -8,6 +7,7 @@ import { statCard } from '../../components/stats'
 import { toast } from '../../components/Toaster'
 import { Button, inline, List, Section } from '../../components/ui'
 import { db } from '../../db/db'
+import { useKept } from '../../db/kept'
 import { checkPrices, useCurrency, usePriceCheck } from '../../hooks/prices'
 import { useHousehold } from '../../hooks/household'
 import { useSignedIn } from '../../hooks/session'
@@ -26,27 +26,31 @@ export function Stylus() {
   const check = usePriceCheck()
   const { change } = useHousehold()
   const [editing, setEditing] = useState(false)
-  const data = useLiveQuery(async () => {
-    const [yours, shared, plays, lengths, missing] = await Promise.all([
-      stylusSettings(),
-      sharedStylus(),
-      db.plays.toArray(),
-      db.lengths.toArray(),
-      staleLengths(),
-    ])
-    const settings = shared ? { since: shared.fitted ?? undefined, lifespan: shared.lifespan } : yours
-    // yours come from the log here, so one just logged is in already
-    const you = stylusUse(plays, new Map(lengths.map((l) => [l.releaseId, l])), settings.since)
-    const people = shared?.people.map((p) => ({ name: p.username, ...daysUse(p.days, settings.since) })) ?? []
-    const use = people.reduce((sum, p) => ({ ...sum, hours: sum.hours + p.hours, plays: sum.plays + p.plays }), you)
-    return {
-      settings,
-      shared: Boolean(shared),
-      use,
-      people: people.length ? [{ name: 'You', ...you }, ...people] : [],
-      missing: missing.length,
-    }
-  })
+  const data = useKept(
+    'stylus',
+    async () => {
+      const [yours, shared, plays, lengths, missing] = await Promise.all([
+        stylusSettings(),
+        sharedStylus(),
+        db.plays.toArray(),
+        db.lengths.toArray(),
+        staleLengths(),
+      ])
+      const settings = shared ? { since: shared.fitted ?? undefined, lifespan: shared.lifespan } : yours
+      // yours come from the log here, so one just logged is in already
+      const you = stylusUse(plays, new Map(lengths.map((l) => [l.releaseId, l])), settings.since)
+      const people = shared?.people.map((p) => ({ name: p.username, ...daysUse(p.days, settings.since) })) ?? []
+      const use = people.reduce((sum, p) => ({ ...sum, hours: sum.hours + p.hours, plays: sum.plays + p.plays }), you)
+      return {
+        settings,
+        shared: Boolean(shared),
+        use,
+        people: people.length ? [{ name: 'You', ...you }, ...people] : [],
+        missing: missing.length,
+      }
+    },
+    [],
+  )
 
   // records played since the last check have no length yet
   const missing = data?.missing ?? 0

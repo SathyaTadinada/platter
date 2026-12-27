@@ -7,6 +7,7 @@ import { useCloud } from '../../hooks/cloud'
 import { statusOf, whyNot, type Follows, type Person } from '../../lib/cloud'
 import { replaceAddress } from '../../lib/nav'
 import { explain } from './shared'
+import { useKeptState } from '../../db/kept'
 
 export type FollowList = 'followers' | 'following' | 'requests' | 'blocked'
 
@@ -37,7 +38,7 @@ export function Connections() {
   const cloud = useCloud()
   const asked = new URLSearchParams(useSearch()).get('list')
   const [list, setList] = useState<FollowList>(LISTS.includes(asked as FollowList) ? (asked as FollowList) : 'followers')
-  const [follows, setFollows] = useState<Follows | null>(null)
+  const [follows, setFollows] = useKeptState<Follows | null>('follows', null)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
 

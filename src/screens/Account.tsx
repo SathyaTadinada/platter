@@ -33,6 +33,7 @@ import { EditPasskey } from './account/EditPasskey'
 import { GetIn } from './account/GetIn'
 import { created, explain } from './account/shared'
 import { ProfileActions, ProfileArea, ProfileShows } from './account/ProfileArea'
+import { useKeptState } from '../db/kept'
 
 // Album years, record lengths, and the barcode index ('catalog') aren't listed: they're public catalog
 // data that only makes a new device quicker to set up, so they always sync
@@ -60,9 +61,9 @@ const columns = 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8'
 // The account's own details, loaded from the server and loaded again after each change
 function useAccountData() {
   const { api } = useCloud()
-  const [account, setAccount] = useState<AccountInfo | null>(null)
-  const [devices, setDevices] = useState<DeviceInfo[] | null>(null)
-  const [passkeys, setPasskeys] = useState<PasskeyInfo[] | null>(null)
+  const [account, setAccount] = useKeptState<AccountInfo | null>('account', null)
+  const [devices, setDevices] = useKeptState<DeviceInfo[] | null>('devices', null)
+  const [passkeys, setPasskeys] = useKeptState<PasskeyInfo[] | null>('passkeys', null)
   const reload = useCallback(async () => {
     if (!api) return
     const [a, d, p] = await Promise.all([api.account(), api.devices(), api.passkeys()])
