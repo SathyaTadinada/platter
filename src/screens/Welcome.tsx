@@ -109,7 +109,7 @@ export function Welcome({ error }: { error?: string }) {
 
       <p className="text-xs text-stone-500">
         Free and open source ·{' '}
-        <Link href="/about" className="underline underline-offset-2">
+        <Link href="/privacy" className="underline underline-offset-2">
           Privacy
         </Link>
       </p>

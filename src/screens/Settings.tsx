@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Tag,
   Upload,
+  ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { getFields } from '../api/discogs/endpoints'
@@ -355,6 +356,7 @@ export function Settings() {
               {install && <Row icon={<MonitorDown size={20} />} label="Install Platter" onClick={install} />}
               <Row icon={<MessageSquareWarning size={20} />} label="Report a problem" href={REPORT} />
               <Row icon={<Info size={20} />} label="About" href="/about" />
+              <Row icon={<ShieldCheck size={20} />} label="Privacy policy" href="/privacy" />
             </List>
           </Section>
         </div>

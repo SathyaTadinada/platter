@@ -31,6 +31,8 @@ No Discogs account? [The demo](https://platter.tadinada.com/?demo) has a sample 
 
 ## How it works
 
+The [privacy policy](https://platter.tadinada.com/privacy) says what's kept and who can see it, for platter.tadinada.com. If you run your own copy, change `src/screens/Privacy.tsx` to say who runs it, how to reach them, and where the data is.
+
 Without a Platter account, everything stays in your browser and the app calls `api.discogs.com` directly. "Log in with Discogs" uses OAuth, which needs the app secret, so a small Cloudflare Worker (`worker/`) signs each request. To sign, it gets your OAuth token and token secret and the URL being requested. It doesn't store or log them, and Discogs' responses go straight to your browser. Personal access tokens don't need signing.
 
 ### What a Platter account keeps on the server

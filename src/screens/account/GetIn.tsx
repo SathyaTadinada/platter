@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'wouter'
 import { PairingCodeInput } from '../../components/PairingCode'
 import { fieldClass, PasswordInput } from '../../components/PasswordField'
 import { Button, Card, Notice, Section } from '../../components/ui'
@@ -89,6 +90,11 @@ export function GetIn() {
         >
           {busy ? 'Checking with Discogs…' : 'Create account'}
         </Button>
+        <p className="text-center text-xs text-stone-500">
+          <Link href="/privacy" className="underline underline-offset-2">
+            Privacy policy
+          </Link>
+        </p>
       </div>
     )
   } else if (mode === 'code') {

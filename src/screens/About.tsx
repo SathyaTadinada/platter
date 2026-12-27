@@ -1,4 +1,4 @@
-import { Camera, Cloud, KeyRound, LogOut, Plug, ShieldCheck } from 'lucide-react'
+import { Camera, Cloud, Eye, KeyRound, LogOut, Plug, ShieldCheck, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ExternalLink, Screen, Section } from '../components/ui'
 import { useSession } from '../hooks/session'
@@ -9,7 +9,7 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <ShieldCheck size={20} />,
     title: 'No tracking',
-    text: 'No ads or analytics. A Platter account is optional.',
+    text: 'No ads, and no analytics in the app. A Platter account is optional.',
   },
   {
     icon: <Camera size={20} />,
@@ -41,6 +41,16 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
     title: 'Signing out',
     text: 'Signing out clears Platter’s data from this browser, except for your preferences and album details, like years, lengths, and credits. You can choose to delete those too. Anything synced stays in your Platter account.',
   },
+  {
+    icon: <Eye size={20} />,
+    title: 'Who can see it',
+    text: 'Other people see only what you choose to share. Whoever runs Platter’s server can read what’s synced, apart from scrobbling connections, which are encrypted.',
+  },
+  {
+    icon: <Trash2 size={20} />,
+    title: 'Deleting it',
+    text: 'Turn off what you don’t want synced, or delete your account, and it’s gone from backups within 7 days. Album years, record lengths, and barcodes always sync.',
+  },
 ]
 
 export function About() {
@@ -53,7 +63,7 @@ export function About() {
         </p>
       </Section>
 
-      <Section title="Privacy">
+      <Section title="Privacy" link={{ label: 'Privacy policy', href: '/privacy' }}>
         <ul className="grid gap-3 sm:grid-cols-2">
           {PRIVACY.map((p) => (
             <li key={p.title} className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">

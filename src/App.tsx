@@ -39,6 +39,7 @@ import { Welcome } from './screens/Welcome'
 // Pages most visits don't open load the first time they're needed, so opening the app reads less code.
 // The service worker keeps them all, so they still open offline.
 const About = page(() => import('./screens/About').then((m) => m.About))
+const Privacy = page(() => import('./screens/Privacy').then((m) => m.Privacy))
 const Crates = page(() => import('./screens/Crates').then((m) => m.Crates))
 const Import = page(() => import('./screens/Import').then((m) => m.Import))
 const Account = page(() => import('./screens/Account').then((m) => m.Account))
@@ -139,6 +140,7 @@ function Routes({ error }: { error?: string }) {
       <Suspense fallback={<Spinner />}>
         <Switch>
           <Route path="/about" component={About} />
+          <Route path="/privacy" component={Privacy} />
           {/* a record opened from someone's profile, read-only */}
           <Route path="/release/:id">
             {(p) => (
@@ -218,6 +220,7 @@ function Routes({ error }: { error?: string }) {
                     <Route path="/u/:username">{(p) => <Profile key={p.username} username={p.username!} />}</Route>
                     <Route path="/value" component={Stats} />
                     <Route path="/about" component={About} />
+                    <Route path="/privacy" component={Privacy} />
                     {/* an address that isn't a page goes home, so the bar doesn't keep saying it */}
                     <Route>
                       <Redirect to="/" replace />
