@@ -25,7 +25,7 @@ import { getFields } from '../api/discogs/endpoints'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { useInstallPrompt } from '../components/InstallHint'
 import { ProfileLink } from '../components/Profile'
-import { Button, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
+import { Button, endsPage, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { useCloud, useYourPage } from '../hooks/cloud'
@@ -190,7 +190,7 @@ export function Settings() {
           </div>
         </ConfirmDialog>
       )}
-      <div className="lg:grid lg:grid-cols-2 lg:gap-x-8">
+      <div className={`lg:grid lg:grid-cols-2 lg:gap-x-8 ${endsPage}`}>
         <div>
           <Section title="Account">
             <List>

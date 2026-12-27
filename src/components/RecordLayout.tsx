@@ -11,7 +11,7 @@ import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
 import { DiscogsCredit } from './ReleaseCardView'
 import { RecordRow, statList } from './stats'
-import { Notice, Section, Spinner } from './ui'
+import { endsPage, Notice, Section, Spinner } from './ui'
 
 export type Tag = { label: string; href?: string }
 
@@ -83,7 +83,7 @@ export function RecordLayout({
 
   return (
     <>
-      <div className="lg:grid lg:grid-cols-[minmax(0,17rem)_1fr] lg:gap-8 xl:grid-cols-[minmax(0,22rem)_1fr] xl:gap-10">
+      <div className={`lg:grid lg:grid-cols-[minmax(0,17rem)_1fr] lg:gap-8 xl:grid-cols-[minmax(0,22rem)_1fr] xl:gap-10 ${endsPage}`}>
         <div ref={stickyColumn} className="space-y-6 lg:sticky lg:self-start">
           <div>
             <Cover item={cover} className="mx-auto aspect-square w-full max-w-sm rounded-2xl shadow-xl ring-1 ring-black/10" />

@@ -5,7 +5,7 @@ import { ReadPhotoButton } from '../components/ReadPhotoButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { useSignedIn } from '../hooks/session'
 import { Menu, MenuArrow } from '../components/Menu'
-import { Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
+import { endsPage, Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
@@ -114,7 +114,7 @@ export function Search() {
 
   return (
     <Screen title="Search" width="wide" toolbar={kinds}>
-      <div className="lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-12">
+      <div className={`lg:grid lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-12 ${kind === 'people' ? endsPage : ''}`}>
         {/* People fills both columns itself */}
         {kind === 'people' && <People />}
         <div className={kind === 'people' ? 'hidden' : ''}>
@@ -234,7 +234,7 @@ export function Search() {
 
         {/* a line between the two lists when both are there */}
         {kind === 'music' && (
-          <div className="mt-8 lg:mt-0 [&>*+*]:border-t [&>*+*]:border-stone-200 [&>*+*]:pt-6 dark:[&>*+*]:border-stone-800">
+          <div className={`mt-8 lg:mt-0 [&>*+*]:border-t [&>*+*]:border-stone-200 [&>*+*]:pt-6 dark:[&>*+*]:border-stone-800 ${endsPage}`}>
             <RecentSearches />
             <RecentlyAdded />
           </div>

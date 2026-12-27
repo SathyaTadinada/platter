@@ -20,7 +20,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { PairingCodeDisplay } from '../components/PairingCode'
 import { Sheet } from '../components/Sheet'
 import { toast } from '../components/Toaster'
-import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Switch } from '../components/ui'
+import { Button, Card, endsPage, ExpandRow, howMany, List, Notice, Row, Screen, Section, Switch } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
 import { useEdits } from '../hooks/useEdits'
@@ -143,7 +143,7 @@ function SignedIn() {
   return (
     <>
       <ProfileArea onError={(e) => setError(explain(e))} />
-      <div className={columns}>
+      <div className={`${columns} ${endsPage}`}>
         {stopping && (
           <ConfirmDialog
             title={`Stop syncing ${stopping.label.toLowerCase()}?`}

@@ -118,7 +118,7 @@ export function ProfileArea({ onError }: { onError: (e: unknown) => void }) {
     <>
       {cloud.hidden && <Notice tone="warn">Your profile has been hidden.</Notice>}
       <Section>
-        <div className={`${card} ${plain} flex flex-col gap-5 p-5 sm:flex-row sm:items-center`}>
+        <div className={`${card} ${plain} flex flex-col gap-5 p-5 sm:flex-row lg:p-4 sm:items-center`}>
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <YourAvatar size="size-16" />
             <div className="min-w-0">

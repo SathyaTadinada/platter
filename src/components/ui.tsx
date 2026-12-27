@@ -158,6 +158,8 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
 // Every page shares one container so titles line up; narrow pages just keep
 // their content to a readable width, left-aligned
 const container = 'mx-auto w-full max-w-7xl px-4 lg:px-8'
+// Columns that end a page: a grid keeps its sections' margins to itself, so this takes the last one's back
+export const endsPage = 'lg:-mb-6'
 const widths = { narrow: 'max-w-2xl', wide: 'max-w-6xl', full: '' }
 
 // Page with a header that stays put and covers the status bar area,
@@ -250,8 +252,9 @@ export function Screen({
           </div>
         )}
         {slot ? <div className="shrink-0 print:hidden" style={{ height }} aria-hidden /> : bar}
-        <div className={`${container} pt-4 pb-8 lg:pt-6 ${fill ? 'flex flex-1 flex-col' : ''}`}>
-          <div className={`${widths[width]} ${fill ? 'flex w-full flex-1 flex-col' : ''}`}>{children}</div>
+        {/* on wide screens the space at the end is a margin, so the last section's own falls inside it instead of adding to it */}
+        <div className={`${container} pt-4 pb-8 lg:pt-6 ${fill ? 'flex flex-1 flex-col lg:pb-6' : 'lg:flow-root lg:pb-0'}`}>
+          <div className={`${widths[width]} ${fill ? 'flex w-full flex-1 flex-col' : 'lg:mb-6'}`}>{children}</div>
         </div>
       </div>
     </>
