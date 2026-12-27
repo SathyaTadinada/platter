@@ -9,7 +9,7 @@ import { deviceAccount, forget } from './sync'
 type DBT = ReturnType<typeof testDB>
 
 let nextId = 1
-let now = 1000
+let now = Date.now()
 async function person(db: DBT, username: string) {
   const { device } = await discogsSignIn(db, { id: nextId++, username }, true, 1000)
   return deviceAccount(db, device!, 1000)
@@ -62,6 +62,18 @@ describe('joining a household', () => {
     await cancelInvite(db, ana, 'ben')
     expect((await state(db, ben)).invites).toEqual([])
     expect(await left(db, 'household_members')).toBe(0)
+  })
+
+  it('takes back an invitation after two weeks, and the records waiting behind it', async () => {
+    const db = testDB()
+    const [ana, ben] = [await person(db, 'ana'), await person(db, 'ben')]
+    const sent = Date.now()
+    const days = (n: number) => sent + n * 24 * 60 * 60_000
+    await invite(db, ana, 'ben', sent)
+    await publish(db, ana, [{ key: '1', value: '{}' }])
+    const [{ id }] = (await state(db, ben, days(13))).invites
+    await expect(respond(db, ben, id, true, days(15))).rejects.toMatchObject({ status: 404 })
+    for (const t of ['household_invites', 'household_members', 'household_rows']) expect(await left(db, t)).toBe(0)
   })
 
   it('is one household each, though one nobody has joined yet gives way', async () => {

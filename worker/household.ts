@@ -11,6 +11,7 @@ import { parseDetails } from './profile'
 import { MAX_PUSH, newId, SyncError, type DB } from './sync'
 
 export const MAX_MEMBERS = 6
+const INVITED_FOR = 14 * 24 * 60 * 60_000 // then it's as if it was never sent
 const MAX_ROWS = 500 // one page of someone's records
 const MAX_VALUE = 20_000
 const MAX_CRATES = 500
@@ -55,7 +56,8 @@ const readList = <T>(stored: string | undefined, parse: (x: unknown) => T[]): T[
 
 const avatarOf = (about: string | null) => (JSON.parse(pictureOnly(about) ?? '{}') as { avatar?: string }).avatar ?? null
 
-export async function state(db: DB, me: string): Promise<HouseholdState> {
+export async function state(db: DB, me: string, now = Date.now()): Promise<HouseholdState> {
+  await expire(db, now)
   const household = await householdOf(db, me)
   const [members, sent, invites, sharing] = await Promise.all([
     db
@@ -179,6 +181,21 @@ async function tidy(db: DB, household: string) {
   ])
 }
 
+// Invitations nobody answered, everyone's, so records sent ahead go even if whoever sent them never comes back
+async function expire(db: DB, now: number) {
+  const old = 'created_at < ?1'
+  const { results } = await db
+    .prepare(`SELECT DISTINCT household FROM household_invites WHERE ${old}`)
+    .bind(now - INVITED_FOR)
+    .all<{ household: string }>()
+  if (!results.length) return
+  await db
+    .prepare(`DELETE FROM household_invites WHERE ${old}`)
+    .bind(now - INVITED_FOR)
+    .run()
+  for (const { household } of results) await tidy(db, household)
+}
+
 // Whether someone in a household has blocked this person, or the other way round. Joining would show
 // them each other's records, whoever did the inviting.
 const BLOCKED_IN = `EXISTS (SELECT 1 FROM household_members x JOIN blocks b
@@ -224,6 +241,7 @@ export async function cancelInvite(db: DB, me: string, username: unknown) {
 
 export async function respond(db: DB, me: string, id: unknown, accept: boolean, now = Date.now()) {
   if (typeof id !== 'string' || !id || id.length > 100) throw new SyncError(400, 'Bad invitation')
+  await expire(db, now)
   const invited = () => db.prepare('SELECT 1 AS x FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).first()
   if (!(await invited())) throw new SyncError(404, 'No such invitation')
   if (!accept) {

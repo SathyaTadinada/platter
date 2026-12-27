@@ -135,7 +135,7 @@ export function Household() {
                         const joined = await act(
                           (api) => api.respondHousehold(i.id, true),
                           (code) =>
-                            code === 404 ? 'That invitation was taken back.' : code === 409 ? 'That household is full.' : undefined,
+                            code === 404 ? 'That invitation isn’t open anymore.' : code === 409 ? 'That household is full.' : undefined,
                         )
                         if (joined) toast(`You’re in ${i.username}’s household`, { tone: 'success' })
                       }}

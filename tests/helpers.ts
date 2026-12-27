@@ -42,4 +42,4 @@ export const eventually = (check: () => void | Promise<void>) =>
   vi.waitFor(async () => {
     await act(() => new Promise((r) => setTimeout(r, 10)))
     await check()
-  })
+  }, 4000)

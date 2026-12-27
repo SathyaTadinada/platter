@@ -27,6 +27,8 @@ import { logPlay } from '../src/lib/plays'
 import { saveStylusSettings } from '../src/lib/stylus'
 import type { CopyChoice } from '../src/lib/profile'
 
+const SENT = Date.now() - 60_000 // invitations end after two weeks
+
 const record = (id: number, extra: Partial<LibraryItem> = {}): LibraryItem => ({
   instanceId: id,
   releaseId: id * 10,
@@ -67,8 +69,8 @@ async function home() {
     return { account, api }
   }
   const [ana, ben] = [await person(1, 'ana'), await person(2, 'ben')]
-  await server.invite(d1, ana.account, 'ben', 10)
-  await server.respond(d1, ben.account, (await server.state(d1, ben.account)).invites[0].id, true, 20)
+  await server.invite(d1, ana.account, 'ben', SENT + 10)
+  await server.respond(d1, ben.account, (await server.state(d1, ben.account)).invites[0].id, true, SENT + 20)
   const live = async () => (await server.rows(d1, ben.account, 'ana', 0)).rows.flatMap((r) => (r.value ? [Number(r.key)] : [])).sort()
   return { d1, ana, ben, live }
 }
@@ -167,8 +169,8 @@ describe('sending your records', () => {
     await load([record(1)], 900)
     await send(ana.api)
     await ana.api.leaveHousehold()
-    await server.invite(d1, ben.account, 'ana', 30)
-    await server.respond(d1, ana.account, (await ana.api.household()).invites[0].id, true, 40)
+    await server.invite(d1, ben.account, 'ana', SENT + 30)
+    await server.respond(d1, ana.account, (await ana.api.household()).invites[0].id, true, SENT + 40)
     expect(await send(ana.api)).toBe(1)
     expect(await live()).toEqual([1])
   })
