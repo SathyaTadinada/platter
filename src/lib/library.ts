@@ -314,6 +314,22 @@ export function filterItems(items: LibraryItem[], q: LibraryQuery, also?: Also):
   return items.filter((i) => (matchesText(i, words) || also?.has(i.instanceId)) && passes(i, q.filters))
 }
 
+// A record that several people in a household have is shown once: as your copy when you have one, else as
+// the first of theirs. copies has the ones it stands for, by the one that's shown. Your own copies all
+// show, as they do on Discogs. Needs yours first.
+export function oneOfEach(items: LibraryItem[]): { shown: LibraryItem[]; copies: Map<number, LibraryItem[]> } {
+  const first = new Map<number, LibraryItem>()
+  const copies = new Map<number, LibraryItem[]>()
+  const shown = items.filter((i) => {
+    const same = first.get(i.releaseId)
+    if (!same) first.set(i.releaseId, i)
+    if (!same || !i.owner) return true
+    copies.set(same.instanceId, [...(copies.get(same.instanceId) ?? []), i])
+    return false
+  })
+  return { shown, copies }
+}
+
 // ---- sorting and grouping ----
 
 // "The Beatles" sorts under B
@@ -493,6 +509,21 @@ export function facets(
   const [playCount, paid] = [fieldFor(matches, 'playCount')?.id, fieldFor(matches, 'purchasePrice')?.id]
   const dates = new Set([fieldFor(matches, 'lastPlayed')?.id, fieldFor(matches, 'purchaseDate')?.id])
 
+  // records with each value, one that several people have counting once, as it's shown
+  const tally = (list: LibraryItem[], valuesOf: (i: LibraryItem) => string[]) => {
+    const seen = new Set<string>()
+    return count(
+      list.map((i) =>
+        valuesOf(i).filter((v) => {
+          const key = `${i.releaseId} ${v}`
+          const again = Boolean(i.owner) && seen.has(key)
+          seen.add(key)
+          return !again
+        }),
+      ),
+    )
+  }
+
   const fieldOptions = (field: CollectionField) => {
     const list = without(`field:${field.id}`)
     // prices go in ranges, as in the By price chart
@@ -500,15 +531,13 @@ export function facets(
       return PRICE_RANGES.map((r) => ({
         value: `range:${r[0]}-${r[1] === Infinity ? '' : r[1]}`,
         label: rangeLabel(r, money),
-        count: list.filter((i) => inRange(parseMoney(i.fields[field.id] ?? ''), r)).length,
+        count: oneOfEach(list.filter((i) => inRange(parseMoney(i.fields[field.id] ?? ''), r))).shown.length,
       })).filter((o) => o.count > 0)
-    const options = count(
-      list.map((i) => {
-        const v = i.fields[field.id]
-        // a play count of 0 is the same as never played; a loan goes by who has it
-        return v && !(field.id === playCount && v === '0') ? [loanName(v)] : []
-      }),
-    )
+    const options = tally(list, (i) => {
+      const v = i.fields[field.id]
+      // a play count of 0 is the same as never played; a loan goes by who has it
+      return v && !(field.id === playCount && v === '0') ? [loanName(v)] : []
+    })
     // dates read as dates, newest first
     if (dates.has(field.id))
       return options
@@ -517,14 +546,14 @@ export function facets(
     return options
   }
 
-  const decade = count(without('decade').map((i) => [String(decadeOf(yearOf(i)))]))
+  const decade = tally(without('decade'), (i) => [String(decadeOf(yearOf(i)))])
     .map((o) => ({ ...o, label: o.value === '0' ? 'Unknown' : `${o.value}s` }))
     .sort((a, b) => Number(b.value) - Number(a.value))
 
   const rating = [5, 4, 3, 2, 1].map((n) => ({
     value: String(n),
     label: n === 5 ? '★★★★★' : `${'★'.repeat(n)} and up`,
-    count: without('rating').filter((i) => i.rating >= n).length,
+    count: oneOfEach(without('rating').filter((i) => i.rating >= n)).shown.length,
   }))
 
   // every crate, even empty ones, so any of them can be picked. A housemate's crates aren't yours.
@@ -535,10 +564,10 @@ export function facets(
 
   return {
     folder,
-    format: count(without('format').map((i) => i.formatNames)),
-    tag: count(without('tag').map((i) => i.formatTags)),
-    genre: count(without('genre').map((i) => i.genres)),
-    style: count(without('style').map((i) => i.styles)),
+    format: tally(without('format'), (i) => i.formatNames),
+    tag: tally(without('tag'), (i) => i.formatTags),
+    genre: tally(without('genre'), (i) => i.genres),
+    style: tally(without('style'), (i) => i.styles),
     decade,
     rating: rating.filter((r) => r.count > 0),
     fields: fields

@@ -265,6 +265,11 @@ export function householdNote({ same, pressing }: InHousehold): string | undefin
   return who.length ? `${andList(who)} ${who.length > 1 ? 'have' : 'has'} ${what}` : undefined
 }
 
+// Who has a record that's shown once for everyone, unless it's only you
+export function whoHas(yours: boolean, owners: string[]): string | undefined {
+  return owners.length ? andList(yours ? ['You', ...owners] : owners) : undefined
+}
+
 // Where a record opens: yours on its own page, a housemate's as the release with their copy on it
 export const recordHref = (i: Pick<LibraryItem, 'instanceId'> & Partial<Pick<LibraryItem, 'owner' | 'releaseId'>>) =>
   i.owner ? `/release/${i.releaseId}?home=${encodeURIComponent(i.owner)}&copy=${i.instanceId}` : `/collection/${i.instanceId}`

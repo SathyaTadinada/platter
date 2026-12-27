@@ -14,7 +14,7 @@ import { db, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { isCurrent, useFoundInside, useLibrary } from '../hooks/library'
 import { useHousehold } from '../hooks/household'
-import { recordsOf } from '../lib/household'
+import { recordsOf, whoHas } from '../lib/household'
 import { useSignedIn } from '../hooks/session'
 import { useSync } from '../hooks/sync'
 import { useFieldMatches } from '../hooks/useFields'
@@ -27,6 +27,7 @@ import { useCurrency, useFreshPrices } from '../hooks/prices'
 import {
   activeFilterCount,
   facets as buildFacets,
+  oneOfEach,
   filterItems,
   groupItems,
   parseQuery,
@@ -81,12 +82,17 @@ export function Collection() {
 
   const library = useLibrary()
   // yours, and your housemates' beside them. A crate is one of yours, so with one picked only yours count.
-  const { others, items: theirItems } = useHousehold()
+  const { others, items: theirItems, owners } = useHousehold()
   const together = others.length > 0
   const me = username.toLowerCase()
   const asked = query.filters.folder !== undefined ? me : query.whose?.toLowerCase()
   const whose = together && (asked === me || others.some((m) => m.username === asked)) ? asked : undefined
   const items = useMemo(() => library && recordsOf(library.items, theirItems, whose, me), [library, theirItems, whose, me])
+
+  const total = useMemo(() => oneOfEach(items ?? []).shown.length, [items])
+  const yours = useMemo(() => new Set(library?.items.map((i) => i.releaseId)), [library])
+  // with everyone's together, whose it is
+  const ownerOf = (i: LibraryItem) => (whose || !together ? undefined : whoHas(yours.has(i.releaseId), owners(i.releaseId).same))
 
   // a different list of records, so from its start
   const setQuery = (next: LibraryQuery) => {
@@ -168,11 +174,14 @@ export function Collection() {
 
   // records a song or credit on them matched, after the ones matched by their own title, artist, and so on
   const { found, unread } = useFoundInside(items, query.q)
-  const filtered = useMemo(() => {
-    if (!items) return []
-    const all = sortItems(filterItems(items, query, found), query.sort, sortCtx, query.reversed)
-    return found.size ? [...all.filter((i) => !found.has(i.instanceId)), ...all.filter((i) => found.has(i.instanceId))] : all
+  const { filtered, copies } = useMemo(() => {
+    const { shown, copies } = oneOfEach(filterItems(items ?? [], query, found))
+    const all = sortItems(shown, query.sort, sortCtx, query.reversed)
+    const filtered = found.size ? [...all.filter((i) => !found.has(i.instanceId)), ...all.filter((i) => found.has(i.instanceId))] : all
+    return { filtered, copies }
   }, [items, query, sortCtx, found])
+  // everyone's copies of these records, for a file
+  const everyCopy = (list: LibraryItem[]) => list.flatMap((i) => [i, ...(copies.get(i.instanceId) ?? [])])
   function sortBy(sort: SortKey, reversed: boolean) {
     saveSort(sort, reversed)
     setPicked((n) => n + 1)
@@ -274,7 +283,17 @@ export function Collection() {
         {together && <WhosePill me={me} others={others} whose={whose} onChange={showWhose} />}
         {items && (
           <span className="ml-auto text-sm text-stone-500 tabular-nums">
-            {searching ? `${filtered.length} of ${items.length}` : items.length}
+            {searching ? (
+              `${filtered.length} of ${total}`
+            ) : total === items.length ? (
+              total
+            ) : (
+              <span className="block text-right text-xs sm:text-sm">
+                <span className="block sm:inline">{plural(total, 'record')}</span>
+                <span className="hidden sm:inline">, </span>
+                <span className="block sm:inline">{items.length} copies</span>
+              </span>
+            )}
           </span>
         )}
       </div>
@@ -369,11 +388,12 @@ export function Collection() {
     </>
   )
 
-  const exportLabel = searching || own.length < filtered.length ? `Export these ${filtered.length}` : 'Export collection'
+  const exporting = everyCopy(filtered)
+  const exportLabel = searching || own.length < exporting.length ? `Export these ${exporting.length}` : 'Export collection'
 
   // everything less frequent goes in the More menu; refresh has its own button on desktop
   const more = [
-    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(filtered), disabled: !filtered.length },
+    { label: exportLabel, icon: <Download size={18} />, onSelect: () => exportCsv(exporting), disabled: !filtered.length },
     { label: 'Print collection', icon: <Printer size={18} />, onSelect: () => navigate('/report') },
   ]
   const refresh = {
@@ -485,7 +505,7 @@ export function Collection() {
                     note={noteOf(i)}
                     found={found.get(i.instanceId)}
                     lentTo={lentTo(i)}
-                    owner={whose ? undefined : i.owner}
+                    owner={ownerOf(i)}
                     onPlay={() => quickPlay(i)}
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
@@ -503,7 +523,7 @@ export function Collection() {
                     found={found.get(i.instanceId)}
                     noteDetail={nowOf(i)}
                     lentTo={lentTo(i)}
-                    owner={whose ? undefined : i.owner}
+                    owner={ownerOf(i)}
                     onPlay={() => quickPlay(i)}
                     playing={playingId === i.instanceId}
                     selected={selected?.has(i.instanceId)}
@@ -545,7 +565,7 @@ export function Collection() {
           folders={folders}
           onRun={bulk}
           onEdit={editFields}
-          onExport={() => exportCsv(chosen)}
+          onExport={() => exportCsv(everyCopy(chosen))}
           onAdd={mine.length < chosenCount ? addTheirs : undefined}
           fields={fields}
           matches={matches}
