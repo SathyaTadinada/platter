@@ -12,3 +12,6 @@ export function explain(e: unknown, wrong?: string): string | null {
 
 // Set when this browser has just made the account, so a passkey can be offered once
 export const created = { now: false }
+
+// Does something on the account page, which says so if it fails
+export type Attempt = (task: () => Promise<unknown>) => Promise<void>

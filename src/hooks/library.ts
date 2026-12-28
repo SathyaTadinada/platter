@@ -48,6 +48,21 @@ export function useCopies(releaseId?: number, masterId?: number) {
   )
 }
 
+// What's in your collection, to check a list of releases against
+export const useOwned = () =>
+  useKept(
+    'owned',
+    async () => {
+      const all = await db.collection.toArray()
+      return {
+        releases: new Set(all.map((i) => i.releaseId)),
+        masters: new Set(all.map((i) => i.masterId).filter(Boolean)),
+        covers: new Map(all.map((i) => [i.releaseId, i.thumb ?? i.cover])),
+      }
+    },
+    [],
+  )
+
 export const useWanted = (releaseId?: number) =>
   useKept(`wanted ${releaseId}`, async () => Boolean(releaseId && (await db.wants.get(releaseId))), [releaseId])
 

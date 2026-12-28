@@ -1,6 +1,6 @@
 import { Camera, Cloud, Eye, KeyRound, LogOut, Plug, ShieldCheck, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { ExternalLink, Screen, Section } from '../components/ui'
+import { ExternalLink, Screen, Section, cardClass } from '../components/ui'
 import { useSession } from '../hooks/session'
 import { REPO } from '../lib/repo'
 
@@ -66,7 +66,7 @@ export function About() {
       <Section title="Privacy" link={{ label: 'Privacy policy', href: '/privacy' }}>
         <ul className="grid gap-3 sm:grid-cols-2">
           {PRIVACY.map((p) => (
-            <li key={p.title} className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+            <li key={p.title} className={`${cardClass} flex gap-3 p-4`}>
               <span className="mt-0.5 shrink-0 text-accent">{p.icon}</span>
               <div className="min-w-0">
                 <h3 className="font-medium">{p.title}</h3>

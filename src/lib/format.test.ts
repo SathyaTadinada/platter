@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import search from '../../tests/fixtures/search-barcode.json'
 import type { SearchResponse } from '../api/discogs/types'
-import { cleanArtist, cleanLabel, describeFormats, shortGrade, splitTitle, toCard } from './format'
+import { cleanArtist, cleanLabel, describeFormats, joinArtists, shortGrade, splitTitle, toCard } from './format'
 
 describe('format', () => {
   it('shortens grades to their abbreviation', () => {
@@ -42,5 +42,16 @@ describe('format', () => {
     expect(card.title).toBe('Invisible Touch')
     expect(card.discogsUrl).toMatch(/^https:\/\/www\.discogs\.com\/release\//)
     expect(card.id).toBeGreaterThan(0)
+  })
+})
+
+describe('joinArtists', () => {
+  it('spaces joiners like Discogs shows them', () => {
+    expect(joinArtists([{ name: 'Frédéric Chopin', join: ',' }, { name: 'Christoph Eschenbach' }])).toBe(
+      'Frédéric Chopin, Christoph Eschenbach',
+    )
+    expect(joinArtists([{ name: 'Simon', join: '&' }, { name: 'Garfunkel' }])).toBe('Simon & Garfunkel')
+    expect(joinArtists([{ name: 'A', join: 'Feat.' }, { name: 'B' }])).toBe('A Feat. B')
+    expect(joinArtists([{ name: 'A', join: '' }, { name: 'B (2)' }])).toBe('A, B')
   })
 })

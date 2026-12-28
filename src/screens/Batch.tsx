@@ -13,6 +13,7 @@ import { Button, buttonClass, Empty, List, Notice, Screen, Section } from '../co
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { useKept, useKeptState } from '../db/kept'
 import { useCrateChoice } from '../hooks/crate'
+import { useOwned } from '../hooks/library'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
 import { SHARED_KEY, useQueue } from '../hooks/queue'
@@ -31,19 +32,7 @@ export function Batch() {
   const { username } = useSignedIn()
   const items = useKept('batch', () => db.queue.orderBy('createdAt').toArray(), [])
   const atHome = useHouseholdNote()
-  const owned = useKept(
-    'batchOwned',
-    async () => {
-      const all = await db.collection.toArray()
-      return {
-        releases: new Set(all.map((c) => c.releaseId)),
-        masters: new Set(all.map((c) => c.masterId).filter(Boolean)),
-        // imported rows come without covers; once a record is in the collection, its cover is known
-        covers: new Map(all.map((c) => [c.releaseId, c.thumb ?? c.cover])),
-      }
-    },
-    [],
-  )
+  const owned = useOwned()
   const wants = useKept('batchWants', async () => new Set((await db.wants.toArray()).map((w) => w.releaseId)), [])
   const { run, online, kick, startAdding } = useQueue()
   const meta = useCollectionMeta()
@@ -104,6 +93,7 @@ export function Batch() {
   const fillable = groups.fill.filter((i) => !addingElsewhere(i)).length
   const adding = run?.kind === 'add'
 
+  // imported rows come without covers; once a record is in the collection, its cover is known
   const coverOf = (i: QueueItem) => i.release && owned?.covers.get(i.release.id)
   const addLabel = () => {
     if (adding) return `${addable ? 'Adding' : 'Updating'} ${Math.min(run.done + 1, run.total)} of ${run.total}…`

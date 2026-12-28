@@ -7,7 +7,7 @@ import { plural } from '../lib/format'
 import { copyable, type CopyDetails } from '../lib/profile'
 import { enqueueTheirs, waitingInBatch, type Theirs } from '../lib/queue'
 import { Sheet } from './Sheet'
-import { Button, ToggleChip } from './ui'
+import { Button, ToggleChip, cardClass } from './ui'
 
 type Picked = Theirs & { copy?: CopyDetails }
 type Asking = { picked: Picked[]; owned: number; waiting: number }
@@ -127,7 +127,7 @@ function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdd
         )}
         {waiting > 0 && <p className="text-sm text-stone-500">{plural(waiting, 'record')} already in the batch</p>}
         {owned > 0 && (
-          <fieldset className="rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+          <fieldset className={`${cardClass} p-4`}>
             <legend className="sr-only">Records you already have</legend>
             <p className="mb-2 text-sm font-medium">You already have {plural(owned, 'record')}</p>
             {(

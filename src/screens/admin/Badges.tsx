@@ -11,6 +11,9 @@ import { plural } from '../../lib/format'
 
 const field = 'min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 dark:border-stone-700'
 
+const arrow =
+  'rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100'
+
 const COLOR_NAMES: Record<BadgeLook['color'], string> = {
   gray: 'Gray',
   amber: 'Amber',
@@ -81,7 +84,7 @@ function BadgeForm({
 }: {
   start: BadgeLook
   action: string
-  onSave: (look: BadgeLook) => Promise<boolean>
+  onSave: (look: BadgeLook) => void
   onCancel: () => void
 }) {
   const [look, setLook] = useState(start)
@@ -89,9 +92,9 @@ function BadgeForm({
   return (
     <form
       className="space-y-3"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault()
-        if (name) await onSave({ ...look, label: name })
+        if (name) onSave({ ...look, label: name })
       }}
     >
       <div className="flex items-center gap-3">
@@ -225,9 +228,7 @@ export function BadgesSheet({
                   start={b}
                   action="Save"
                   onSave={async (look) => {
-                    const ok = await run(() => onEdit(b.id, look))
-                    if (ok) setEditing(null)
-                    return ok
+                    if (await run(() => onEdit(b.id, look))) setEditing(null)
                   }}
                   onCancel={() => setEditing(null)}
                 />
@@ -246,7 +247,7 @@ export function BadgesSheet({
                       aria-label={`Move ${b.label} up`}
                       disabled={i === 0}
                       onClick={() => run(() => onMove(b.id, -1))}
-                      className="rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                      className={arrow}
                     >
                       <ChevronUp size={18} />
                     </button>
@@ -255,7 +256,7 @@ export function BadgesSheet({
                       aria-label={`Move ${b.label} down`}
                       disabled={i === badges.length - 1}
                       onClick={() => run(() => onMove(b.id, 1))}
-                      className="rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100"
+                      className={arrow}
                     >
                       <ChevronDown size={18} />
                     </button>
@@ -276,9 +277,7 @@ export function BadgesSheet({
                 start={{ label: '', color: 'gray', icon: 'award' }}
                 action="Add"
                 onSave={async (look) => {
-                  const ok = await run(() => onCreate(look))
-                  if (ok) setAdding(false)
-                  return ok
+                  if (await run(() => onCreate(look))) setAdding(false)
                 }}
                 onCancel={() => setAdding(false)}
               />

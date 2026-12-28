@@ -1,11 +1,7 @@
 import {
   AudioLines,
   Boxes,
-  Check,
-  MonitorSmartphone,
-  Moon,
   Radio,
-  Sun,
   Disc3,
   Download,
   FileDown,
@@ -21,12 +17,10 @@ import {
   Upload,
   ShieldCheck,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { getFields } from '../api/discogs/endpoints'
-import { ConfirmDialog } from '../components/ConfirmDialog'
+import { useRef, useState } from 'react'
 import { useInstallPrompt } from '../components/InstallHint'
 import { ProfileLink } from '../components/Profile'
-import { Button, endsPage, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
+import { endsPage, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { useCloud, useYourPage } from '../hooks/cloud'
@@ -38,30 +32,28 @@ import { useSignOut } from '../hooks/signOut'
 import { useSync } from '../hooks/sync'
 import { useAsync } from '../hooks/useAsync'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
+import { askForFields } from '../hooks/useFields'
 import { download, today } from '../lib/download'
 import { exportLocalData, importLocalData } from '../lib/exportData'
-import { FIELD_SPECS, matchFields, type FieldMap } from '../lib/fields'
-import { ACCENTS, getAccent, setAccent, type AccentId } from '../lib/accent'
-import { getTheme, setTheme, type Theme } from '../lib/theme'
+import { FIELD_SPECS } from '../lib/fields'
 import { LASTFM_KEY } from '../api/lastfm'
 import { REPORT } from '../lib/repo'
 import { LASTFM_SETTING, LISTENBRAINZ_KEY, type LastfmSettings, type ListenBrainzSettings } from '../lib/plays'
 import { libraryItems } from '../lib/masters'
 import { timeAgo } from '../lib/time'
 import { plural } from '../lib/format'
-import { sendUnsent } from '../lib/unsent'
-
-// how long signing out waits for changes to reach Discogs
-const SEND_WAIT = 15_000
+import { Appearance } from './settings/Appearance'
+import { SignOutDialog } from './settings/SignOutDialog'
 
 const BACKED_UP_KEY = 'backedUpAt'
+const LOGGED_IN = { demo: 'Sample collection', oauth: 'Logged in with Discogs', token: 'Using a personal access token' }
 const shortDay = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 export function Settings() {
   const { session, client } = useSignedIn()
   const sync = useSync()
   const basis = usePriceBasis()
-  const [confirming, setConfirming] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const install = useInstallPrompt()
@@ -87,47 +79,10 @@ export function Settings() {
     }),
     [],
   )
-  const onlyHere =
-    stats !== undefined &&
-    (cloud.enabled
-      ? (cloud.off.includes('plays') && stats.plays > 0) ||
-        (cloud.off.includes('covers') && stats.covers > 0) ||
-        (cloud.off.includes('value') && stats.values > 0)
-      : stats.plays + stats.covers + stats.values > 0)
-  const [leaving, setLeaving] = useState<string | null>(null)
-  const [unsent, setUnsent] = useState(false)
-
-  // Syncing devices send what's left and leave sync first. If that fails, say so rather than lose it.
-  async function confirmSignOut() {
-    if (!unsent && (await db.unsent.count())) {
-      setLeaving('Saving…')
-      if (!(await Promise.race([sendUnsent(), new Promise((r) => setTimeout(r, SEND_WAIT, false))]))) {
-        setUnsent(true)
-        setLeaving(null)
-        return
-      }
-    }
-    if (cloud.enabled) {
-      setLeaving('Syncing…')
-      try {
-        if (unsent) await cloud.beforeSignOut().catch(cloud.leave)
-        else await cloud.beforeSignOut()
-      } catch {
-        setUnsent(true)
-        setLeaving(null)
-        return
-      }
-    }
-    await signOut({ everything })
-  }
-  const [everything, setEverything] = useState(false)
-  const [backedUp, setBackedUp] = useState(false)
-
+  const kept = { plays: stats?.plays, covers: stats?.covers, value: stats?.values }
+  const onlyHere = (Object.keys(kept) as (keyof typeof kept)[]).some((k) => kept[k] && (!cloud.enabled || cloud.off.includes(k)))
   const fields = useAsync(
-    async () => {
-      const [{ fields }, map] = await Promise.all([getFields(client, session.username), getSetting<FieldMap>('fieldMap')])
-      return matchFields(fields, map ?? {}).filter((m) => m.field && !m.spec.optional).length
-    },
+    async () => (await askForFields(client, session.username)).filter((m) => m.field && !m.spec.optional).length,
     [client, session.username],
     'fieldsSetUp',
   )
@@ -151,46 +106,7 @@ export function Settings() {
 
   return (
     <Screen title="Settings" width="wide">
-      {confirming && (
-        <ConfirmDialog
-          title="Sign out?"
-          action={unsent ? 'Sign out anyway' : 'Sign out'}
-          busy={leaving}
-          onConfirm={confirmSignOut}
-          onCancel={() => {
-            setConfirming(false)
-            setEverything(false)
-            setUnsent(false)
-          }}
-        >
-          <div className="space-y-4">
-            <p>
-              {cloud.enabled
-                ? 'This clears Platter’s data from this browser. Your synced data stays in your Platter account.'
-                : 'This deletes your plays and other Platter data from this browser. Your Discogs collection stays the same.'}
-            </p>
-            {unsent && <Notice tone="error">Your latest changes couldn’t be sent. If you sign out now, you’ll lose them.</Notice>}
-            {onlyHere && (
-              <Button
-                variant="secondary"
-                className="min-h-10 w-full text-sm"
-                disabled={backedUp}
-                onClick={async () => {
-                  await exportBackup()
-                  setBackedUp(true)
-                }}
-              >
-                {backedUp ? <Check size={16} aria-hidden /> : <Download size={16} aria-hidden />}
-                {backedUp ? 'Backed up' : 'Back up first'}
-              </Button>
-            )}
-            <label className="flex cursor-pointer items-start gap-2.5 text-stone-700 dark:text-stone-300">
-              <input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} className="mt-0.5" />
-              Delete everything, including album years and preferences
-            </label>
-          </div>
-        </ConfirmDialog>
-      )}
+      {leaving && <SignOutDialog onlyHere={onlyHere} onBackUp={exportBackup} onCancel={() => setLeaving(false)} />}
       <div className={`lg:grid lg:grid-cols-2 lg:gap-x-8 ${endsPage}`}>
         <div>
           <Section title="Account">
@@ -201,17 +117,7 @@ export function Settings() {
                   to={yours}
                   chevron={Boolean(yours)}
                   // says where it goes when that's your profile, otherwise how you're logged in
-                  detail={
-                    session.expired
-                      ? 'Needs logging in again'
-                      : yours?.startsWith('/u/')
-                        ? 'Your profile'
-                        : session.kind === 'demo'
-                          ? 'Sample collection'
-                          : session.kind === 'oauth'
-                            ? 'Logged in with Discogs'
-                            : 'Using a personal access token'
-                  }
+                  detail={session.expired ? 'Needs logging in again' : yours?.startsWith('/u/') ? 'Your profile' : LOGGED_IN[session.kind]}
                   className="px-4 py-2.5 hover:bg-stone-50 dark:hover:bg-stone-800/50"
                 />
               </li>
@@ -229,7 +135,7 @@ export function Settings() {
                 icon={<LogOut size={20} />}
                 label={demo ? 'Leave demo' : 'Sign out'}
                 danger
-                onClick={() => (demo ? signOut() : setConfirming(true))}
+                onClick={() => (demo ? signOut() : setLeaving(true))}
               />
             </List>
           </Section>
@@ -362,59 +268,5 @@ export function Settings() {
         </div>
       </div>
     </Screen>
-  )
-}
-
-function Appearance() {
-  const [accent, setLocal] = useState<AccentId>(getAccent)
-  const [theme, setThemeLocal] = useState<Theme>(getTheme)
-  // changed on another device
-  useEffect(() => {
-    const update = () => {
-      setLocal(getAccent())
-      setThemeLocal(getTheme())
-    }
-    window.addEventListener('platter-prefs', update)
-    return () => window.removeEventListener('platter-prefs', update)
-  }, [])
-  return (
-    <div className="space-y-4 rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
-      <Segmented
-        label="Theme"
-        card
-        value={theme}
-        onChange={(t) => {
-          setTheme(t)
-          setThemeLocal(t)
-        }}
-        options={[
-          { value: 'system', label: 'System', icon: <MonitorSmartphone size={16} aria-hidden /> },
-          { value: 'light', label: 'Light', icon: <Sun size={16} aria-hidden /> },
-          { value: 'dark', label: 'Dark', icon: <Moon size={16} aria-hidden /> },
-        ]}
-      />
-      <div role="radiogroup" aria-label="Accent color" className="grid grid-cols-5 gap-3 sm:grid-cols-10">
-        {ACCENTS.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            role="radio"
-            aria-checked={accent === a.id}
-            aria-label={a.label}
-            title={a.label}
-            onClick={() => {
-              setAccent(a.id)
-              setLocal(a.id)
-            }}
-            className={`flex aspect-square w-full items-center justify-center rounded-full bg-accent hover:scale-105 ${
-              accent === a.id ? 'ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-stone-900' : ''
-            }`}
-            data-accent={a.id}
-          >
-            {accent === a.id && <Check size={18} strokeWidth={3} className="text-accent-fg" aria-hidden />}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }

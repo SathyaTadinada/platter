@@ -3,10 +3,11 @@ import { getFields } from '../api/discogs/endpoints'
 import type { CollectionField } from '../api/discogs/types'
 import { Check } from 'lucide-react'
 import { Select } from '../components/Select'
-import { Button, Card, ExternalLink, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
+import { Button, Card, ExternalLink, Notice, Screen, Section, Spinner, useBack, cardClass } from '../components/ui'
 import { getSetting, setSetting } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
+import { plural } from '../lib/format'
 import { FIELDS_SETTINGS_URL, matchFields, type FieldKey, type FieldMap, type FieldMatch } from '../lib/fields'
 
 export function Setup() {
@@ -46,9 +47,7 @@ export function Setup() {
         <>
           {missing.length > 0 ? (
             <Card className="mb-6 space-y-3">
-              <p className="font-semibold">
-                {missing.length} field{missing.length > 1 ? 's' : ''} to add
-              </p>
+              <p className="font-semibold">{plural(missing.length, 'field')} to add</p>
               <ol className="list-decimal space-y-1 pl-5 text-sm">
                 <li>
                   Open <ExternalLink href={FIELDS_SETTINGS_URL}>Discogs collection settings</ExternalLink>
@@ -99,7 +98,7 @@ function FieldRow({
   const wrongType = field && field.type !== spec.type && !(spec.key === 'location' && field.type === 'dropdown')
 
   return (
-    <li className="rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+    <li className={`${cardClass} p-4`}>
       <div className="flex items-start gap-3">
         <span
           className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${

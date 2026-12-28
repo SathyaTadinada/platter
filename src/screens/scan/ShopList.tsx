@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
 import { useHousehold } from '../../hooks/household'
 import { Cover, DiscogsCredit } from '../../components/ReleaseCardView'
+import { cardClass } from '../../components/ui'
 import { db } from '../../db/db'
 import { useCurrency, usePrice } from '../../hooks/prices'
 import { useSignedIn } from '../../hooks/session'
@@ -51,8 +52,7 @@ export function ShopList({ list, onClear }: { list: Scanned[]; onClear: () => vo
   )
 }
 
-const row =
-  'flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
+const row = `${cardClass} flex w-full items-center gap-3 p-3 text-left shadow-sm`
 const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
 
 function ShopRow({ barcode }: { barcode: string }) {

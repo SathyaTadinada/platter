@@ -6,7 +6,7 @@ import type { Who } from '../../../worker/profile'
 import { BadgePill } from '../../components/BadgePill'
 import { BrandIcon } from '../../components/BrandIcon'
 import { Avatar, YourAvatar } from '../../components/Profile'
-import { Button, Section } from '../../components/ui'
+import { Button, Section, cardClass } from '../../components/ui'
 import type { ProfileHead } from '../../lib/cloudApi'
 import { SETUP_LABELS, type ProfileAbout } from '../../lib/profile'
 import { timeAgo } from '../../lib/time'
@@ -15,7 +15,7 @@ import { WHO_LABELS } from '../account/ProfileArea'
 import { EditSheet, pinnedNote, RecordLine, SLOT_ICONS } from './EditSheet'
 import { theirPeople } from './People'
 
-const card = 'rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
+const card = `${cardClass} p-4`
 const cardTitle = 'mb-3 text-xs font-semibold tracking-wide text-stone-500 uppercase'
 // one part of the line under the name, with the dot before it (see where it's used)
 const part = "flex min-w-0 items-center whitespace-nowrap before:w-4 before:shrink-0 before:text-center before:content-['·']"

@@ -13,7 +13,7 @@ import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
 import { DiscogsCredit } from './ReleaseCardView'
 import { RecordRow } from './stats'
-import { listClass, endsPage, Notice, Section, Spinner } from './ui'
+import { listClass, endsPage, Notice, Section, Spinner, cardClass } from './ui'
 
 export type Tag = { label: string; href?: string }
 
@@ -151,7 +151,7 @@ function Tracklist({ release, artist, credits, others }: { release: Release; art
   const tracks = release.tracklist ?? []
   if (!tracks.length) return <p className="text-sm text-stone-500">No tracklist on Discogs.</p>
   return (
-    <ol className="overflow-clip rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+    <ol className={`${cardClass} overflow-clip`}>
       {tracks.map((t, i) =>
         t.type_ === 'heading' ? (
           <li key={i} className="bg-stone-50 px-4 py-2 text-xs font-semibold tracking-wide text-stone-500 uppercase dark:bg-stone-950/50">

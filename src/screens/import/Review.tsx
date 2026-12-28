@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { Button, Card } from '../../components/ui'
+import { Button, Card, cardClass } from '../../components/ui'
 import { db, type QueueItem } from '../../db/db'
 import type { ImportPlan, ParsedImport } from '../../lib/csv'
 import { plural } from '../../lib/format'
@@ -83,7 +83,7 @@ export function Review({ file, choice, onChange }: { file: ImportFile; choice: C
       </Card>
 
       {ownedCount > 0 && (
-        <fieldset className="rounded-2xl bg-white p-4 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+        <fieldset className={`${cardClass} p-4`}>
           <legend className="sr-only">Records you already have</legend>
           <p className="mb-2 text-sm font-medium">You already have {plural(ownedCount, 'record')}</p>
           {(

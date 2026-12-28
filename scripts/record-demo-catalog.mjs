@@ -3,25 +3,7 @@
 // and some albums to find and add.
 // Usage: node --env-file=.env scripts/record-demo-catalog.mjs
 import { readFile, writeFile } from 'node:fs/promises'
-
-const token = process.env.DISCOGS_TOKEN
-if (!token) throw new Error('DISCOGS_TOKEN missing')
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-async function get(path) {
-  for (;;) {
-    const res = await fetch(`https://api.discogs.com${path}`, {
-      headers: { 'User-Agent': 'Platter/0.1 +https://platter.tadinada.com', Authorization: `Discogs token=${token}` },
-    })
-    await sleep(1100)
-    if (res.status === 429) {
-      await sleep(60_000)
-      continue
-    }
-    if (!res.ok) throw new Error(`${res.status} ${path}`)
-    return res.json()
-  }
-}
+import { findVinyl, get } from './discogs.mjs'
 
 const sample = JSON.parse(await readFile(new URL('../tests/fixtures/collection-demo.json', import.meta.url), 'utf8'))
 const owned = sample.releases.map((r) => r.id)
@@ -44,8 +26,7 @@ const others = [
 
 const ids = new Set([...owned, WANTED])
 for (const [artist, title] of others) {
-  const q = new URLSearchParams({ artist, release_title: title, type: 'release', format: 'Vinyl', per_page: '5' })
-  const hit = (await get(`/database/search?${q}`)).results.find((r) => r.cover_image && !r.cover_image.endsWith('spacer.gif'))
+  const hit = await findVinyl(artist, title)
   if (hit) ids.add(hit.id)
 }
 

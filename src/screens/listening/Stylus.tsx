@@ -3,9 +3,8 @@ import { Row } from '../../components/CopyDetails'
 import { DateInput } from '../../components/DateInput'
 import { formatDay, localDate } from '../../lib/time'
 import { Sheet } from '../../components/Sheet'
-import { statCard } from '../../components/stats'
 import { toast } from '../../components/Toaster'
-import { Button, inline, List, Section } from '../../components/ui'
+import { Button, inline, List, Section, cardClass } from '../../components/ui'
 import { db } from '../../db/db'
 import { useKept } from '../../db/kept'
 import { checkPrices, useCurrency, usePriceCheck } from '../../hooks/prices'
@@ -87,7 +86,7 @@ export function Stylus() {
 
   return (
     <Section title="Stylus">
-      <div className={`${statCard} p-4`}>
+      <div className={`${cardClass} p-4`}>
         <div className="flex items-baseline justify-between gap-3">
           <p>
             <span className="text-2xl font-bold tabular-nums">{hours(use.hours)}</span>{' '}

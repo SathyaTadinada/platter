@@ -2,9 +2,7 @@
 // public releases, in the shape of a /collection/folders/0/releases page.
 // Usage: node --env-file=.env scripts/record-demo-library.mjs
 import { writeFile } from 'node:fs/promises'
-
-const token = process.env.DISCOGS_TOKEN
-if (!token) throw new Error('DISCOGS_TOKEN missing')
+import { findVinyl } from './discogs.mjs'
 
 const albums = [
   ['Pink Floyd', 'The Dark Side Of The Moon'],
@@ -49,18 +47,6 @@ const albums = [
   ['Beyoncé', 'Lemonade'],
 ]
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-async function search(artist, title) {
-  const q = new URLSearchParams({ artist, release_title: title, type: 'release', format: 'Vinyl', per_page: '5' })
-  const res = await fetch(`https://api.discogs.com/database/search?${q}`, {
-    headers: { 'User-Agent': 'Platter/0.1 +https://platter.tadinada.com', Authorization: `Discogs token=${token}` },
-  })
-  await sleep(1100)
-  if (!res.ok) throw new Error(`${res.status} ${artist}`)
-  return (await res.json()).results.find((r) => r.cover_image && !r.cover_image.endsWith('spacer.gif'))
-}
-
 // small deterministic "random" so the fixture is stable between runs
 let seed = 42
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -78,7 +64,7 @@ const shelves = ['Shelf A', 'Shelf B', 'Cabinet', 'Living room']
 
 const releases = []
 for (const [i, [artist, title]] of albums.entries()) {
-  const r = await search(artist, title)
+  const r = await findVinyl(artist, title)
   if (!r) {
     console.log('skip', artist, title)
     continue

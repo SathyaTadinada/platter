@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { listClass, Card, Section, Spinner } from '../components/ui'
+import { listClass, Card, Section, Spinner, cardClass } from '../components/ui'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { usePriceBasis } from '../hooks/priceBasis'
@@ -14,7 +14,7 @@ import { useLibrary } from '../hooks/library'
 import { recordCollectionValue } from '../lib/pricing'
 import { valueLayout, type ValueKey } from '../lib/statsLayout'
 import { change, formatMoney, valueOf } from '../lib/value'
-import { ChartColumns, RecordRow, statCard } from '../components/stats'
+import { ChartColumns, RecordRow } from '../components/stats'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { shortDate, type Money, type Valued } from './value/shared'
@@ -110,7 +110,7 @@ export function ValueStats() {
 
   const first = (
     <Section>
-      <div className={`${statCard} p-4`}>
+      <div className={`${cardClass} p-4`}>
         <p className="text-sm text-stone-500">Estimated value</p>
         {current.data ? (
           <>

@@ -326,17 +326,19 @@ export function Section({
 export const inline =
   'min-h-10 w-full min-w-0 rounded-lg bg-transparent px-2 text-right font-medium placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-accent/60 dark:hover:bg-stone-800 dark:focus:bg-stone-800'
 
+// a plain card. Card adds the room inside and a shadow.
+export const cardClass = 'rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
+
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800 ${className}`}>
-      {children}
-    </div>
-  )
+  return <div className={`${cardClass} p-4 shadow-sm ${className}`}>{children}</div>
 }
 
+// a button with words in a page's header
+export const headerButton =
+  'items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800'
+
 // a card of rows with lines between them
-export const listClass =
-  'divide-y divide-stone-200 overflow-clip rounded-2xl bg-white ring-1 ring-stone-200 dark:divide-stone-800 dark:bg-stone-900 dark:ring-stone-800'
+export const listClass = `${cardClass} divide-y divide-stone-200 overflow-clip dark:divide-stone-800`
 
 // Grouped list, like iOS settings
 export function List({ children }: { children: ReactNode }) {

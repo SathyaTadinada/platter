@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { validateToken } from '../api/listenbrainz'
-import { fieldClass, Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
+import { Connected } from '../components/Connected'
+import { fieldClass, Button, ExternalLink, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { LISTENBRAINZ_KEY, type ListenBrainzSettings } from '../lib/plays'
@@ -29,27 +30,14 @@ export function ListenBrainz() {
   return (
     <Screen title="ListenBrainz" back="/settings">
       {saved === undefined ? null : saved ? (
-        <Section>
-          <Card className="space-y-4">
-            <p>
-              Connected as{' '}
-              <ExternalLink href={`https://listenbrainz.org/user/${encodeURIComponent(saved.user)}/`} className="font-medium">
-                {saved.user}
-              </ExternalLink>
-            </p>
-            <label className="flex items-center justify-between gap-3">
-              <span>Send plays to ListenBrainz</span>
-              <Switch
-                label="Send plays to ListenBrainz"
-                checked={saved.enabled}
-                onChange={(on) => setSetting(LISTENBRAINZ_KEY, { ...saved, enabled: on })}
-              />
-            </label>
-            <Button variant="secondary" className="w-full" onClick={() => db.settings.delete(LISTENBRAINZ_KEY)}>
-              Disconnect
-            </Button>
-          </Card>
-        </Section>
+        <Connected
+          service="ListenBrainz"
+          user={saved.user}
+          href={`https://listenbrainz.org/user/${encodeURIComponent(saved.user)}/`}
+          enabled={saved.enabled}
+          onChange={(on) => setSetting(LISTENBRAINZ_KEY, { ...saved, enabled: on })}
+          onDisconnect={() => db.settings.delete(LISTENBRAINZ_KEY)}
+        />
       ) : (
         <Section>
           <form onSubmit={connect} className="space-y-3">

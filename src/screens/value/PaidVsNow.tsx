@@ -1,10 +1,10 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'wouter'
-import { Card, Section } from '../../components/ui'
+import { Card, Section, cardClass } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
 import { change, paidTotal, parseMoney } from '../../lib/value'
-import { RecordRow, statCard } from '../../components/stats'
+import { RecordRow } from '../../components/stats'
 import { down, up, type Money, type Valued } from './shared'
 import { Delta } from './ValueChart'
 import { useSignedIn } from '../../hooks/session'
@@ -152,7 +152,7 @@ function PaidBar({ paid, now, money }: { paid: number; now: number; money: Money
 
 function Movers({ title, rows, money }: { title: string; rows: (Valued & { paid: number; diff: number })[]; money: Money }) {
   return (
-    <div className={`overflow-hidden ${statCard}`}>
+    <div className={`overflow-hidden ${cardClass}`}>
       <p className="px-4 pt-3 pb-1 text-xs font-semibold text-stone-500">{title}</p>
       <ul className="divide-y divide-stone-200 dark:divide-stone-800">
         {rows.map((r) => (

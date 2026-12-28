@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearch } from 'wouter'
 import { authUrl, getSession, LastfmError } from '../api/lastfm'
-import { Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
+import { Connected } from '../components/Connected'
+import { Button, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { replaceAddress } from '../lib/nav'
@@ -35,36 +36,24 @@ export function Lastfm() {
   return (
     <Screen title="Last.fm" back="/settings">
       {saved === undefined ? null : saved && !busy ? (
-        <Section>
-          <Card className="space-y-4">
-            <p>
-              Connected as{' '}
-              <ExternalLink href={`https://www.last.fm/user/${encodeURIComponent(saved.user)}`} className="font-medium">
-                {saved.user}
-              </ExternalLink>
-            </p>
-            {saved.expired ? (
+        <Connected
+          service="Last.fm"
+          user={saved.user}
+          href={`https://www.last.fm/user/${encodeURIComponent(saved.user)}`}
+          enabled={saved.enabled}
+          problem={
+            saved.expired && (
               <>
                 <Notice tone="error">{error ?? 'Last.fm disconnected Platter.'}</Notice>
                 <Button className="w-full" onClick={connect}>
                   Connect again
                 </Button>
               </>
-            ) : (
-              <label className="flex items-center justify-between gap-3">
-                <span>Send plays to Last.fm</span>
-                <Switch
-                  label="Send plays to Last.fm"
-                  checked={saved.enabled}
-                  onChange={(on) => setSetting(LASTFM_SETTING, { ...saved, enabled: on })}
-                />
-              </label>
-            )}
-            <Button variant="secondary" className="w-full" onClick={() => db.settings.delete(LASTFM_SETTING)}>
-              Disconnect
-            </Button>
-          </Card>
-        </Section>
+            )
+          }
+          onChange={(on) => setSetting(LASTFM_SETTING, { ...saved, enabled: on })}
+          onDisconnect={() => db.settings.delete(LASTFM_SETTING)}
+        />
       ) : (
         <Section>
           <div className="space-y-3">

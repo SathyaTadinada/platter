@@ -439,6 +439,11 @@ export function arrangeShelf(rows: ShelfRow[], q: string, sort: SortKey, reverse
 // The copy a record on a profile is, read back from its key, for opening your own one as yours
 export const instanceOf = (key: string) => Number(key.split(':')[1])
 
+// What someone you follow added, as the feed has it
+export type Added = { username: string; key: string; item: ProfileItem }
+export const addedFrom = (items: { username: string; key: string; value: string }[]): Added[] =>
+  items.map(({ username, key, value }) => ({ username, key, item: JSON.parse(value) as ProfileItem }))
+
 // Where a record from someone's profile opens: the record page, with their copy on it when they show one
 export const recordFrom = (item: ProfileItem, owner: string, key: string) =>
   item.copy ? `/release/${item.id}?from=${encodeURIComponent(owner)}&copy=${encodeURIComponent(key)}` : `/release/${item.id}`

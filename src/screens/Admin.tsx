@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Redirect } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Menu } from '../components/Menu'
-import { List, Notice, Row, Screen, SearchField, Section, Spinner } from '../components/ui'
+import { List, Notice, Row, Screen, SearchField, Section, Spinner, cardClass, headerButton } from '../components/ui'
 import { Sheet } from '../components/Sheet'
 import { useCloud } from '../hooks/cloud'
 import { CloudError, whyNot, type Badge, type Member } from '../lib/cloudApi'
@@ -62,6 +62,25 @@ function Name({ m, link }: { m: Member; link?: boolean }) {
   )
 }
 
+// What an admin can do to someone's account that's worth asking about first
+const ASK = {
+  clear: {
+    title: (name: string) => `Reset ${name}’s sign-in?`,
+    action: 'Reset',
+    text: 'This removes their password and passkeys and signs out all their devices. They can still get back in with Discogs.',
+  },
+  about: {
+    title: (name: string) => `Clear ${name}’s bio and setup?`,
+    action: 'Clear',
+    text: 'The rest of their profile stays as it is.',
+  },
+  delete: {
+    title: (name: string) => `Delete ${name}’s account?`,
+    action: 'Delete',
+    text: 'This deletes everything they have on Platter’s server right away.',
+  },
+}
+
 // Members of Platter, for accounts with the admin flag. Anyone else is sent back to their account.
 export function Admin() {
   const { api } = useCloud()
@@ -74,7 +93,7 @@ export function Admin() {
   const [open, setOpen] = useState<string | null>(null)
   const [refused, setRefused] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<{ member: Member; what: 'clear' | 'about' | 'delete' } | null>(null)
+  const [confirming, setConfirming] = useState<{ member: Member; what: keyof typeof ASK } | null>(null)
 
   const reload = useCallback(async () => {
     if (!api) return
@@ -146,11 +165,7 @@ export function Admin() {
       width={members ? 'wide' : 'full'}
       actions={
         members && (
-          <button
-            type="button"
-            onClick={() => setManaging({ startNew: false })}
-            className="flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800"
-          >
+          <button type="button" onClick={() => setManaging({ startNew: false })} className={`${headerButton} flex`}>
             <Award size={20} aria-hidden />
             Badges
           </button>
@@ -161,49 +176,26 @@ export function Admin() {
         <BadgesSheet
           badges={badges}
           startNew={managing.startNew}
-          onCreate={async (look) => {
-            await api.createBadge(look.label, look.color, look.icon)
-            await reload()
-          }}
-          onEdit={async (id, look) => {
-            await api.editBadge(id, look)
-            await reload()
-          }}
-          onMove={async (id, by) => {
-            await api.moveBadge(id, by)
-            await reload()
-          }}
-          onDelete={async (id) => {
-            await api.deleteBadge(id)
-            await reload()
-          }}
+          onCreate={(look) => api.createBadge(look.label, look.color, look.icon).then(reload)}
+          onEdit={(id, look) => api.editBadge(id, look).then(reload)}
+          onMove={(id, by) => api.moveBadge(id, by).then(reload)}
+          onDelete={(id) => api.deleteBadge(id).then(reload)}
           onClose={() => setManaging(null)}
         />
       )}
       {confirming && (
         <ConfirmDialog
-          title={
-            confirming.what === 'clear'
-              ? `Reset ${confirming.member.name}’s sign-in?`
-              : confirming.what === 'about'
-                ? `Clear ${confirming.member.name}’s bio and setup?`
-                : `Delete ${confirming.member.name}’s account?`
-          }
-          action={confirming.what === 'clear' ? 'Reset' : confirming.what === 'about' ? 'Clear' : 'Delete'}
+          title={ASK[confirming.what].title(confirming.member.name)}
+          action={ASK[confirming.what].action}
           onConfirm={() => {
             const { member, what } = confirming
+            const calls = { clear: api.clearWaysIn, about: api.clearAbout, delete: api.deleteMember }
             setConfirming(null)
-            attempt(() =>
-              what === 'clear' ? api.clearWaysIn(member.id) : what === 'about' ? api.clearAbout(member.id) : api.deleteMember(member.id),
-            )
+            attempt(() => calls[what](member.id))
           }}
           onCancel={() => setConfirming(null)}
         >
-          {confirming.what === 'clear'
-            ? 'This removes their password and passkeys and signs out all their devices. They can still get back in with Discogs.'
-            : confirming.what === 'about'
-              ? 'The rest of their profile stays as it is.'
-              : 'This deletes everything they have on Platter’s server right away.'}
+          {ASK[confirming.what].text}
         </ConfirmDialog>
       )}
       {opened && (
@@ -260,9 +252,7 @@ export function Admin() {
           {q && !shown.length && <Notice>Nobody by that name.</Notice>}
 
           {/* wide screens: one row per member. No overflow clipping, so the menus can open past the edge. */}
-          <div
-            className={`hidden rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800 ${shown.length ? 'xl:block' : ''}`}
-          >
+          <div className={`${cardClass} hidden ${shown.length ? 'xl:block' : ''}`}>
             <table className="w-full text-left text-sm">
               <thead className="text-xs tracking-wide whitespace-nowrap text-stone-500 uppercase">
                 <tr className="border-b border-stone-200 dark:border-stone-800">

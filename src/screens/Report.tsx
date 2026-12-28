@@ -1,13 +1,12 @@
 import { Printer } from 'lucide-react'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { statCard } from '../components/stats'
-import { Button, IconButton, Screen, Spinner } from '../components/ui'
+import { Button, IconButton, Screen, Spinner, cardClass } from '../components/ui'
 import { useCurrency, useFreshPrices } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { useFieldMatches } from '../hooks/useFields'
-import { fieldFor } from '../lib/fields'
+import { fieldId } from '../lib/fields'
 import { discogsCollection, shortGrade } from '../lib/format'
 import { collectionReport } from '../lib/report'
 import { useLibrary } from '../hooks/library'
@@ -37,14 +36,13 @@ export function Report() {
     )
   }
 
-  const field = (key: Parameters<typeof fieldFor>[1]) => fieldFor(matches, key)?.id
   const report = collectionReport(
     items,
     prices,
     {
-      media: field('mediaCondition'),
-      sleeve: field('sleeveCondition'),
-      paid: field('purchasePrice'),
+      media: fieldId(matches, 'mediaCondition'),
+      sleeve: fieldId(matches, 'sleeveCondition'),
+      paid: fieldId(matches, 'purchasePrice'),
     },
     basis,
   )
@@ -96,7 +94,7 @@ export function Report() {
       </header>
 
       {/* phones get a list; the table needs a wider screen, or paper */}
-      <ul className={`divide-y divide-stone-200 overflow-clip md:hidden print:hidden dark:divide-stone-800 ${statCard}`}>
+      <ul className={`divide-y divide-stone-200 overflow-clip md:hidden print:hidden dark:divide-stone-800 ${cardClass}`}>
         {report.rows.map(({ item, media, sleeve, paid, value }) => (
           <li key={item.instanceId} className="flex gap-3 px-4 py-3 text-sm">
             <span className="min-w-0 flex-1">
@@ -112,43 +110,41 @@ export function Report() {
         ))}
       </ul>
 
-      <div className={`hidden overflow-x-auto md:block print:block print:overflow-visible print:ring-0 ${statCard}`}>
+      <div className={`hidden overflow-x-auto md:block print:block print:overflow-visible print:ring-0 ${cardClass}`}>
         <table className="w-full min-w-[40rem] text-left text-sm print:min-w-0 print:text-[9pt]">
           <thead className="border-b border-stone-200 text-xs text-stone-500 dark:border-stone-800">
             <tr>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Artist</th>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Title</th>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Label</th>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Format</th>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Year</th>
-              <th className="px-2 py-2 first:pl-3 last:pr-3 font-medium">Condition</th>
-              {showPaid && <th className="px-2 py-2 first:pl-3 last:pr-3 text-right font-medium">Paid</th>}
-              <th className="px-2 py-2 first:pl-3 last:pr-3 text-right font-medium">Value</th>
+              <th className={`${cell} font-medium`}>Artist</th>
+              <th className={`${cell} font-medium`}>Title</th>
+              <th className={`${cell} font-medium`}>Label</th>
+              <th className={`${cell} font-medium`}>Format</th>
+              <th className={`${cell} font-medium`}>Year</th>
+              <th className={`${cell} font-medium`}>Condition</th>
+              {showPaid && <th className={`${cell} text-right font-medium`}>Paid</th>}
+              <th className={`${cell} text-right font-medium`}>Value</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-200 dark:divide-stone-800">
             {report.rows.map(({ item, media, sleeve, paid, value }) => (
               <tr key={item.instanceId} className="break-inside-avoid align-top">
-                <td className="px-2 py-2 first:pl-3 last:pr-3">{item.artist}</td>
-                <td className="px-2 py-2 first:pl-3 last:pr-3 font-medium">{item.title}</td>
-                <td className="px-2 py-2 first:pl-3 last:pr-3 text-stone-600 dark:text-stone-400">
-                  {[item.label, item.catno].filter(Boolean).join(' · ')}
-                </td>
-                <td className="px-2 py-2 first:pl-3 last:pr-3 text-stone-600 dark:text-stone-400">{item.format}</td>
-                <td className="px-2 py-2 first:pl-3 last:pr-3 tabular-nums">{item.year || ''}</td>
-                <td className="px-2 py-2 first:pl-3 last:pr-3 whitespace-nowrap">{grades(media, sleeve)}</td>
-                {showPaid && <td className="px-2 py-2 first:pl-3 last:pr-3 text-right tabular-nums">{money(paid)}</td>}
-                <td className="px-2 py-2 first:pl-3 last:pr-3 text-right font-medium tabular-nums">{money(value)}</td>
+                <td className={cell}>{item.artist}</td>
+                <td className={`${cell} font-medium`}>{item.title}</td>
+                <td className={`${cell} text-stone-600 dark:text-stone-400`}>{[item.label, item.catno].filter(Boolean).join(' · ')}</td>
+                <td className={`${cell} text-stone-600 dark:text-stone-400`}>{item.format}</td>
+                <td className={`${cell} tabular-nums`}>{item.year || ''}</td>
+                <td className={`${cell} whitespace-nowrap`}>{grades(media, sleeve)}</td>
+                {showPaid && <td className={`${cell} text-right tabular-nums`}>{money(paid)}</td>}
+                <td className={`${cell} text-right font-medium tabular-nums`}>{money(value)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot className="border-t-2 border-stone-300 font-semibold dark:border-stone-700">
             <tr>
-              <td className="px-2 py-2 first:pl-3 last:pr-3" colSpan={6}>
+              <td className={cell} colSpan={6}>
                 Total
               </td>
-              {showPaid && <td className="px-2 py-2 first:pl-3 last:pr-3 text-right tabular-nums">{money(report.paid)}</td>}
-              <td className="px-2 py-2 first:pl-3 last:pr-3 text-right tabular-nums">{money(total)}</td>
+              {showPaid && <td className={`${cell} text-right tabular-nums`}>{money(report.paid)}</td>}
+              <td className={`${cell} text-right tabular-nums`}>{money(total)}</td>
             </tr>
           </tfoot>
         </table>
@@ -165,11 +161,13 @@ export function Report() {
   )
 }
 
+const cell = 'px-2 py-2 first:pl-3 last:pr-3'
+
 const grades = (media?: string, sleeve?: string) => [media, sleeve].map((g) => (g ? shortGrade(g) : '—')).join(' / ')
 
 function Total({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className={`${statCard} p-3 print:p-2 print:ring-stone-300`}>
+    <div className={`${cardClass} p-3 print:p-2 print:ring-stone-300`}>
       <p className="text-xl font-bold tabular-nums">{value}</p>
       <p className="text-xs text-stone-500">{label}</p>
       {note && <p className="hidden text-xs text-stone-500 print:block">{note}</p>}

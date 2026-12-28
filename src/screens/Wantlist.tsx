@@ -7,6 +7,7 @@ import { toast } from '../components/Toaster'
 import { listClass, Empty, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db, type WantItem } from '../db/db'
 import { useKept } from '../db/kept'
+import { useOwned } from '../hooks/library'
 import { checkPrices, useCurrency, useFreshPrices, usePriceCheck } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { formatMoney } from '../lib/value'
@@ -24,14 +25,7 @@ export function Wantlist() {
   const prices = useFreshPrices(currency)
   const check = usePriceCheck()
   const atHome = useHouseholdNote()
-  const owned = useKept(
-    'owned',
-    async () => {
-      const items = await db.collection.toArray()
-      return { releases: new Set(items.map((i) => i.releaseId)), masters: new Set(items.map((i) => i.masterId).filter(Boolean)) }
-    },
-    [],
-  )
+  const owned = useOwned()
 
   // wants synced before this page existed have no title yet
   const missing = wants?.some((w) => !w.title)

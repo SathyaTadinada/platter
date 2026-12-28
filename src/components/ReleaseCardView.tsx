@@ -2,6 +2,7 @@ import type { ReleaseCard } from '../lib/format'
 import type { Ownership } from '../lib/ownership'
 import { Cover as RecordCover } from './Cover'
 import { useHouseholdNote } from './HouseholdCopies'
+import { cardClass } from './ui'
 
 export function Cover({ src, size = 'size-20' }: { src?: string; size?: string }) {
   return <RecordCover item={{ thumb: src }} small className={`${size} shrink-0 rounded-lg`} />
@@ -63,7 +64,7 @@ export function ReleaseCardView({
   extra?: React.ReactNode
 }) {
   return (
-    <li className="min-w-0 rounded-2xl bg-white shadow-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+    <li className={`${cardClass} min-w-0 shadow-sm`}>
       <button type="button" onClick={onPick} className="flex w-full gap-3 p-3 text-left active:bg-stone-50 dark:active:bg-stone-800/50">
         <Cover src={card.thumb} />
         <div className="min-w-0 flex-1">

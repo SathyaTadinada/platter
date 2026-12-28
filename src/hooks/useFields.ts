@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
+import type { DiscogsClient } from '../api/discogs/client'
+import { getFields } from '../api/discogs/endpoints'
 import { db, getSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
 import { fieldId, matchFields, type FieldKey, type FieldMap } from '../lib/fields'
@@ -16,6 +18,12 @@ export function useFieldState() {
   const map = useKept('fieldMap', async () => (await getSetting<FieldMap>('fieldMap')) ?? {}, [])
   const matches = useMemo(() => (meta.data && map ? matchFields(meta.data.fields, map) : null), [meta.data, map])
   return { matches, error: meta.error }
+}
+
+// The same straight from Discogs, for pages about setting them up, since you go there to add some and come back
+export async function askForFields(client: DiscogsClient, username: string) {
+  const [{ fields }, map] = await Promise.all([getFields(client, username), getSetting<FieldMap>('fieldMap')])
+  return matchFields(fields, map ?? {})
 }
 
 // Values already used in a field across the collection, most common first,

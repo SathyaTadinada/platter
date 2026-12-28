@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import demo from '../../tests/fixtures/collection-demo.json'
 import fieldsFixture from '../../tests/fixtures/fields.json'
-import search from '../../tests/fixtures/search-barcode.json'
-import type { CollectionField, CollectionPage, SearchResponse } from '../api/discogs/types'
-import { toCsv } from './csv'
-import { joinArtists } from './format'
-import { itemFromSearch, toLibraryItem, wantFromApi } from './items'
+import type { CollectionField, CollectionPage } from '../api/discogs/types'
+import { toLibraryItem } from './items'
 import {
   activeFilterCount,
   facets,
@@ -39,36 +36,6 @@ const q = (patch: Partial<LibraryQuery> = {}): LibraryQuery => ({
   reversed: false,
   filters: { fields: {} },
   ...patch,
-})
-
-describe('toLibraryItem', () => {
-  it('flattens a collection item', () => {
-    const i = items.find((x) => x.title === 'Kind Of Blue')!
-    expect(i.artist).toBe('Miles Davis')
-    expect(i.formatNames).toContain('Vinyl')
-    expect(i.genres).toContain('Jazz')
-    expect(i.fields[1]).toBeTruthy()
-  })
-})
-
-describe('joinArtists', () => {
-  it('spaces joiners like Discogs shows them', () => {
-    expect(joinArtists([{ name: 'Frédéric Chopin', join: ',' }, { name: 'Christoph Eschenbach' }])).toBe(
-      'Frédéric Chopin, Christoph Eschenbach',
-    )
-    expect(joinArtists([{ name: 'Simon', join: '&' }, { name: 'Garfunkel' }])).toBe('Simon & Garfunkel')
-    expect(joinArtists([{ name: 'A', join: 'Feat.' }, { name: 'B' }])).toBe('A Feat. B')
-    expect(joinArtists([{ name: 'A', join: '' }, { name: 'B (2)' }])).toBe('A, B')
-  })
-})
-
-describe('itemFromSearch', () => {
-  it('builds a library item from a search result', () => {
-    const r = (search as SearchResponse).results[0]
-    const i = itemFromSearch(r, 9, 1, new Date('2026-10-13T00:00:00Z'))
-    expect(i).toMatchObject({ instanceId: 9, releaseId: r.id, artist: 'Genesis', title: 'Invisible Touch', folderId: 1 })
-    expect(i.dateAdded).toBe('2026-10-13T00:00:00.000Z')
-  })
 })
 
 describe('filterItems', () => {
@@ -287,31 +254,5 @@ describe('query in the URL', () => {
     // everyone's, over the saved choice
     expect(parseQuery(serializeQuery(q())).whose).toBeUndefined()
     saveWhose()
-  })
-})
-
-describe('toCsv', () => {
-  it('writes Discogs-style columns and quotes where needed', () => {
-    const csv = toCsv(items.slice(0, 2), folders, fields)
-    const [head, first] = csv.split('\n')
-    expect(head).toBe(
-      'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes,Collection Location,master_id,Original Year,Original Date',
-    )
-    expect(first).toContain(String(items[0].releaseId))
-    expect(toCsv([{ ...items[0], title: 'Say "Hi", ok' }], folders, [])).toContain('"Say ""Hi"", ok"')
-  })
-
-  it("adds the album's original year and date after Discogs' columns", () => {
-    const row = toCsv([{ ...items[0], masterId: 10362, originalYear: 1973, originalDate: '1973-03-24' }], folders, []).split('\n')[1]
-    expect(row.endsWith(',10362,1973,1973-03-24')).toBe(true)
-  })
-})
-
-describe('wantFromApi', () => {
-  it('keeps the large cover as well as the thumb, for profiles', () => {
-    const r = (demo as unknown as CollectionPage).releases[0]
-    const want = wantFromApi({ id: r.id, date_added: r.date_added, basic_information: r.basic_information })
-    expect(want.cover).toBe(r.basic_information.cover_image)
-    expect(want.thumb).toBe(r.basic_information.thumb)
   })
 })

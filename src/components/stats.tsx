@@ -6,11 +6,10 @@ import { recordHref } from '../lib/household'
 import { shown, type LayoutStore } from '../lib/statsLayout'
 import type { MonthTotal } from '../lib/value'
 import { Cover } from './Cover'
-import { listClass } from './ui'
+import { listClass, cardClass } from './ui'
 
 // Bits shared by Stats, Your year, and the same on someone's profile
 
-export const statCard = 'rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
 export const pct = (n: number, of: number) => `${of > 0 ? Math.max(2, (n / of) * 100) : 0}%`
 
 type RowItem = Pick<LibraryItem, 'instanceId' | 'title' | 'artist' | 'cover' | 'thumb' | 'owner'> & { releaseId?: number }
@@ -98,7 +97,7 @@ export function MonthBars({
 
 export function Tile({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className={`${statCard} p-3`}>
+    <div className={`${cardClass} p-3`}>
       <p className="truncate text-2xl font-bold tabular-nums">{value}</p>
       <p className="text-xs text-stone-500">{label}</p>
     </div>

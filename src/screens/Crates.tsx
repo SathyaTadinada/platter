@@ -4,8 +4,9 @@ import { Link } from 'wouter'
 import { deleteFolder, renameFolder } from '../api/discogs/endpoints'
 import type { Folder } from '../api/discogs/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { RenameForm } from '../components/RenameForm'
 import { NewCrateDialog } from '../components/CrateSelect'
-import { Button, IconButton, List, LoadError, Notice, Screen, Spinner } from '../components/ui'
+import { IconButton, List, LoadError, Notice, Screen, Spinner } from '../components/ui'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { useSignedIn } from '../hooks/session'
@@ -19,7 +20,6 @@ export function Crates() {
   const meta = useCollectionMeta()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
-  const [name, setName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<Folder | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,28 +78,14 @@ export function Crates() {
         {folders.map((f) => (
           <li key={f.id} className={`flex min-h-14 ${editing === f.id ? 'items-center gap-2 px-4 py-2' : ''}`}>
             {editing === f.id ? (
-              <form
-                className="flex flex-1 flex-wrap items-center gap-2 sm:flex-nowrap"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (name.trim()) run(() => renameFolder(client, username, f.id, name.trim())).then((ok) => ok && setEditing(null))
+              <RenameForm
+                what="Crate"
+                name={f.name}
+                onSave={async (name) => {
+                  if (await run(() => renameFolder(client, username, f.id, name))) setEditing(null)
                 }}
-              >
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  aria-label="Crate"
-                  autoComplete="off"
-                  autoFocus
-                  className="min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 sm:w-auto sm:flex-1 dark:border-stone-700"
-                />
-                <Button type="submit" className="min-h-10 flex-1 sm:flex-none">
-                  Save
-                </Button>
-                <Button variant="ghost" className="min-h-10 flex-1 sm:flex-none" onClick={() => setEditing(null)}>
-                  Cancel
-                </Button>
-              </form>
+                onCancel={() => setEditing(null)}
+              />
             ) : (
               <>
                 {/* opens the crate in Collection, like a Row link */}
@@ -115,13 +101,7 @@ export function Crates() {
                 </Link>
                 {f.id !== UNCATEGORIZED && (
                   <span className="flex items-center gap-2 pr-2">
-                    <IconButton
-                      label={`Rename ${f.name}`}
-                      onClick={() => {
-                        setEditing(f.id)
-                        setName(f.name)
-                      }}
-                    >
+                    <IconButton label={`Rename ${f.name}`} onClick={() => setEditing(f.id)}>
                       <Pencil size={18} />
                     </IconButton>
                     <IconButton label={`Delete ${f.name}`} onClick={() => setConfirmDelete(f)} danger>

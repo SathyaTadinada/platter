@@ -5,11 +5,10 @@ import { RecordRow } from '../components/stats'
 import { listClass, Button, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { useCloud } from '../hooks/cloud'
 import { whyNot } from '../lib/cloudApi'
-import { addedAt, recordFrom, type ProfileItem } from '../lib/profile'
+import { addedAt, addedFrom, recordFrom, type Added } from '../lib/profile'
 import { rememberPage, savedPage } from '../lib/nav'
 import { dayAgo } from '../lib/time'
 
-type Added = { username: string; key: string; item: ProfileItem }
 type Kept = { added: Added[]; more: string | null }
 
 // What the people you follow added most recently, newest first, from what their profiles publish
@@ -30,7 +29,7 @@ export function Following() {
       setError(null)
       try {
         const page = await api.feed(after)
-        const rows = page.items.map((i) => ({ username: i.username, key: i.key, item: JSON.parse(i.value) as ProfileItem }))
+        const rows = addedFrom(page.items)
         setAdded((old) => (after ? [...(old ?? []), ...rows] : rows))
         setMore(page.more ? page.items.at(-1)!.key : null)
       } catch (e) {

@@ -1,6 +1,6 @@
 import { LogOut, Monitor, Pencil, Smartphone, Tablet } from 'lucide-react'
-import { useState } from 'react'
-import { Button, IconButton } from '../../components/ui'
+import { RenameForm } from '../../components/RenameForm'
+import { IconButton } from '../../components/ui'
 import type { DeviceInfo } from '../../lib/cloudApi'
 import { timeAgo } from '../../lib/time'
 
@@ -23,39 +23,13 @@ export function Device({
   onRename: (name: string) => void
   onSignOut: () => void
 }) {
-  const [name, setName] = useState(device.name ?? '')
   const shown = device.name ?? 'Unknown device'
   const Icon = ICONS[device.kind ?? 'computer']
 
   if (editing) {
     return (
-      <li className="flex flex-wrap items-center gap-2 px-4 py-2">
-        <form
-          className="flex w-full flex-wrap items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (name.trim()) {
-              onRename(name.trim())
-              onDone()
-            }
-          }}
-        >
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Device"
-            autoComplete="off"
-            maxLength={60}
-            autoFocus
-            className="min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 sm:w-auto sm:flex-1 dark:border-stone-700"
-          />
-          <Button type="submit" className="min-h-10 flex-1 sm:flex-none">
-            Save
-          </Button>
-          <Button variant="ghost" className="min-h-10 flex-1 sm:flex-none" onClick={onDone}>
-            Cancel
-          </Button>
-        </form>
+      <li className="px-4 py-2">
+        <RenameForm what="Device" name={device.name ?? ''} maxLength={60} onSave={onRename} onCancel={onDone} />
       </li>
     )
   }
@@ -68,13 +42,7 @@ export function Device({
           {device.current ? 'This device' : `Last used ${timeAgo(device.lastSeenAt ?? device.createdAt)}`}
         </p>
       </div>
-      <IconButton
-        label={`Rename ${shown}`}
-        onClick={() => {
-          setName(device.name ?? '')
-          onEdit()
-        }}
-      >
+      <IconButton label={`Rename ${shown}`} onClick={onEdit}>
         <Pencil size={18} />
       </IconButton>
       {!device.current && (

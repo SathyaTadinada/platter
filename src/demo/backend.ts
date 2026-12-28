@@ -5,6 +5,7 @@ import { catalogMaster, catalogRelease, catalogReleaseOrDate, demoPrice, demoSta
 import type { CollectionField, CollectionItem, Release, WantItem } from '../api/discogs/types'
 import { getSetting, setSetting } from '../db/db'
 import { formatLoan } from '../lib/loans'
+import { localDate } from '../lib/time'
 
 export const DEMO_USER = 'demo'
 const API = 'https://api.discogs.com'
@@ -69,8 +70,7 @@ function initialState(now = Date.now()): State {
   for (const item of items) {
     const mine = plays.filter((p) => p.instanceId === item.instance_id)
     if (!mine.length) continue
-    const last = new Date(Math.max(...mine.map((p) => p.at)))
-    const day = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`
+    const day = localDate(Math.max(...mine.map((p) => p.at)))
     item.notes = [...(item.notes ?? []), { field_id: 8, value: String(mine.length) }, { field_id: 9, value: day }]
   }
   return {
@@ -128,7 +128,6 @@ const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits
 
 // Made-up plays: most records a few times over the past year or so, some never
 function demoPlays(items: CollectionItem[], now = Date.now()) {
-  const day = 24 * 60 * 60 * 1000
   // picked by release id, so the local log and the Discogs fields always agree
   return items.flatMap((item) => {
     if (item.id % 5 === 4) return []
@@ -137,7 +136,7 @@ function demoPlays(items: CollectionItem[], now = Date.now()) {
     return Array.from({ length: count }, (_, j) => ({
       instanceId: item.instance_id,
       releaseId: item.id,
-      at: now - (((item.id * 7 + j * 37) % 420) + 1 + shelved) * day - ((item.id + j) % 12) * 3_600_000,
+      at: now - (((item.id * 7 + j * 37) % 420) + 1 + shelved) * DAY - ((item.id + j) % 12) * 3_600_000,
       before: {},
     }))
   })
@@ -152,138 +151,179 @@ export const currentDemoCollection = async () => {
   return { items: s.items, wants: s.wants }
 }
 
-async function handle(url: URL, method: string, body: unknown): Promise<Response> {
-  const path = url.pathname
-  const s = await load()
-  const mine = `/users/${DEMO_USER}`
+// what every list answers with. Everything is on one page here.
+const listOf = (key: string, all: unknown[], perPage = all.length) =>
+  json({ pagination: { page: 1, pages: 1, per_page: perPage, items: all.length, urls: {} }, [key]: all })
 
-  if (path === '/oauth/identity') return json({ id: 0, username: DEMO_USER })
-  if (path === mine) return json({ username: DEMO_USER, uri: '', curr_abbr: 'USD' })
-  if (path === `${mine}/collection/fields`) return json({ fields: DEMO_FIELDS })
-  if (path === `${mine}/collection/value`) {
-    const median = demoValue(s.items.map((i) => i.id))
-    return json({ minimum: usd(median * 0.55), median: usd(median), maximum: usd(median * 1.6) })
-  }
+type Asked = {
+  s: State
+  ids: number[]
+  body: { name?: string; rating?: number; folder_id?: number; value?: string }
+  params: URLSearchParams
+}
+type Route = [method: string, path: string, answer: (asked: Asked) => Response | Promise<Response>]
 
-  // crates
-  if (path === `${mine}/collection/folders`) {
-    if (method === 'POST') {
-      const folder = { id: s.nextId++, name: String((body as { name?: string }).name ?? 'New crate') }
-      s.folders.push(folder)
-      await save(s)
-      return json({ ...folder, count: 0 }, 201)
-    }
-    const count = (id: number) => s.items.filter((i) => i.folder_id === id).length
-    return json({ folders: [{ id: 0, name: 'All', count: s.items.length }, ...s.folders.map((f) => ({ ...f, count: count(f.id) }))] })
-  }
-  let m = path.match(/^\/users\/demo\/collection\/folders\/(\d+)$/)
-  if (m) {
-    const id = Number(m[1])
-    const folder = s.folders.find((f) => f.id === id)
-    if (!folder) return notFound()
-    if (method === 'DELETE') {
-      if (s.items.some((i) => i.folder_id === id)) return json({ message: 'Folder must be empty' }, 409)
-      s.folders = s.folders.filter((f) => f.id !== id)
-      await save(s)
-      return json(null, 204)
-    }
-    folder.name = String((body as { name?: string }).name ?? folder.name)
-    await save(s)
-    return json({ ...folder, count: s.items.filter((i) => i.folder_id === id).length })
-  }
+const countIn = (s: State, folder: number) => s.items.filter((i) => i.folder_id === folder).length
 
-  // the collection itself
-  if (path === `${mine}/collection/folders/0/releases`) {
-    return json({ pagination: { page: 1, pages: 1, per_page: s.items.length, items: s.items.length, urls: {} }, releases: s.items })
-  }
-  m = path.match(/^\/users\/demo\/collection\/releases\/(\d+)$/)
-  if (m) {
-    const releases = s.items.filter((i) => i.id === Number(m![1]))
-    return json({ pagination: { page: 1, pages: 1, per_page: 50, items: releases.length, urls: {} }, releases })
-  }
-  m = path.match(/^\/users\/demo\/collection\/folders\/(\d+)\/releases\/(\d+)$/)
-  if (m && method === 'POST') {
-    const releaseId = Number(m[2])
-    const release = catalogRelease(releaseId)
-    if (!release) return json({ message: `Couldn’t load release ${releaseId}` }, 404)
-    const item: CollectionItem = {
-      id: releaseId,
-      instance_id: s.nextId++,
-      folder_id: Number(m[1]),
-      date_added: new Date().toISOString(),
-      rating: 0,
-      basic_information: basicInfo(release),
-      notes: [],
-    }
-    s.items.unshift(item)
-    await save(s)
-    return json({ instance_id: item.instance_id, resource_url: '' }, 201)
-  }
-  m = path.match(/^\/users\/demo\/collection\/folders\/\d+\/releases\/\d+\/instances\/(\d+)(?:\/fields\/(\d+))?$/)
-  if (m) {
-    const item = s.items.find((i) => i.instance_id === Number(m![1]))
-    if (!item) return notFound()
-    const b = (body ?? {}) as { rating?: number; folder_id?: number; value?: string }
-    if (m[2]) {
-      const fieldId = Number(m[2])
-      item.notes = [
-        ...(item.notes ?? []).filter((n) => n.field_id !== fieldId),
-        ...(b.value ? [{ field_id: fieldId, value: b.value }] : []),
-      ]
-    } else if (method === 'DELETE') {
-      s.items = s.items.filter((i) => i !== item)
-    } else {
-      if (b.rating !== undefined) item.rating = b.rating
-      if (b.folder_id !== undefined) item.folder_id = b.folder_id
-    }
-    await save(s)
-    return json(null, 204)
-  }
+// One line per kind of request, with # for a number in the address
+const mine = `/users/${DEMO_USER}`
+const instance = `${mine}/collection/folders/#/releases/#/instances/#`
+const ROUTES: Route[] = [
+  ['GET', '/oauth/identity', () => json({ id: 0, username: DEMO_USER })],
+  ['GET', mine, () => json({ username: DEMO_USER, uri: '', curr_abbr: 'USD' })],
+  ['GET', `${mine}/collection/fields`, () => json({ fields: DEMO_FIELDS })],
+  ['GET', `${mine}/collection/value`, value],
 
-  // wantlist
-  if (path === `${mine}/wants`)
-    return json({ pagination: { page: 1, pages: 1, per_page: 100, items: s.wants.length, urls: {} }, wants: s.wants })
-  m = path.match(/^\/users\/demo\/wants\/(\d+)$/)
-  if (m && method === 'DELETE') {
-    s.wants = s.wants.filter((w) => w.id !== Number(m![1]))
-    await save(s)
-    return json(null, 204)
-  }
-  if (m && method === 'PUT') {
-    const release = catalogRelease(Number(m[1]))
-    if (!release) return json({ message: `Couldn’t load release ${m[1]}` }, 404)
-    const want = { id: Number(m[1]), basic_information: basicInfo(release) } as unknown as WantItem
-    s.wants = [...s.wants.filter((w) => w.id !== want.id), want]
-    await save(s)
-    return json(want, 201)
-  }
+  ['GET', `${mine}/collection/folders`, folders],
+  ['POST', `${mine}/collection/folders`, addFolder],
+  ['POST', `${mine}/collection/folders/#`, renameFolder],
+  ['DELETE', `${mine}/collection/folders/#`, deleteFolder],
 
-  if (path.startsWith(mine)) return notFound()
+  ['GET', `${mine}/collection/folders/0/releases`, ({ s }) => listOf('releases', s.items)],
+  [
+    'GET',
+    `${mine}/collection/releases/#`,
+    ({ s, ids: [id] }) =>
+      listOf(
+        'releases',
+        s.items.filter((i) => i.id === id),
+        50,
+      ),
+  ],
+  ['POST', `${mine}/collection/folders/#/releases/#`, addRecord],
+  ['POST', instance, changeRecord],
+  ['DELETE', instance, removeRecord],
+  ['POST', `${instance}/fields/#`, changeField],
 
-  // the catalog
-  m = path.match(/^\/releases\/(\d+)$/)
-  if (m) return found(catalogReleaseOrDate(Number(m[1])))
-  m = path.match(/^\/masters\/(\d+)$/)
-  if (m) return found(catalogMaster(Number(m[1])))
-  m = path.match(/^\/marketplace\/stats\/(\d+)$/)
-  if (m) return json(demoStats(Number(m[1])))
-  if (path === '/database/search') {
-    const q = (k: string) => url.searchParams.get(k) ?? undefined
-    // one page has everything
-    const results = Number(q('page') ?? 1) > 1 ? [] : searchCatalog(Object.fromEntries(url.searchParams))
-    return json({ pagination: { page: 1, pages: 1, per_page: results.length, items: results.length, urls: {} }, results })
+  ['GET', `${mine}/wants`, ({ s }) => listOf('wants', s.wants, 100)],
+  ['PUT', `${mine}/wants/#`, addWant],
+  ['DELETE', `${mine}/wants/#`, removeWant],
+
+  ['GET', '/releases/#', ({ ids: [id] }) => found(catalogReleaseOrDate(id))],
+  ['GET', '/masters/#', ({ ids: [id] }) => found(catalogMaster(id))],
+  ['GET', '/marketplace/stats/#', ({ ids: [id] }) => json(demoStats(id))],
+  // the first page has everything
+  [
+    'GET',
+    '/database/search',
+    ({ params }) => listOf('results', Number(params.get('page') ?? 1) > 1 ? [] : searchCatalog(Object.fromEntries(params))),
+  ],
+]
+
+function value({ s }: Asked) {
+  const median = demoValue(s.items.map((i) => i.id))
+  return json({ minimum: usd(median * 0.55), median: usd(median), maximum: usd(median * 1.6) })
+}
+
+function folders({ s }: Asked) {
+  const all = { id: 0, name: 'All', count: s.items.length }
+  return json({ folders: [all, ...s.folders.map((f) => ({ ...f, count: countIn(s, f.id) }))] })
+}
+
+async function addFolder({ s, body }: Asked) {
+  const folder = { id: s.nextId++, name: body.name ?? 'New crate' }
+  s.folders.push(folder)
+  await save(s)
+  return json({ ...folder, count: 0 }, 201)
+}
+
+async function renameFolder({ s, ids: [id], body }: Asked) {
+  const folder = s.folders.find((f) => f.id === id)
+  if (!folder) return notFound()
+  folder.name = body.name ?? folder.name
+  await save(s)
+  return json({ ...folder, count: countIn(s, id) })
+}
+
+async function deleteFolder({ s, ids: [id] }: Asked) {
+  if (!s.folders.some((f) => f.id === id)) return notFound()
+  if (countIn(s, id)) return json({ message: 'Folder must be empty' }, 409)
+  s.folders = s.folders.filter((f) => f.id !== id)
+  return saved(s)
+}
+
+async function addRecord({ s, ids: [folderId, releaseId] }: Asked) {
+  const release = catalogRelease(releaseId)
+  if (!release) return missing(releaseId)
+  const item: CollectionItem = {
+    id: releaseId,
+    instance_id: s.nextId++,
+    folder_id: folderId,
+    date_added: new Date().toISOString(),
+    rating: 0,
+    basic_information: basicInfo(release),
+    notes: [],
   }
-  return notFound()
+  s.items.unshift(item)
+  await save(s)
+  return json({ instance_id: item.instance_id, resource_url: '' }, 201)
+}
+
+const itemOf = ({ s, ids }: Asked) => s.items.find((i) => i.instance_id === ids[2])
+
+function changeRecord(asked: Asked) {
+  const item = itemOf(asked)
+  if (!item) return notFound()
+  const { rating, folder_id } = asked.body
+  if (rating !== undefined) item.rating = rating
+  if (folder_id !== undefined) item.folder_id = folder_id
+  return saved(asked.s)
+}
+
+function changeField(asked: Asked) {
+  const item = itemOf(asked)
+  if (!item) return notFound()
+  const field_id = asked.ids[3]
+  const { value } = asked.body
+  item.notes = [...(item.notes ?? []).filter((n) => n.field_id !== field_id), ...(value ? [{ field_id, value }] : [])]
+  return saved(asked.s)
+}
+
+function removeRecord(asked: Asked) {
+  const item = itemOf(asked)
+  if (!item) return notFound()
+  asked.s.items = asked.s.items.filter((i) => i !== item)
+  return saved(asked.s)
+}
+
+async function addWant({ s, ids: [id] }: Asked) {
+  const release = catalogRelease(id)
+  if (!release) return missing(id)
+  const want = { id, basic_information: basicInfo(release) } as unknown as WantItem
+  s.wants = [...s.wants.filter((w) => w.id !== id), want]
+  await save(s)
+  return json(want, 201)
+}
+
+function removeWant({ s, ids: [id] }: Asked) {
+  s.wants = s.wants.filter((w) => w.id !== id)
+  return saved(s)
 }
 
 const found = (x: unknown) => (x ? json(x) : notFound())
+const missing = (releaseId: number) => json({ message: `Couldn’t load release ${releaseId}` }, 404)
+
+async function saved(s: State) {
+  await save(s)
+  return json(null, 204)
+}
+
+const matchers = ROUTES.map(([method, path, answer]) => ({ method, answer, path: new RegExp(`^${path.replaceAll('#', '(\\d+)')}$`) }))
+
+async function handle(url: URL, method: string, body: Asked['body']): Promise<Response> {
+  for (const route of matchers) {
+    const hit = method === route.method && url.pathname.match(route.path)
+    if (hit) return route.answer({ s: await load(), ids: hit.slice(1).map(Number), body, params: url.searchParams })
+  }
+  return notFound()
+}
 
 export function createDemoFetch(realFetch: typeof fetch = (...a) => fetch(...a)): typeof fetch {
   return async (input, init) => {
     const url = new URL(String(input instanceof Request ? input.url : input))
     if (url.origin !== API) return realFetch(input, init)
     const method = (init?.method ?? 'GET').toUpperCase()
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
     return handle(url, method, body)
   }
 }

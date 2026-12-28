@@ -3,10 +3,9 @@ import { Link } from 'wouter'
 import { Cover } from '../../components/Cover'
 import { Section } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { recordFrom, type ProfileItem } from '../../lib/profile'
+import { addedFrom, recordFrom, type Added } from '../../lib/profile'
 import { useKeptState } from '../../db/kept'
 
-type Added = { username: string; key: string; item: ProfileItem }
 const SHOWN = 12
 
 // The newest records from the people you follow, as a row of covers that scrolls sideways, with the
@@ -21,7 +20,7 @@ export function NewFromFollowing() {
     api
       .feed()
       .then((page) => {
-        setAdded(page.items.slice(0, SHOWN).map((i) => ({ username: i.username, key: i.key, item: JSON.parse(i.value) as ProfileItem })))
+        setAdded(addedFrom(page.items.slice(0, SHOWN)))
         setMore(page.more || page.items.length > SHOWN)
       })
       .catch(() => setAdded([]))
@@ -31,22 +30,15 @@ export function NewFromFollowing() {
   return (
     <Section title="New from people you follow" link={more || added.length > 3 ? { label: 'See all', href: '/following' } : undefined}>
       <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0">
-        {added.map((a) => {
-          const tile = (
-            <>
-              <Cover item={a.item} className="aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5" />
-              <p className="mt-1.5 truncate text-sm font-medium">{a.item.title}</p>
-              <p className="truncate text-xs text-stone-500">{a.username}</p>
-            </>
-          )
-          return (
-            <li key={`${a.username}:${a.key}`} className="w-28 shrink-0">
-              <Link href={recordFrom(a.item, a.username, a.key)} className="block">
-                {tile}
-              </Link>
-            </li>
-          )
-        })}
+        {added.map(({ username, key, item }) => (
+          <li key={`${username}:${key}`} className="w-28 shrink-0">
+            <Link href={recordFrom(item, username, key)} className="block">
+              <Cover item={item} className="aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5" />
+              <p className="mt-1.5 truncate text-sm font-medium">{item.title}</p>
+              <p className="truncate text-xs text-stone-500">{username}</p>
+            </Link>
+          </li>
+        ))}
       </ul>
     </Section>
   )

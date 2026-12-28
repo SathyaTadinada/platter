@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import demo from '../../tests/fixtures/collection-demo.json'
 import fieldsFixture from '../../tests/fixtures/fields.json'
-import type { CollectionField } from '../api/discogs/types'
-import { fieldValueFits, parseCsv, parseDiscogsExport, planImport } from './csv'
+import type { CollectionField, CollectionPage } from '../api/discogs/types'
+import { fieldValueFits, parseCsv, parseDiscogsExport, planImport, toCsv } from './csv'
+import { toLibraryItem } from './items'
 
 // Same layout as a real Discogs collection export
 const sample = `Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes
@@ -103,5 +105,29 @@ describe('fieldValueFits', () => {
         'anything',
       ),
     ).toBe(true)
+  })
+})
+
+describe('toCsv', () => {
+  const items = (demo as unknown as CollectionPage).releases.map(toLibraryItem)
+  const custom: CollectionField[] = [...fields, { id: 4, name: 'Location', type: 'textarea', position: 4, public: false }]
+  const folders = [
+    { id: 1, name: 'Uncategorized', count: 0 },
+    { id: 2, name: 'Shelf', count: 0 },
+  ]
+
+  it('writes Discogs-style columns and quotes where needed', () => {
+    const csv = toCsv(items.slice(0, 2), folders, custom)
+    const [head, first] = csv.split('\n')
+    expect(head).toBe(
+      'Catalog#,Artist,Title,Label,Format,Rating,Released,release_id,CollectionFolder,Date Added,Collection Media Condition,Collection Sleeve Condition,Collection Notes,Collection Location,master_id,Original Year,Original Date',
+    )
+    expect(first).toContain(String(items[0].releaseId))
+    expect(toCsv([{ ...items[0], title: 'Say "Hi", ok' }], folders, [])).toContain('"Say ""Hi"", ok"')
+  })
+
+  it("adds the album's original year and date after Discogs' columns", () => {
+    const row = toCsv([{ ...items[0], masterId: 10362, originalYear: 1973, originalDate: '1973-03-24' }], folders, []).split('\n')[1]
+    expect(row.endsWith(',10362,1973,1973-03-24')).toBe(true)
   })
 })

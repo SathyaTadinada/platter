@@ -1,6 +1,6 @@
 import { ChevronRight, Disc3, Undo2 } from 'lucide-react'
 import { Link } from 'wouter'
-import { buttonClass, IconButton } from '../../components/ui'
+import { buttonClass, IconButton, cardClass } from '../../components/ui'
 import { db, type QueueItem } from '../../db/db'
 import { useKept } from '../../db/kept'
 import { formatBarcodeInput } from '../../lib/barcode'
@@ -40,7 +40,7 @@ export function LastScanned() {
 
   const title = last.release?.title ?? (last.barcode ? formatBarcodeInput(last.barcode) : 'Record')
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white p-2.5 ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800">
+    <div className={`${cardClass} mt-4 flex items-center gap-3 p-2.5`}>
       {last.release?.thumb ? (
         <img src={last.release.thumb} alt="" className="size-11 shrink-0 rounded-lg object-cover" />
       ) : (

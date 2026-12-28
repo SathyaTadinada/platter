@@ -1,15 +1,11 @@
 // Records real API responses into tests/fixtures. Needs DISCOGS_TOKEN in .env.
 // Usage: node --env-file=.env scripts/record-fixtures.mjs
 import { writeFile } from 'node:fs/promises'
+import { get, USER_AGENT } from './discogs.mjs'
 
-const token = process.env.DISCOGS_TOKEN
-if (!token) throw new Error('DISCOGS_TOKEN missing')
-
-const UA = 'Platter/0.1 +https://platter.tadinada.com'
 const out = new URL('../tests/fixtures/', import.meta.url)
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const identity = await get('https://api.discogs.com/oauth/identity')
+const identity = await get('/oauth/identity')
 const me = identity.username
 
 // swap the real account for a fake one so personal details don't land in git
@@ -17,30 +13,20 @@ function scrub(data) {
   return JSON.parse(JSON.stringify(data).replaceAll(me, 'platter-test').replaceAll(String(identity.id), '1'))
 }
 
-async function get(url, auth = true) {
-  const headers = { 'User-Agent': UA }
-  if (auth) headers.Authorization = `Discogs token=${token}`
-  const res = await fetch(url, { headers })
-  if (!res.ok) throw new Error(`${res.status} ${url}`)
-  await sleep(1100)
-  return res.json()
-}
-
 async function save(name, data) {
   await writeFile(new URL(name + '.json', out), JSON.stringify(scrub(data), null, 2) + '\n')
   console.log('saved', name)
 }
 
-const api = 'https://api.discogs.com'
-const u = `${api}/users/${me}`
+const u = `/users/${me}`
 
 await save('identity', identity)
-const search = await get(`${api}/database/search?barcode=075678164125&type=release&per_page=5`)
+const search = await get('/database/search?barcode=075678164125&type=release&per_page=5')
 await save('search-barcode', search)
 // Discogs barcode search is fuzzy: a made-up code still returns unrelated releases
-await save('search-fuzzy', await get(`${api}/database/search?barcode=000000000017&type=release&per_page=5`))
-await save('release-cd', await get(`${api}/releases/10176645`))
-await save('release-vinyl', await get(`${api}/releases/249504`))
+await save('search-fuzzy', await get('/database/search?barcode=000000000017&type=release&per_page=5'))
+await save('release-cd', await get('/releases/10176645'))
+await save('release-vinyl', await get('/releases/249504'))
 await save('fields', await get(`${u}/collection/fields`))
 
 // real page shape, but the items are rebuilt from public releases so the
@@ -65,13 +51,16 @@ coll.releases = picks.map((p, i) => ({
     master_id: p.master_id,
     title: p.title,
     artists: [{ ...template.basic_information.artists[0], name: p.artist }],
-    resource_url: `${api}/releases/${p.id}`,
+    resource_url: `https://api.discogs.com/releases/${p.id}`,
   },
 }))
 coll.pagination = { page: 1, pages: 1, per_page: 100, items: 3, urls: {} }
 await save('collection-page', coll)
 await save('wants', await get(`${u}/wants?per_page=100`))
-await save('marketplace-stats', await get(`${api}/marketplace/stats/10176645`))
+await save('marketplace-stats', await get('/marketplace/stats/10176645'))
 
-const mb = await get('https://musicbrainz.org/ws/2/release?query=barcode:075678164125&fmt=json&limit=3', false)
-await save('musicbrainz-barcode', mb)
+const mb = await fetch('https://musicbrainz.org/ws/2/release?query=barcode:075678164125&fmt=json&limit=3', {
+  headers: { 'User-Agent': USER_AGENT },
+})
+if (!mb.ok) throw new Error(`${mb.status} from MusicBrainz`)
+await save('musicbrainz-barcode', await mb.json())
