@@ -4,7 +4,7 @@ import { testDB } from '../tests/d1'
 import { clearWaysIn } from './admin'
 import { replaceLogin } from './keptLogin'
 import { keepWithPassword, setPassword, signIn, TRIES } from './password'
-import { accountById, discogsSignIn, removePassword } from './account'
+import { accountById, discogsSignIn } from './account'
 import { sha256 } from './crypto'
 import { deviceAccount } from './devices'
 import { type SyncEnv } from './shared'
@@ -75,7 +75,6 @@ describe('signing in with only a password', () => {
       expect((await row())!.kept_login).toBeNull()
     }
     await gone((env, id) => setPassword(env, id, WRONG))
-    await gone((env, id) => removePassword(env.DB, id))
     await gone((env, id) => clearWaysIn(env.DB, id))
   })
 

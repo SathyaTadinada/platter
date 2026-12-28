@@ -6,7 +6,7 @@ import { Menu } from '../components/Menu'
 import { SelectActions } from '../components/SelectActions'
 import { copyText } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, Empty, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
+import { Button, Empty, floatingBar, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
 import { rememberTitle } from '../lib/nav'
@@ -235,8 +235,7 @@ export function Profile({ username }: { username: string }) {
               <Shelf
                 published={published}
                 searchLabel={`Search ${head.username}’s ${LABELS[section].toLowerCase()}`}
-                // your own records open as yours, and theirs as the release, which says if you have it, or with
-                // their copy on it when they show one
+                // yours open as your own record, and theirs as the release, with their copy on it when they show one
                 hrefOf={({ key, item }) =>
                   mine && section === 'collection' ? `/collection/${instanceOf(key)}` : recordFrom(item, head.username, key)
                 }
@@ -252,7 +251,7 @@ export function Profile({ username }: { username: string }) {
       )}
       {chosen > 0 && (
         <div className="sticky bottom-3 z-10 mt-4">
-          <div className="mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 sm:w-fit sm:p-2 dark:bg-stone-900 dark:ring-stone-700">
+          <div className={`${floatingBar} sm:w-fit sm:p-2`}>
             <Button className="w-full sm:min-h-10 sm:px-3.5 sm:text-sm" onClick={review}>
               Add to my collection
             </Button>

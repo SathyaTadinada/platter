@@ -157,7 +157,7 @@ const listOf = (key: string, all: unknown[], perPage = all.length) =>
 
 type Asked = {
   s: State
-  ids: number[]
+  ids: { folder: number; release: number; instance: number; field: number; master: number } // the ones in the address
   body: { name?: string; rating?: number; folder_id?: number; value?: string }
   params: URLSearchParams
 }
@@ -165,9 +165,9 @@ type Route = [method: string, path: string, answer: (asked: Asked) => Response |
 
 const countIn = (s: State, folder: number) => s.items.filter((i) => i.folder_id === folder).length
 
-// One line per kind of request, with # for a number in the address
+// One line per kind of request, with a colon before each number in the address
 const mine = `/users/${DEMO_USER}`
-const instance = `${mine}/collection/folders/#/releases/#/instances/#`
+const instance = `${mine}/collection/folders/:folder/releases/:release/instances/:instance`
 const ROUTES: Route[] = [
   ['GET', '/oauth/identity', () => json({ id: 0, username: DEMO_USER })],
   ['GET', mine, () => json({ username: DEMO_USER, uri: '', curr_abbr: 'USD' })],
@@ -176,32 +176,32 @@ const ROUTES: Route[] = [
 
   ['GET', `${mine}/collection/folders`, folders],
   ['POST', `${mine}/collection/folders`, addFolder],
-  ['POST', `${mine}/collection/folders/#`, renameFolder],
-  ['DELETE', `${mine}/collection/folders/#`, deleteFolder],
+  ['POST', `${mine}/collection/folders/:folder`, renameFolder],
+  ['DELETE', `${mine}/collection/folders/:folder`, deleteFolder],
 
   ['GET', `${mine}/collection/folders/0/releases`, ({ s }) => listOf('releases', s.items)],
   [
     'GET',
-    `${mine}/collection/releases/#`,
-    ({ s, ids: [id] }) =>
+    `${mine}/collection/releases/:release`,
+    ({ s, ids }) =>
       listOf(
         'releases',
-        s.items.filter((i) => i.id === id),
+        s.items.filter((i) => i.id === ids.release),
         50,
       ),
   ],
-  ['POST', `${mine}/collection/folders/#/releases/#`, addRecord],
+  ['POST', `${mine}/collection/folders/:folder/releases/:release`, addRecord],
   ['POST', instance, changeRecord],
   ['DELETE', instance, removeRecord],
-  ['POST', `${instance}/fields/#`, changeField],
+  ['POST', `${instance}/fields/:field`, changeField],
 
   ['GET', `${mine}/wants`, ({ s }) => listOf('wants', s.wants, 100)],
-  ['PUT', `${mine}/wants/#`, addWant],
-  ['DELETE', `${mine}/wants/#`, removeWant],
+  ['PUT', `${mine}/wants/:release`, addWant],
+  ['DELETE', `${mine}/wants/:release`, removeWant],
 
-  ['GET', '/releases/#', ({ ids: [id] }) => found(catalogReleaseOrDate(id))],
-  ['GET', '/masters/#', ({ ids: [id] }) => found(catalogMaster(id))],
-  ['GET', '/marketplace/stats/#', ({ ids: [id] }) => json(demoStats(id))],
+  ['GET', '/releases/:release', ({ ids }) => found(catalogReleaseOrDate(ids.release))],
+  ['GET', '/masters/:master', ({ ids }) => found(catalogMaster(ids.master))],
+  ['GET', '/marketplace/stats/:release', ({ ids }) => json(demoStats(ids.release))],
   // the first page has everything
   [
     'GET',
@@ -227,7 +227,7 @@ async function addFolder({ s, body }: Asked) {
   return json({ ...folder, count: 0 }, 201)
 }
 
-async function renameFolder({ s, ids: [id], body }: Asked) {
+async function renameFolder({ s, ids: { folder: id }, body }: Asked) {
   const folder = s.folders.find((f) => f.id === id)
   if (!folder) return notFound()
   folder.name = body.name ?? folder.name
@@ -235,20 +235,20 @@ async function renameFolder({ s, ids: [id], body }: Asked) {
   return json({ ...folder, count: countIn(s, id) })
 }
 
-async function deleteFolder({ s, ids: [id] }: Asked) {
+async function deleteFolder({ s, ids: { folder: id } }: Asked) {
   if (!s.folders.some((f) => f.id === id)) return notFound()
   if (countIn(s, id)) return json({ message: 'Folder must be empty' }, 409)
   s.folders = s.folders.filter((f) => f.id !== id)
   return saved(s)
 }
 
-async function addRecord({ s, ids: [folderId, releaseId] }: Asked) {
+async function addRecord({ s, ids: { folder, release: releaseId } }: Asked) {
   const release = catalogRelease(releaseId)
   if (!release) return missing(releaseId)
   const item: CollectionItem = {
     id: releaseId,
     instance_id: s.nextId++,
-    folder_id: folderId,
+    folder_id: folder,
     date_added: new Date().toISOString(),
     rating: 0,
     basic_information: basicInfo(release),
@@ -259,7 +259,7 @@ async function addRecord({ s, ids: [folderId, releaseId] }: Asked) {
   return json({ instance_id: item.instance_id, resource_url: '' }, 201)
 }
 
-const itemOf = ({ s, ids }: Asked) => s.items.find((i) => i.instance_id === ids[2])
+const itemOf = ({ s, ids }: Asked) => s.items.find((i) => i.instance_id === ids.instance)
 
 function changeRecord(asked: Asked) {
   const item = itemOf(asked)
@@ -273,7 +273,7 @@ function changeRecord(asked: Asked) {
 function changeField(asked: Asked) {
   const item = itemOf(asked)
   if (!item) return notFound()
-  const field_id = asked.ids[3]
+  const field_id = asked.ids.field
   const { value } = asked.body
   item.notes = [...(item.notes ?? []).filter((n) => n.field_id !== field_id), ...(value ? [{ field_id, value }] : [])]
   return saved(asked.s)
@@ -286,7 +286,7 @@ function removeRecord(asked: Asked) {
   return saved(asked.s)
 }
 
-async function addWant({ s, ids: [id] }: Asked) {
+async function addWant({ s, ids: { release: id } }: Asked) {
   const release = catalogRelease(id)
   if (!release) return missing(id)
   const want = { id, basic_information: basicInfo(release) } as unknown as WantItem
@@ -295,7 +295,7 @@ async function addWant({ s, ids: [id] }: Asked) {
   return json(want, 201)
 }
 
-function removeWant({ s, ids: [id] }: Asked) {
+function removeWant({ s, ids: { release: id } }: Asked) {
   s.wants = s.wants.filter((w) => w.id !== id)
   return saved(s)
 }
@@ -308,12 +308,18 @@ async function saved(s: State) {
   return json(null, 204)
 }
 
-const matchers = ROUTES.map(([method, path, answer]) => ({ method, answer, path: new RegExp(`^${path.replaceAll('#', '(\\d+)')}$`) }))
+const matchers = ROUTES.map(([method, path, answer]) => ({
+  method,
+  answer,
+  path: new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>\\d+)')}$`),
+}))
 
 async function handle(url: URL, method: string, body: Asked['body']): Promise<Response> {
   for (const route of matchers) {
     const hit = method === route.method && url.pathname.match(route.path)
-    if (hit) return route.answer({ s: await load(), ids: hit.slice(1).map(Number), body, params: url.searchParams })
+    if (!hit) continue
+    const ids = Object.fromEntries(Object.entries(hit.groups ?? {}).map(([k, v]) => [k, Number(v)])) as Asked['ids']
+    return route.answer({ s: await load(), ids, body, params: url.searchParams })
   }
   return notFound()
 }

@@ -89,7 +89,7 @@ function batchValue(q: QueueItem) {
   return rest
 }
 
-// The table a kind is kept in, and its key there: between devices they're all text
+// The table each kind is kept in. Keys are sent as text, so some go back to numbers.
 const TABLE_OF = Object.fromEntries(Object.entries(SPECS).map(([table, spec]) => [spec.kind, { table, ...spec }]))
 const tableOf = (kind: Kind) => db.table(TABLE_OF[kind].table)
 const keyOf = (kind: Kind, key: string) => (TABLE_OF[kind].numeric ? Number(key) : key)

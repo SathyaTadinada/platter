@@ -4,7 +4,7 @@
 
 import type { Identity } from './confirm'
 import { newId } from './crypto'
-import { newDevice, UNSAID, type About } from './devices'
+import { newDevice, NO_LABEL, type DeviceLabel } from './devices'
 import { forgetHousehold } from './household'
 import { readJson, SyncError, type DB } from './shared'
 
@@ -79,27 +79,18 @@ export async function discogsSignIn(
   who: Identity,
   create: boolean,
   now = Date.now(),
-  about: About = UNSAID,
+  label: DeviceLabel = NO_LABEL,
 ): Promise<{ device: string | null; created: boolean }> {
   const name = who.username.toLowerCase()
   const found = await accountByDiscogs(db, who.id)
   if (found) {
     if (found.name !== name) await db.prepare('UPDATE accounts SET name = ?2 WHERE id = ?1').bind(found.id, name).run()
-    return { device: await newDevice(db, found.id, now, about), created: false }
+    return { device: await newDevice(db, found.id, now, label), created: false }
   }
   if (!create) return { device: null, created: false }
   const id = newId()
   await db.prepare('INSERT INTO accounts (id, name, discogs_id, created_at) VALUES (?1, ?2, ?3, ?4)').bind(id, name, who.id, now).run()
-  return { device: await newDevice(db, id, now, about), created: true }
-}
-
-// Only once the account has its Discogs user, which is then always a way back in
-export async function removePassword(db: DB, accountId: string) {
-  const r = await db
-    .prepare('UPDATE accounts SET proof = NULL, kept_login = NULL WHERE id = ?1 AND discogs_id IS NOT NULL')
-    .bind(accountId)
-    .run()
-  if (!r.meta.changes) throw new SyncError(409, 'Log in with Discogs here first')
+  return { device: await newDevice(db, id, now, label), created: true }
 }
 
 // Everything kept for the account: its rows, devices, codes, passkeys, profile, follows both ways, place in

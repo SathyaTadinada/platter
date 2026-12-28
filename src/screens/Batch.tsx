@@ -9,7 +9,7 @@ import { useProfile } from '../hooks/discogsProfile'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { ResolveSheet } from '../components/ResolveSheet'
 import { liftStatus } from '../components/StatusBar'
-import { Button, buttonClass, Empty, List, Notice, Screen, Section } from '../components/ui'
+import { Button, buttonClass, Empty, floatingBar, List, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { useKept, useKeptState } from '../db/kept'
 import { useCrateChoice } from '../hooks/crate'
@@ -263,10 +263,7 @@ export function Batch() {
 
       {groups.ready.length + groups.fill.length > 0 && (
         <div className="sticky bottom-3 z-10 mt-auto pt-4">
-          <div
-            ref={liftStatus}
-            className="mx-auto max-w-lg space-y-3 rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700"
-          >
+          <div ref={liftStatus} className={`${floatingBar} space-y-3`}>
             {groups.ready.length > 0 && (
               <label className="flex items-center gap-3 pl-1 text-sm">
                 <span className="shrink-0 text-stone-500">{readyByCrate.length > 1 ? 'Default crate' : 'Crate'}</span>

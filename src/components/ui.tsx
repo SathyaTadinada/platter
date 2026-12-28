@@ -265,7 +265,7 @@ export function Screen({
   )
 }
 
-const wayOn = 'ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+const sectionLink = 'ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
 
 // info: a note about the section, behind an (i) next to the title. Or the section shows more
 // itself: details is whether that's open, and the (i) toggles it.
@@ -305,12 +305,12 @@ export function Section({
             </button>
           )}
           {link && (
-            <Link href={link.href} className={wayOn}>
+            <Link href={link.href} className={sectionLink}>
               {link.label}
             </Link>
           )}
           {action && (
-            <button type="button" onClick={action.onClick} className={wayOn}>
+            <button type="button" onClick={action.onClick} className={sectionLink}>
               {action.label}
             </button>
           )}
@@ -336,6 +336,9 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 // a button with words in a page's header
 export const headerButton =
   'items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800'
+
+// a bar of buttons that stays at the bottom while the page scrolls
+export const floatingBar = 'mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700'
 
 // a card of rows with lines between them
 export const listClass = `${cardClass} divide-y divide-stone-200 overflow-clip dark:divide-stone-800`

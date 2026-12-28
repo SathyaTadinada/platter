@@ -18,7 +18,7 @@ import {
   CHALLENGE_TTL,
 } from './passkeys'
 import { setPassword } from './password'
-import { accountById, discogsSignIn, removePassword, waysIn, forget } from './account'
+import { accountById, discogsSignIn, waysIn, forget } from './account'
 import { sha256 } from './crypto'
 import { listDevices, removeDevice, renameDevice, deviceAccount } from './devices'
 
@@ -101,16 +101,6 @@ describe('the Platter account', () => {
     const { id } = await account(db)
     await discogsSignIn(db, { id: 42, username: 'NewName' }, false)
     expect((await accountById(db, id))?.name).toBe('newname')
-  })
-
-  it('only drops the password once Discogs can get them back in', async () => {
-    const db = testDB()
-    await db.prepare("INSERT INTO accounts (id, name, proof, created_at) VALUES ('old', 'tadinada', 'x', 0)").run()
-    await expect(removePassword(db, 'old')).rejects.toMatchObject({ status: 409 })
-    const { id } = await account(db)
-    await setPassword({ DB: db }, id, 'a'.repeat(64))
-    await removePassword(db, id)
-    expect((await accountById(db, id))?.password).toBe(false)
   })
 })
 

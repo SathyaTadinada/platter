@@ -1,7 +1,7 @@
 import { Printer } from 'lucide-react'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, IconButton, Screen, Spinner, cardClass } from '../components/ui'
+import { Button, IconButton, Screen, Spinner, cardClass, listClass } from '../components/ui'
 import { useCurrency, useFreshPrices } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
@@ -94,7 +94,7 @@ export function Report() {
       </header>
 
       {/* phones get a list; the table needs a wider screen, or paper */}
-      <ul className={`divide-y divide-stone-200 overflow-clip md:hidden print:hidden dark:divide-stone-800 ${cardClass}`}>
+      <ul className={`${listClass} md:hidden print:hidden`}>
         {report.rows.map(({ item, media, sleeve, paid, value }) => (
           <li key={item.instanceId} className="flex gap-3 px-4 py-3 text-sm">
             <span className="min-w-0 flex-1">

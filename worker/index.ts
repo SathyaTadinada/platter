@@ -167,7 +167,7 @@ async function act(req: Request, env: Env, db: DB, action: string): Promise<unkn
       db,
       env: syncEnv,
       input,
-      about: { name: parseDeviceName(input.deviceName), kind: parseDeviceKind(input.deviceKind) },
+      label: { name: parseDeviceName(input.deviceName), kind: parseDeviceKind(input.deviceKind) },
       rp,
       // Asks Discogs, through Browser Run, whose login this is. Browser time is scarce on the free plan,
       // so each address gets only a few a minute.

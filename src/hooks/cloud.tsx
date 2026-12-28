@@ -33,7 +33,7 @@ import {
 } from '../lib/cloud'
 import { cloudApi, CloudError, cloudEntry, type About, type CloudApi, type Login, type ProfileReader, type WaysIn } from '../lib/cloudApi'
 import { deviceId } from '../lib/device'
-import { lookUp } from '../lib/lookup'
+import { lookupBarcode } from '../lib/lookup'
 import { useDemoCloud } from './demoCloud'
 import { RETRY_AFTER, useOnReturn } from './onReturn'
 import { useProfileSharing } from './profileSharing'
@@ -129,7 +129,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     for (const id of ids) {
       const item = await db.queue.get(id)
       if (!item?.barcode || item.status !== 'choose' || item.candidates?.length) continue
-      const r = await lookUp(client, item.barcode).catch(() => null)
+      const r = await lookupBarcode(client, item.barcode).catch(() => null)
       if (!r || r.kind === 'none') continue
       await db.transaction('rw', db.queue, async (tx) => {
         quiet.add(tx.idbtrans)

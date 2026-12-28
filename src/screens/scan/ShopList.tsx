@@ -12,7 +12,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { formatBarcodeInput } from '../../lib/barcode'
 import { toCard } from '../../lib/format'
 import { householdNote } from '../../lib/household'
-import { lookUp } from '../../lib/lookup'
+import { lookupBarcode } from '../../lib/lookup'
 import { still } from '../../lib/motion'
 import { shopCheck, type Scanned } from '../../lib/shop'
 import { formatMoney } from '../../lib/value'
@@ -58,7 +58,7 @@ const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
 function ShopRow({ barcode }: { barcode: string }) {
   const { client } = useSignedIn()
   const currency = useCurrency()
-  const lookup = useAsync(() => lookUp(client, barcode), [barcode, client])
+  const lookup = useAsync(() => lookupBarcode(client, barcode), [barcode, client])
   const exact = lookup.data?.kind === 'discogs' ? lookup.data.results : []
   const check = useLiveQuery(async () => {
     if (!exact.length) return undefined

@@ -14,7 +14,7 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import { accountByDiscogs, accountById } from './account'
 import { readKept, toKeep, type KeptLogin } from './keptLogin'
 import { newId } from './crypto'
-import { newDevice, UNSAID, type About } from './devices'
+import { newDevice, NO_LABEL, type DeviceLabel } from './devices'
 import { parseId, readJson, SyncError, type DB, type SyncEnv } from './shared'
 
 // Passkeys belong to a domain, so they only work on the site (SITE in wrangler.jsonc) and in local
@@ -168,7 +168,7 @@ export async function signInWithPasskey(
   challengeId: unknown,
   response: unknown,
   now = Date.now(),
-  about: About = UNSAID,
+  label: DeviceLabel = NO_LABEL,
 ): Promise<{ device: string; name: string; discogsId: number | null; login: KeptLogin | null }> {
   const db = env.DB
   const ch = await takeChallenge(db, challengeId, 'signin', now)
@@ -199,7 +199,7 @@ export async function signInWithPasskey(
     .run()
   const acc = await accountById(db, key.account)
   if (!acc) throw new SyncError(401, "That passkey isn't for this account")
-  return { device: await newDevice(db, acc.id, now, about), name: acc.name, discogsId: acc.discogsId, login }
+  return { device: await newDevice(db, acc.id, now, label), name: acc.name, discogsId: acc.discogsId, login }
 }
 
 // ---- managing them ----

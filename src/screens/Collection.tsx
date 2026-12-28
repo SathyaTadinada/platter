@@ -105,7 +105,7 @@ export function Collection() {
   const matches = useFieldMatches()
   const lentField = fieldId(matches, 'lentTo')
   const lentTo = (i: LibraryItem) => (lentField === undefined ? undefined : parseLoan(i.fields[lentField])?.to)
-  const { ctx, currency, prices, hasPaid, noteOf, nowOf, totalOf } = useSorting(query.sort)
+  const { ctx, currency, prices, hasPaid, noteOf, nowOf, totalOf } = useSorting(query.sort, matches)
 
   // records a song or credit on them matched, after the ones matched by their own title, artist, and so on
   const { found, unread } = useFoundInside(items, query)

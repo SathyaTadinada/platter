@@ -27,7 +27,7 @@ export function exactBarcodeMatches(results: SearchResult[], variants: string[])
 
 // Barcode on Discogs first; if nothing, ask MusicBrainz what the record is
 // and search Discogs by artist and title instead.
-export async function lookupBarcode(raw: string, deps: LookupDeps): Promise<LookupResult> {
+export async function lookupWith(deps: LookupDeps, raw: string): Promise<LookupResult> {
   const variants = barcodeVariants(raw)
   const barcode = variants[0]
   for (const v of variants) {
@@ -47,5 +47,5 @@ export async function lookupBarcode(raw: string, deps: LookupDeps): Promise<Look
   return { kind: 'none', barcode, mb }
 }
 
-export const lookUp = (client: DiscogsClient, barcode: string) =>
-  lookupBarcode(barcode, { searchDiscogs: (p) => searchReleases(client, p).then((r) => r.results), searchMb: searchMbBarcode })
+export const lookupBarcode = (client: DiscogsClient, barcode: string) =>
+  lookupWith({ searchDiscogs: (p) => searchReleases(client, p).then((r) => r.results), searchMb: searchMbBarcode }, barcode)

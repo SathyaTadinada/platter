@@ -32,6 +32,7 @@ export const readKept = async (env: SyncEnv, stored: string | null | undefined):
 // A newer Discogs sign-in, from a device that has the key: the password's copy, or one passkey's
 export async function replaceLogin(env: SyncEnv, account: string, id: unknown, login: unknown, passkey?: unknown) {
   const key = passkey === undefined ? null : text(passkey, 1400)
+  // both use ?1 and ?2, so either can be bound the same way
   const [table, where] = key === null ? ['accounts', 'id = ?1 AND ?2 IS NULL'] : ['passkeys', 'account = ?1 AND id = ?2']
   const row = await env.DB.prepare(`SELECT kept_login FROM ${table} WHERE ${where}`)
     .bind(account, key)

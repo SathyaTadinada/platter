@@ -12,7 +12,7 @@ vi.mock('../api/discogs/endpoints', async (original) => ({
   getFields: async () => ({ fields: [] }),
   getProfile: async () => ({}),
 }))
-vi.mock('../lib/lookup', () => ({ lookUp: (_: unknown, barcode: string) => api.lookup(barcode) }))
+vi.mock('../lib/lookup', () => ({ lookupBarcode: (_: unknown, barcode: string) => api.lookup(barcode) }))
 vi.mock('../lib/sync', () => ({ refreshReleases: api.refresh }))
 
 const session = { client: {}, session: { username: 'me' } }

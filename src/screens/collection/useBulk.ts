@@ -9,7 +9,7 @@ import { forgetCopy, sendUnsent, targetOf } from '../../lib/unsent'
 
 type Progress = (done: number, total: number) => void
 
-// Moving, removing, and editing the picked records, all of them yours. onDone: once it's said how it went
+// Moving, removing, and editing the picked records, all of them yours. onDone runs after the message.
 export function useBulk(records: LibraryItem[], onDone: () => void) {
   const { client, username } = useSignedIn()
 

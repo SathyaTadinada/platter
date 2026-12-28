@@ -2,19 +2,19 @@ import type { DiscogsClient } from '../../api/discogs/client'
 import { searchReleases } from '../../api/discogs/endpoints'
 import type { SearchResult } from '../../api/discogs/types'
 import { db } from '../../db/db'
-import { lookUp, type LookupResult } from '../../lib/lookup'
+import { lookupBarcode, type LookupResult } from '../../lib/lookup'
 import { asResult, ownMatches, searchesFor } from '../../lib/search'
 
 // pages: how many each of the two searches has (see searchesFor)
 // runout: what was typed matched no catalog number, only a runout
 export type Searched = LookupResult | { kind: 'search'; results: SearchResult[]; pages: number[]; runout?: boolean }
 
-// each release once, where it first came up, as it last came
+// each release once, in the place it first came up
 export const byId = (rs: SearchResult[]) => [...new Map(rs.map((r) => [r.id, r])).values()]
 
 export async function search(client: DiscogsClient, params: URLSearchParams): Promise<Searched> {
   const barcode = params.get('barcode')
-  if (barcode) return lookUp(client, barcode)
+  if (barcode) return lookupBarcode(client, barcode)
   const catno = params.get('catno')
   if (catno) return searchCatno(client, params, catno)
   const first = await searchPage(client, params, 1)

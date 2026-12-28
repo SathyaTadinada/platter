@@ -17,14 +17,14 @@ export function parseDeviceKind(x: unknown): DeviceKind | null {
 }
 
 // What a browser says about itself when it gets in
-export type About = { name: string | null; kind: DeviceKind | null }
-export const UNSAID: About = { name: null, kind: null }
+export type DeviceLabel = { name: string | null; kind: DeviceKind | null }
+export const NO_LABEL: DeviceLabel = { name: null, kind: null }
 
-export async function newDevice(db: DB, account: string, now: number, about: About = UNSAID): Promise<string> {
+export async function newDevice(db: DB, account: string, now: number, label: DeviceLabel = NO_LABEL): Promise<string> {
   const token = b64url(random(32))
   await db
     .prepare('INSERT INTO devices (token, account, created_at, name, kind, last_seen_at) VALUES (?1, ?2, ?3, ?4, ?5, ?3)')
-    .bind(await sha256(token), account, now, about.name, about.kind)
+    .bind(await sha256(token), account, now, label.name, label.kind)
     .run()
   return token
 }
@@ -120,7 +120,7 @@ export async function usePairing(
   db: DB,
   code: unknown,
   now = Date.now(),
-  about: About = UNSAID,
+  label: DeviceLabel = NO_LABEL,
 ): Promise<{ device: string; name: string }> {
   if (typeof code !== 'string' || normalCode(code).length !== 6) throw new SyncError(400, 'Bad code')
   const hash = await sha256(normalCode(code))
@@ -130,5 +130,5 @@ export async function usePairing(
     .first<{ account: string; name: string }>()
   if (!found) throw new SyncError(401, 'That code is wrong or has expired')
   await db.prepare('DELETE FROM pairings WHERE code = ?1').bind(hash).run()
-  return { device: await newDevice(db, found.account, now, about), name: found.name }
+  return { device: await newDevice(db, found.account, now, label), name: found.name }
 }

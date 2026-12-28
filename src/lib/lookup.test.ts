@@ -4,7 +4,7 @@ import fuzzy from '../../tests/fixtures/search-fuzzy.json'
 import mbFixture from '../../tests/fixtures/musicbrainz-barcode.json'
 import type { SearchResponse } from '../api/discogs/types'
 import { parseMbSearch } from '../api/musicbrainz'
-import { exactBarcodeMatches, lookupBarcode } from './lookup'
+import { exactBarcodeMatches, lookupWith } from './lookup'
 
 const results = (search as SearchResponse).results
 const mb = parseMbSearch(mbFixture as never)
@@ -22,11 +22,11 @@ describe('exactBarcodeMatches', () => {
   })
 })
 
-describe('lookupBarcode', () => {
+describe('lookupWith', () => {
   it('returns Discogs results for the first variant that hits', async () => {
     const searchDiscogs = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce(results)
     const searchMb = vi.fn()
-    const r = await lookupBarcode('075678164125', { searchDiscogs, searchMb })
+    const r = await lookupWith({ searchDiscogs, searchMb }, '075678164125')
     expect(r.kind).toBe('discogs')
     expect(searchDiscogs).toHaveBeenNthCalledWith(2, { barcode: '0075678164125' })
     expect(searchMb).not.toHaveBeenCalled()
@@ -34,24 +34,27 @@ describe('lookupBarcode', () => {
 
   it('falls back to MusicBrainz when Discogs only has fuzzy matches', async () => {
     const searchDiscogs = vi.fn(async (p: { barcode?: string }) => (p.barcode ? (fuzzy as SearchResponse).results : results))
-    const r = await lookupBarcode('075678164125', { searchDiscogs, searchMb: async () => mb })
+    const r = await lookupWith({ searchDiscogs, searchMb: async () => mb }, '075678164125')
     expect(r.kind).toBe('musicbrainz')
     expect(searchDiscogs).toHaveBeenLastCalledWith({ artist: 'Genesis', release_title: 'Invisible Touch' })
   })
 
   it('reports nothing found, keeping what MusicBrainz knew', async () => {
-    const r = await lookupBarcode('075678164125', { searchDiscogs: async () => [], searchMb: async () => mb })
+    const r = await lookupWith({ searchDiscogs: async () => [], searchMb: async () => mb }, '075678164125')
     expect(r).toMatchObject({ kind: 'none', barcode: '075678164125' })
     if (r.kind === 'none') expect(r.mb.length).toBeGreaterThan(0)
   })
 
   it('survives MusicBrainz being down', async () => {
-    const r = await lookupBarcode('075678164125', {
-      searchDiscogs: async () => [],
-      searchMb: async () => {
-        throw new Error('503')
+    const r = await lookupWith(
+      {
+        searchDiscogs: async () => [],
+        searchMb: async () => {
+          throw new Error('503')
+        },
       },
-    })
+      '075678164125',
+    )
     expect(r.kind).toBe('none')
   })
 })

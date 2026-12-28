@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CollectionField, Folder } from '../../api/discogs/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { CrateSelect } from '../../components/CrateSelect'
-import { Button, buttonClass } from '../../components/ui'
+import { Button, buttonClass, floatingBar } from '../../components/ui'
 import type { FieldMatch } from '../../lib/fields'
 import { setTask } from '../../lib/task'
 import { BulkEditSheet } from './BulkEditSheet'
@@ -75,7 +75,7 @@ export function BulkBar({
         />
       )}
       {/* full width on phones; on bigger screens just as wide as its buttons */}
-      <div className="mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 sm:w-fit sm:max-w-none sm:p-2 dark:bg-stone-900 dark:ring-stone-700">
+      <div className={`${floatingBar} sm:w-fit sm:max-w-none sm:p-2`}>
         <div className={`flex gap-2 max-[379px]:gap-1.5 ${onAdd ? 'flex-wrap' : ''}`}>
           {onAdd && (
             // a row of its own on phones, when there are other buttons to fit

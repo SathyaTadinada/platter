@@ -3,7 +3,7 @@
 // on a new device. The server never has what opens it.
 
 import { readKept, toKeep, type KeptLogin } from './keptLogin'
-import { newDevice, UNSAID, type About } from './devices'
+import { newDevice, NO_LABEL, type DeviceLabel } from './devices'
 import { hmacSha256, sha256 } from './crypto'
 import { SyncError, type SyncEnv } from './shared'
 
@@ -36,7 +36,7 @@ export async function signIn(
   who: { discogsId: number } | { name: string },
   proof: string,
   now = Date.now(),
-  about: About = UNSAID,
+  label: DeviceLabel = NO_LABEL,
 ): Promise<{ device: string; name: string; discogsId: number | null; login: KeptLogin | null }> {
   const db = env.DB
   const alone = 'name' in who
@@ -56,7 +56,7 @@ export async function signIn(
   await db.prepare('UPDATE accounts SET tries = 0, proof = ?2 WHERE id = ?1 AND proof = ?3').bind(found.id, prints[0], found.proof).run()
   const login = alone ? await readKept(env, found.kept_login) : null
   if (alone && !login) throw new SyncError(409, 'No Discogs sign-in kept')
-  return { device: await newDevice(db, found.id, now, about), name: found.name, discogsId: found.discogs_id, login }
+  return { device: await newDevice(db, found.id, now, label), name: found.name, discogsId: found.discogs_id, login }
 }
 
 // Keeps the Discogs sign-in with the password there is, or stops keeping it. The password is checked first, since

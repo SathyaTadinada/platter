@@ -3,17 +3,15 @@ import type { LibraryItem } from '../../db/db'
 import { useListening } from '../../hooks/plays'
 import { usePriceBasis } from '../../hooks/priceBasis'
 import { useCurrency, useFreshPrices } from '../../hooks/prices'
-import { useFieldMatches } from '../../hooks/useFields'
-import { fieldId } from '../../lib/fields'
+import { fieldId, type FieldMatch } from '../../lib/fields'
 import { plural } from '../../lib/format'
 import type { SortContext, SortKey } from '../../lib/library'
 import { dayAgo } from '../../lib/time'
 import { formatMoney, parseMoney, valueOf } from '../../lib/value'
 
-// What records are sorted by, and what the sort has to say about each
-export function useSorting(sort: SortKey) {
+// What records are sorted by, and the note under each one
+export function useSorting(sort: SortKey, matches: FieldMatch[] | null) {
   const currency = useCurrency()
-  const matches = useFieldMatches()
   const media = fieldId(matches, 'mediaCondition')
   const location = fieldId(matches, 'location')
   const paid = fieldId(matches, 'purchasePrice')

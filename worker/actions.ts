@@ -43,7 +43,7 @@ type Entry = {
   db: DB
   env: SyncEnv
   input: Input
-  about: devices.About
+  label: devices.DeviceLabel
   rp: () => passkeys.RelyingParty
   confirmed: (login: unknown) => Promise<Identity>
   limitTries: (who: string) => Promise<void> // so nobody can guess their way in however many addresses they use
@@ -53,24 +53,24 @@ const discogsUser = (input: Input) => (input.discogsId === undefined ? undefined
 
 export const ENTRY: Actions<Entry> = {
   exists: ({ db, input }) => accounts.waysIn(db, accounts.parseDiscogsId(input.discogsId)),
-  join: ({ db, input, about }) => devices.usePairing(db, input.code, Date.now(), about),
-  discogs: async ({ db, input, about, confirmed }) => {
+  join: ({ db, input, label }) => devices.usePairing(db, input.code, Date.now(), label),
+  discogs: async ({ db, input, label, confirmed }) => {
     const who = await confirmed(input.login)
-    const r = await accounts.discogsSignIn(db, who, input.create === true, Date.now(), about)
+    const r = await accounts.discogsSignIn(db, who, input.create === true, Date.now(), label)
     return { ...r, name: who.username, discogsId: who.id }
   },
-  signin: async ({ env, input, about, limitTries }) => {
+  signin: async ({ env, input, label, limitTries }) => {
     const discogsId = discogsUser(input)
     const who = discogsId === undefined ? { name: parseName(input.name) } : { discogsId }
     await limitTries('name' in who ? `name:${who.name}` : `discogs:${who.discogsId}`)
-    return passwords.signIn(env, who, passwords.parseProof(input.proof), Date.now(), about)
+    return passwords.signIn(env, who, passwords.parseProof(input.proof), Date.now(), label)
   },
   'passkey-signin-options': ({ db, input, rp }) => passkeys.signInOptions(db, rp(), discogsUser(input)),
-  'passkey-signin': async ({ env, input, about, rp, limitTries }) => {
+  'passkey-signin': async ({ env, input, label, rp, limitTries }) => {
     // with no Discogs user there's nothing to count by but the address, which already is
     const discogsId = discogsUser(input)
     if (discogsId) await limitTries(`discogs:${discogsId}`)
-    return passkeys.signInWithPasskey(env, rp(), input.id, input.response, Date.now(), about)
+    return passkeys.signInWithPasskey(env, rp(), input.id, input.response, Date.now(), label)
   },
 }
 
@@ -91,7 +91,6 @@ export const SIGNED_IN: Actions<Call> = {
   },
   pair: ({ db, account }) => devices.newPairing(db, account),
   password: ({ env, account, input }) => passwords.setPassword(env, account, passwords.parseProof(input.proof), input.login),
-  'password-remove': ({ db, account }) => accounts.removePassword(db, account),
   'password-login': ({ env, account, input }) =>
     passwords.keepWithPassword(env, account, input.login, input.login ? passwords.parseProof(input.proof) : null),
   'login-replace': ({ env, account, input }) => replaceLogin(env, account, input.id, input.login, input.passkey),

@@ -4,7 +4,7 @@ import type { DiscogsClient } from '../api/discogs/client'
 import { holdBackground } from '../lib/task'
 import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting } from '../db/db'
-import { lookUp } from '../lib/lookup'
+import { lookupBarcode } from '../lib/lookup'
 import { oneTabAtATime } from '../lib/lock'
 import { matchFields, type FieldMap } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
@@ -92,7 +92,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     looking.current = new Promise((r) => (done = r))
     const release = holdBackground()
     try {
-      const end = await lookupPending((barcode) => lookUp(client, barcode), {
+      const end = await lookupPending((barcode) => lookupBarcode(client, barcode), {
         onProgress: (done, total) => setRun(total ? { kind: 'lookup', done, total } : null),
         shouldStop: () => adding.current,
       })

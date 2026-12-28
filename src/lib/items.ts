@@ -78,7 +78,6 @@ export function wantFromRelease(r: Release, now = new Date()): WantItem {
 }
 
 // A record just added, so the library shows it right away: from its page, or from a search
-
 export function itemFromRelease(r: Release, instanceId: number, folderId: number, now = new Date()): LibraryItem {
   return {
     instanceId,

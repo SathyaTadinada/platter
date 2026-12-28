@@ -107,7 +107,6 @@ export function demoCloudApi(): CloudApi {
     forget: nothing,
     account: async () => ({
       name: 'demo',
-      discogsId: 1,
       password,
       alone: passwordAlone,
       passkeys: passkeys.length,

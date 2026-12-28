@@ -7,7 +7,7 @@ import type { Published } from './usePublished'
 // search and sort only show once a list is longer than a screen or so
 const SHORT_LIST = 24
 
-type Record = Published['records'][number]
+type ShelfRecord = Published['records'][number]
 
 // The records in someone's collection or wantlist
 export function Shelf({
@@ -19,7 +19,7 @@ export function Shelf({
 }: {
   published: Published
   searchLabel: string
-  hrefOf: (record: Record) => string
+  hrefOf: (record: ShelfRecord) => string
   picked: Set<string> | null // null when not picking any
   onPick: (key: string) => void
 }) {

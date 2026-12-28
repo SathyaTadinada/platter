@@ -3,7 +3,7 @@ import type { SearchResult } from '../../api/discogs/types'
 import { db, type LibraryItem } from '../../db/db'
 import { rememberBarcode, releasesWithBarcode } from '../../lib/barcodes'
 import { housemateCopies } from '../../lib/household'
-import { lookUp } from '../../lib/lookup'
+import { lookupBarcode } from '../../lib/lookup'
 
 type Found = {
   results: SearchResult[] // what Discogs has with this barcode, when it had to be asked
@@ -20,7 +20,7 @@ export async function findCopies(client: DiscogsClient, barcode: string): Promis
   const theirs = mine.length ? mine : await housemateCopies('releaseId', known)
   if (theirs.length) return { results: [], copies: theirs, pressings: [] }
 
-  const lookup = await lookUp(client, barcode)
+  const lookup = await lookupBarcode(client, barcode)
   const results = 'results' in lookup ? lookup.results : []
   const ids = results.map((r) => r.id)
   await rememberBarcode(barcode, ids)

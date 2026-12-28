@@ -151,7 +151,7 @@ export function Release({ id }: { id: string }) {
                 {/* one you both have isn't there to be added again */}
                 {someones && r && !(theirs && copyCount) && (
                   // stands out from the tags and listen links around it, unless you already have the record or can play it at home
-                  <ActionPill icon={Plus} onClick={() => setAdding(true)} stands={!copyCount && !theirs}>
+                  <ActionPill icon={Plus} onClick={() => setAdding(true)} strong={!copyCount && !theirs}>
                     {copyCount ? 'Add another copy' : 'Add to my collection'}
                   </ActionPill>
                 )}
