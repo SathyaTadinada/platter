@@ -2,8 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
-import { searchReleases } from '../../api/discogs/endpoints'
-import { searchMbBarcode } from '../../api/musicbrainz'
 import { useHousehold } from '../../hooks/household'
 import { Cover, DiscogsCredit } from '../../components/ReleaseCardView'
 import { db } from '../../db/db'
@@ -13,7 +11,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { formatBarcodeInput } from '../../lib/barcode'
 import { toCard } from '../../lib/format'
 import { householdNote } from '../../lib/household'
-import { lookupBarcode } from '../../lib/lookup'
+import { lookUp } from '../../lib/lookup'
 import { still } from '../../lib/motion'
 import { shopCheck, type Scanned } from '../../lib/shop'
 import { formatMoney } from '../../lib/value'
@@ -60,14 +58,7 @@ const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
 function ShopRow({ barcode }: { barcode: string }) {
   const { client } = useSignedIn()
   const currency = useCurrency()
-  const lookup = useAsync(
-    () =>
-      lookupBarcode(barcode, {
-        searchDiscogs: (p) => searchReleases(client, p).then((r) => r.results),
-        searchMb: (b) => searchMbBarcode(b),
-      }),
-    [barcode, client],
-  )
+  const lookup = useAsync(() => lookUp(client, barcode), [barcode, client])
   const exact = lookup.data?.kind === 'discogs' ? lookup.data.results : []
   const check = useLiveQuery(async () => {
     if (!exact.length) return undefined

@@ -1,11 +1,11 @@
 import { History, ListFilter, Music2, ScanBarcode, Search as SearchIcon, Tag, type LucideIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentProps } from 'react'
 import { Link, useLocation, useSearch } from 'wouter'
 import { ReadPhotoButton } from '../components/ReadPhotoButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { useSignedIn } from '../hooks/session'
 import { Menu, MenuArrow } from '../components/Menu'
-import { endsPage, Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
+import { endsPage, fieldClass, Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
@@ -44,8 +44,6 @@ const savedMode = () =>
   )
 
 const iconFor = Object.fromEntries(modes.map((m) => [m.id, m.Icon])) as Record<Mode, LucideIcon>
-
-const input = 'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900'
 
 export function Search() {
   const params = new URLSearchParams(useSearch())
@@ -124,30 +122,28 @@ export function Search() {
 
               <form onSubmit={submit} className="space-y-3">
                 {mode === 'barcode' && (
-                  <>
-                    <div className="flex gap-2">
-                      <input
-                        id="barcode"
-                        data-tab-focus
-                        aria-label="Barcode number"
-                        className={`${input} min-w-0 flex-1`}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={barcode}
-                        onChange={(e) => setBarcode(formatBarcodeInput(e.target.value))}
-                        placeholder="e.g. 5 012394 144777"
-                      />
-                      {/* the scanner lives on the Scan tab; this opens it set to look a record up */}
-                      <Link
-                        href="/scan?mode=single"
-                        aria-label="Scan the barcode"
-                        title="Scan the barcode"
-                        className={buttonClass('secondary', 'w-12 shrink-0 px-0')}
-                      >
-                        <ScanBarcode size={20} aria-hidden />
-                      </Link>
-                    </div>
-                  </>
+                  <div className="flex gap-2">
+                    <input
+                      id="barcode"
+                      data-tab-focus
+                      aria-label="Barcode number"
+                      className={`${fieldClass} min-w-0 flex-1`}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={barcode}
+                      onChange={(e) => setBarcode(formatBarcodeInput(e.target.value))}
+                      placeholder="e.g. 5 012394 144777"
+                    />
+                    {/* the scanner lives on the Scan tab; this opens it set to look a record up */}
+                    <Link
+                      href="/scan?mode=single"
+                      aria-label="Scan the barcode"
+                      title="Scan the barcode"
+                      className={buttonClass('secondary', 'w-12 shrink-0 px-0')}
+                    >
+                      <ScanBarcode size={20} aria-hidden />
+                    </Link>
+                  </div>
                 )}
                 {mode === 'catno' && (
                   <>
@@ -156,7 +152,7 @@ export function Search() {
                         id="catno"
                         data-tab-focus
                         aria-label="Catalog number"
-                        className={`${input} min-w-0 flex-1`}
+                        className={`${fieldClass} min-w-0 flex-1`}
                         autoCapitalize="characters"
                         autoComplete="off"
                         value={catno}
@@ -197,7 +193,7 @@ export function Search() {
                     id="any"
                     data-tab-focus
                     aria-label="Anything"
-                    className={input}
+                    className={fieldClass}
                     type="search"
                     autoComplete="off"
                     value={any}
@@ -207,20 +203,8 @@ export function Search() {
                 )}
                 {(mode === 'title' || mode === 'advanced') && (
                   <>
-                    <label className="block">
-                      <span className="mb-1 block text-sm font-medium">Artist</span>
-                      <input
-                        data-tab-focus
-                        className={input}
-                        autoComplete="off"
-                        value={artist}
-                        onChange={(e) => setArtist(e.target.value)}
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="mb-1 block text-sm font-medium">Title</span>
-                      <input className={input} autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} />
-                    </label>
+                    <TextField label="Artist" value={artist} onChange={setArtist} data-tab-focus />
+                    <TextField label="Title" value={title} onChange={setTitle} />
                   </>
                 )}
                 {mode === 'advanced' && <Details values={details} onChange={(k, v) => setDetails((d) => ({ ...d, [k]: v }))} />}
@@ -244,20 +228,23 @@ export function Search() {
   )
 }
 
+function TextField({
+  label,
+  onChange,
+  ...rest
+}: Omit<ComponentProps<'input'>, 'onChange'> & { label: string; onChange: (v: string) => void; 'data-tab-focus'?: boolean }) {
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-sm font-medium">{label}</span>
+      <input className={fieldClass} autoComplete="off" onChange={(e) => onChange(e.target.value)} {...rest} />
+    </label>
+  )
+}
+
 // The rest of what Discogs can be searched by
 function Details({ values, onChange }: { values: Record<Detail, string>; onChange: (k: Detail, v: string) => void }) {
   const field = (k: Detail, label: string, placeholder?: string) => (
-    <label className="block min-w-0">
-      <span className="mb-1 block text-sm font-medium">{label}</span>
-      <input
-        className={input}
-        type="search"
-        autoComplete="off"
-        value={values[k]}
-        onChange={(e) => onChange(k, e.target.value)}
-        placeholder={placeholder}
-      />
-    </label>
+    <TextField type="search" label={label} value={values[k]} onChange={(v) => onChange(k, v)} placeholder={placeholder} />
   )
   const pick = (k: Detail, label: string, options: string[]) => (
     <label className="block min-w-0">

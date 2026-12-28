@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { validateToken } from '../api/listenbrainz'
-import { Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
+import { fieldClass, Button, Card, ExternalLink, Notice, Screen, Section, Switch } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { LISTENBRAINZ_KEY, type ListenBrainzSettings } from '../lib/plays'
@@ -63,7 +63,7 @@ export function ListenBrainz() {
               placeholder="User token"
               aria-label="ListenBrainz user token"
               autoComplete="off"
-              className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 font-mono text-base dark:border-stone-700 dark:bg-stone-900"
+              className={`${fieldClass} font-mono`}
             />
             {error && <Notice tone="error">{error}</Notice>}
             <Button type="submit" className="w-full" disabled={busy || !token.trim()}>

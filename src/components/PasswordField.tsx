@@ -1,8 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState } from 'react'
-
-export const fieldClass =
-  'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900 read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400'
+import { fieldClass } from './ui'
 
 // A password box with a button to show what's typed
 export function PasswordInput({

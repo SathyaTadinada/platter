@@ -3,11 +3,24 @@ import { useState } from 'react'
 import { Redirect } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu } from '../../components/Menu'
-import { fieldClass } from '../../components/PasswordField'
 import { PersonRow, smallButton } from '../../components/PersonRow'
 import { Avatar } from '../../components/Profile'
 import { toast } from '../../components/Toaster'
-import { Button, Card, ExpandRow, howMany, List, Notice, Row, Screen, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
+import {
+  fieldClass,
+  Button,
+  Card,
+  ExpandRow,
+  howMany,
+  List,
+  Notice,
+  Row,
+  Screen,
+  Section,
+  Spinner,
+  Switch,
+  ToggleChip,
+} from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { useHousehold } from '../../hooks/household'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'

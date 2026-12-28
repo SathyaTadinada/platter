@@ -5,8 +5,8 @@ import { statusOf } from '../lib/cloudApi'
 import { passkeysHere } from '../lib/passkeys'
 import { signInWithPasskey, signInWithPassword } from '../lib/signIn'
 import type { Session } from '../db/db'
-import { fieldClass, PasswordInput } from './PasswordField'
-import { Button, Card, Notice } from './ui'
+import { PasswordInput } from './PasswordField'
+import { fieldClass, Button, Card, Notice } from './ui'
 
 type Way = 'password' | 'passkey'
 

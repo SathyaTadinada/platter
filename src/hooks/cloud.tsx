@@ -3,8 +3,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'wouter'
 import type { Category } from '../../worker/categories'
 import type { Sections, Who } from '../../worker/profile'
-import { searchReleases } from '../api/discogs/endpoints'
-import { searchMbBarcode } from '../api/musicbrainz'
 import { toast } from '../components/Toaster'
 import { quiet } from '../db/capture'
 import { db, getSetting, type QueueItem, type Session } from '../db/db'
@@ -35,7 +33,7 @@ import {
 } from '../lib/cloud'
 import { cloudApi, CloudError, cloudEntry, type About, type CloudApi, type Login, type ProfileReader, type WaysIn } from '../lib/cloudApi'
 import { deviceId } from '../lib/device'
-import { lookupBarcode } from '../lib/lookup'
+import { lookUp } from '../lib/lookup'
 import { useDemoCloud } from './demoCloud'
 import { RETRY_AFTER, useOnReturn } from './onReturn'
 import { useProfileSharing } from './profileSharing'
@@ -128,11 +126,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   const refill = useCallback(async () => {
     const ids = takeNeedCandidates()
     if (!ids.length || !client) return
-    const search = (p: Parameters<typeof searchReleases>[1]) => searchReleases(client, p).then((r) => r.results)
     for (const id of ids) {
       const item = await db.queue.get(id)
       if (!item?.barcode || item.status !== 'choose' || item.candidates?.length) continue
-      const r = await lookupBarcode(item.barcode, { searchDiscogs: search, searchMb: (b) => searchMbBarcode(b) }).catch(() => null)
+      const r = await lookUp(client, item.barcode).catch(() => null)
       if (!r || r.kind === 'none') continue
       await db.transaction('rw', db.queue, async (tx) => {
         quiet.add(tx.idbtrans)

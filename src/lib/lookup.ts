@@ -1,8 +1,10 @@
+import type { DiscogsClient } from '../api/discogs/client'
+import { searchReleases } from '../api/discogs/endpoints'
 import type { SearchParams, SearchResult } from '../api/discogs/types'
-import type { MbRelease } from '../api/musicbrainz'
+import { searchMbBarcode, type MbRelease } from '../api/musicbrainz'
 import { barcodeVariants, digitsOnly } from './barcode'
 
-export type LookupDeps = {
+type LookupDeps = {
   searchDiscogs: (p: SearchParams) => Promise<SearchResult[]>
   searchMb: (barcode: string) => Promise<MbRelease[]>
 }
@@ -44,3 +46,6 @@ export async function lookupBarcode(raw: string, deps: LookupDeps): Promise<Look
   }
   return { kind: 'none', barcode, mb }
 }
+
+export const lookUp = (client: DiscogsClient, barcode: string) =>
+  lookupBarcode(barcode, { searchDiscogs: (p) => searchReleases(client, p).then((r) => r.results), searchMb: searchMbBarcode })

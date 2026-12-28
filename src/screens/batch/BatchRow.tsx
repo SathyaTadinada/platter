@@ -32,6 +32,54 @@ type RowProps = {
   fills?: string[] // what it adds and changes (details from an import, or from someone's copy), a line each
 }
 
+const Working = ({ children }: { children: string }) => (
+  <span className="inline-flex items-center gap-1">
+    <Loader size={14} className="animate-spin" aria-hidden /> {children}
+  </span>
+)
+
+// Where it is on the way into the collection. Nothing for one that's ready.
+function Status({ item, online, onTakeOver }: Pick<RowProps, 'item' | 'online' | 'onTakeOver'>) {
+  const elsewhere = `Not on Discogs by barcode. MusicBrainz lists it as ${item.guess}.`
+  switch (item.status) {
+    case 'pending':
+      return online ? 'Waiting to look up' : 'Will look up when online'
+    case 'looking':
+      return <Working>Looking up</Working>
+    case 'choose':
+      return item.via === 'musicbrainz' ? elsewhere : `${item.candidates?.length} pressings share this barcode`
+    case 'notfound':
+      return item.guess ? elsewhere : 'No match on Discogs'
+    case 'failed':
+      return <span className="text-red-600 dark:text-red-400">{item.error}</span>
+    case 'adding':
+      if (!addingElsewhere(item)) return <Working>Adding</Working>
+      return (
+        <>
+          Adding on another device
+          {/* that device may have closed partway through */}
+          {onTakeOver && Date.now() - (item.addStartedAt ?? 0) > STUCK_AFTER && (
+            <>
+              {' · '}
+              <button type="button" onClick={onTakeOver} className="font-semibold text-stone-700 underline dark:text-stone-300">
+                Add here instead
+              </button>
+            </>
+          )}
+        </>
+      )
+    case 'added':
+      if (item.warning) return <span className="text-amber-700 dark:text-amber-400">{item.warning}</span>
+      return (
+        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+          <CircleCheck size={14} aria-hidden /> {item.fill ? 'Updated' : 'Added'}
+        </span>
+      )
+  }
+}
+
+const iconButton = 'rounded-full p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
+
 function metaSummary(m: Metadata, currency: string): string {
   const cond = [shortGrade(m.mediaCondition), shortGrade(m.sleeveCondition)].filter(Boolean).join('/')
   return [cond, formatPrice(m.price, currency), m.store, m.location].filter(Boolean).join(' · ')
@@ -55,66 +103,13 @@ export function Row({
   fills,
 }: RowProps) {
   const r = item.release
+  const added = item.status === 'added'
   // not picked yet: the releases sharing a barcode are nearly always the same album, so
   // its cover and name help tell which record this is
   const guess = !r && item.candidates?.length ? toCard(item.candidates[0]) : undefined
-  const thumb = r?.thumb ?? guess?.thumb ?? cover
+  const shown = r ?? guess
+  const thumb = shown?.thumb ?? cover
   const meta = r ? [r.label, r.catno, r.year].filter(Boolean).join(' · ') : ''
-
-  let status: React.ReactNode = null
-  switch (item.status) {
-    case 'pending':
-      status = online ? 'Waiting to look up' : 'Will look up when online'
-      break
-    case 'looking':
-      status = (
-        <span className="inline-flex items-center gap-1">
-          <Loader size={14} className="animate-spin" aria-hidden /> Looking up
-        </span>
-      )
-      break
-    case 'choose':
-      status =
-        item.via === 'musicbrainz'
-          ? `Not on Discogs by barcode. MusicBrainz lists it as ${item.guess}.`
-          : `${item.candidates?.length} pressings share this barcode`
-      break
-    case 'notfound':
-      status = item.guess ? `Not on Discogs by barcode. MusicBrainz lists it as ${item.guess}.` : 'No match on Discogs'
-      break
-    case 'failed':
-      status = <span className="text-red-600 dark:text-red-400">{item.error}</span>
-      break
-    case 'adding':
-      status = addingElsewhere(item) ? (
-        <>
-          Adding on another device
-          {/* that device may have closed partway through */}
-          {onTakeOver && Date.now() - (item.addStartedAt ?? 0) > STUCK_AFTER && (
-            <>
-              {' · '}
-              <button type="button" onClick={onTakeOver} className="font-semibold text-stone-700 underline dark:text-stone-300">
-                Add here instead
-              </button>
-            </>
-          )}
-        </>
-      ) : (
-        <span className="inline-flex items-center gap-1">
-          <Loader size={14} className="animate-spin" aria-hidden /> Adding
-        </span>
-      )
-      break
-    case 'added':
-      status = item.warning ? (
-        <span className="text-amber-700 dark:text-amber-400">{item.warning}</span>
-      ) : (
-        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-          <CircleCheck size={14} aria-hidden /> {item.fill ? 'Updated' : 'Added'}
-        </span>
-      )
-      break
-  }
 
   const body = (
     <>
@@ -126,20 +121,24 @@ export function Row({
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{r ? r.title : (guess?.title ?? (item.barcode && formatBarcodeInput(item.barcode)))}</p>
-        {(r ?? guess) && <p className="truncate text-sm text-stone-600 dark:text-stone-400">{(r ?? guess)!.artist}</p>}
+        <p className="truncate font-medium">{shown?.title ?? (item.barcode && formatBarcodeInput(item.barcode))}</p>
+        {shown && <p className="truncate text-sm text-stone-600 dark:text-stone-400">{shown.artist}</p>}
         {meta && <p className="truncate text-xs text-stone-500">{meta}</p>}
-        {item.status !== 'added' &&
+        {!added &&
           fills?.map((line) => (
             <p key={line} className="truncate text-xs text-stone-600 dark:text-stone-400" title={line}>
               {line}
             </p>
           ))}
-        {status && <p className="text-xs text-stone-500">{status}</p>}
-        {item.meta && hasMetadata(item.meta) && item.status !== 'added' && (
+        {item.status !== 'ready' && (
+          <p className="text-xs text-stone-500">
+            <Status item={item} online={online} onTakeOver={onTakeOver} />
+          </p>
+        )}
+        {item.meta && hasMetadata(item.meta) && !added && (
           <p className="truncate text-xs text-stone-600 dark:text-stone-400">{metaSummary(item.meta, currency)}</p>
         )}
-        {(dupe || ownedExact || ownedOther || atHome || wanted || item.source === 'csv') && item.status !== 'added' && (
+        {(dupe || ownedExact || ownedOther || atHome || wanted || item.source === 'csv') && !added && (
           <div className="mt-1 flex flex-wrap gap-1">
             {ownedExact && !item.fill && <Badge tone="warn">Already in collection</Badge>}
             {ownedOther && <Badge tone="plain">Own another pressing</Badge>}
@@ -178,22 +177,12 @@ export function Row({
         <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">{body}</div>
       )}
       {onEdit && (
-        <button
-          type="button"
-          aria-label="Details"
-          onClick={onEdit}
-          className="rounded-full p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
-        >
+        <button type="button" aria-label="Details" onClick={onEdit} className={iconButton}>
           <Pencil size={17} />
         </button>
       )}
       {onRetry && item.status === 'failed' && (
-        <button
-          type="button"
-          aria-label="Try again"
-          onClick={onRetry}
-          className="rounded-full p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
-        >
+        <button type="button" aria-label="Try again" onClick={onRetry} className={iconButton}>
           <RotateCw size={18} />
         </button>
       )}
@@ -203,7 +192,7 @@ export function Row({
           aria-label="Remove from batch"
           title="Remove from batch"
           onClick={onRemove}
-          className="rounded-full p-2 text-stone-500 hover:bg-stone-100 hover:text-red-600 dark:hover:bg-stone-800 dark:hover:text-red-400"
+          className={`${iconButton} hover:text-red-600 dark:hover:text-red-400`}
         >
           <X size={18} />
         </button>

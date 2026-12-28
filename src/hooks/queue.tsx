@@ -1,20 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import {
-  addToFolder,
-  getFields,
-  getOwnedInstances,
-  getProfile,
-  rateInstance,
-  removeWant,
-  searchReleases,
-  setFieldValue,
-} from '../api/discogs/endpoints'
+import { addToFolder, getFields, getOwnedInstances, getProfile, rateInstance, removeWant, setFieldValue } from '../api/discogs/endpoints'
 import type { DiscogsClient } from '../api/discogs/client'
-import { searchMbBarcode } from '../api/musicbrainz'
 import { holdBackground } from '../lib/task'
 import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting } from '../db/db'
-import { lookupBarcode } from '../lib/lookup'
+import { lookUp } from '../lib/lookup'
 import { oneTabAtATime } from '../lib/lock'
 import { matchFields, type FieldMap } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
@@ -102,8 +92,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     looking.current = new Promise((r) => (done = r))
     const release = holdBackground()
     try {
-      const search = (p: Parameters<typeof searchReleases>[1]) => searchReleases(client, p).then((r) => r.results)
-      const end = await lookupPending((b) => lookupBarcode(b, { searchDiscogs: search, searchMb: (x) => searchMbBarcode(x) }), {
+      const end = await lookupPending((barcode) => lookUp(client, barcode), {
         onProgress: (done, total) => setRun(total ? { kind: 'lookup', done, total } : null),
         shouldStop: () => adding.current,
       })

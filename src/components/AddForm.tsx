@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { addToFolder, rateInstance, setFieldValue } from '../api/discogs/endpoints'
-import type { Folder, Release } from '../api/discogs/types'
-import { db, getSetting, setSetting } from '../db/db'
+import type { Release } from '../api/discogs/types'
+import { db, setSetting } from '../db/db'
+import { useCrateChoice } from '../hooks/crate'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
 import { useFieldMatches, useFieldSuggestions } from '../hooks/useFields'
@@ -21,11 +22,6 @@ export type Added = { folder: string; instanceId: number; problems: string[] }
 // plays come from logging them, and a record being added isn't lent out yet
 const SKIP: FieldKey[] = ['playCount', 'lastPlayed', 'lentTo']
 
-export function pickDefaultFolder(folders: Folder[], last?: number): number | undefined {
-  if (last && folders.some((f) => f.id === last)) return last
-  return (folders.find((f) => f.name === 'Uncategorized') ?? folders[0])?.id
-}
-
 // The same rows as "Your copy" on a record page, filled in before adding
 // their: someone's copy of this release, from their profile, whose details can fill in the form
 export function AddForm({
@@ -44,7 +40,6 @@ export function AddForm({
   const matches = useFieldMatches()
   const currency = useProfile()?.curr_abbr ?? 'USD'
   const [stores, locations] = useFieldSuggestions(matches, ['purchasedFrom', 'location'])
-  const [folderId, setFolderId] = useState<number>()
   const [values, setValuesState] = useState<Record<number, string>>({})
   // tapping Add blurs the field being typed in, and that blur saves it; the ref
   // has the new value before React re-renders
@@ -84,10 +79,7 @@ export function AddForm({
   const fields = (meta.data?.fields ?? []).filter((f) => !SKIP.includes(keyOf(f.id)!))
 
   const folders = meta.data?.folders
-  useEffect(() => {
-    if (!folders || folderId) return
-    getSetting<number>('lastFolderId').then((last) => setFolderId((f) => f ?? pickDefaultFolder(folders, last)))
-  }, [folders, folderId])
+  const [folderId, setFolderId] = useCrateChoice(folders)
 
   async function add() {
     if (!folderId) return

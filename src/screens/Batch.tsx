@@ -1,7 +1,6 @@
 import { Disc3 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'wouter'
-import { pickDefaultFolder } from '../components/AddForm'
 import { useHouseholdNote } from '../components/HouseholdCopies'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { CrateSelect } from '../components/CrateSelect'
@@ -13,15 +12,17 @@ import { liftStatus } from '../components/StatusBar'
 import { Button, buttonClass, Empty, List, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { useKept, useKeptState } from '../db/kept'
+import { useCrateChoice } from '../hooks/crate'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useSignedIn } from '../hooks/session'
 import { SHARED_KEY, useQueue } from '../hooks/queue'
 import { useFieldMatches } from '../hooks/useFields'
 import type { Metadata } from '../lib/metadata'
-import { andList, discogsCollection, plural, shortGrade } from '../lib/format'
+import { discogsCollection, plural } from '../lib/format'
 import { addingElsewhere, chooseRelease, retryFailed, takeOver } from '../lib/queue'
 import { Row } from './batch/BatchRow'
 import { DetailsSheet } from './batch/DetailsSheet'
+import { fillLines } from './batch/fills'
 
 const needsYou = (i: QueueItem) => i.status === 'choose' || i.status === 'notfound' || i.status === 'failed'
 const inFlight = (i: QueueItem) => i.status === 'pending' || i.status === 'looking'
@@ -46,7 +47,6 @@ export function Batch() {
   const wants = useKept('batchWants', async () => new Set((await db.wants.toArray()).map((w) => w.releaseId)), [])
   const { run, online, kick, startAdding } = useQueue()
   const meta = useCollectionMeta()
-  const [folderId, setFolderId] = useState<number>()
   const [dropWants, setDropWants] = useState(true)
   const [resolving, setResolving] = useState<QueueItem | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
@@ -63,12 +63,9 @@ export function Batch() {
     setSetting(SHARED_KEY, m)
   }
 
-  const folders = meta.data?.folders ?? []
+  const { folders = [], fields = [] } = meta.data ?? {}
 
-  useEffect(() => {
-    if (folderId !== undefined || !folders.length) return
-    getSetting<number>('lastFolderId').then((last) => setFolderId(pickDefaultFolder(folders, last)))
-  }, [folders, folderId])
+  const [folderId, setFolderId] = useCrateChoice(folders)
 
   const groups = useMemo(() => {
     const list = items ?? []
@@ -107,27 +104,6 @@ export function Batch() {
   const fillable = groups.fill.filter((i) => !addingElsewhere(i)).length
   const adding = run?.kind === 'add'
 
-  // what a fill adds and changes, one line each, e.g. "Adds Notes and rating" or
-  // "Changes Media Condition from VG to M"
-  const fieldsById = new Map((meta.data?.fields ?? []).map((f) => [f.id, f]))
-  const fills = (i: QueueItem) => {
-    const name = (id: number) => fieldsById.get(id)?.name ?? 'a field'
-    // grades read shorter as VG+ than as Very Good Plus (VG+); typed text goes in quotes
-    const value = (id: number, v: string) => (fieldsById.get(id)?.type === 'dropdown' ? shortGrade(v) : `“${v}”`)
-    const was = i.was?.fields ?? {}
-    const added = Object.keys(i.fields ?? {})
-      .map(Number)
-      .filter((id) => !(id in was))
-      .map(name)
-    if (i.rating && !i.was?.rating) added.push('rating')
-    const lines = added.length ? [`Adds ${andList(added)}`] : []
-    for (const [id, old] of Object.entries(was)) {
-      lines.push(`Changes ${name(Number(id))} from ${value(Number(id), old)} to ${value(Number(id), i.fields![Number(id)])}`)
-    }
-    if (i.rating && i.was?.rating) lines.push(`Changes rating from ${i.was.rating} to ${i.rating} stars`)
-    return lines
-  }
-
   const coverOf = (i: QueueItem) => i.release && owned?.covers.get(i.release.id)
   const addLabel = () => {
     if (adding) return `${addable ? 'Adding' : 'Updating'} ${Math.min(run.done + 1, run.total)} of ${run.total}…`
@@ -135,10 +111,6 @@ export function Batch() {
     if (!fillable) return `Add ${addable} to collection`
     if (!addable) return `Update ${plural(fillable, 'record')}`
     return `Add ${addable}, update ${fillable}`
-  }
-
-  async function remove(id: number) {
-    await db.queue.delete(id)
   }
 
   async function clear(which: 'added' | 'all') {
@@ -210,7 +182,7 @@ export function Batch() {
                 item={i}
                 dupe={dupes.has(i.barcode ?? '')}
                 onResolve={() => setResolving(i)}
-                onRemove={() => remove(i.id!)}
+                onRemove={() => db.queue.delete(i.id!)}
                 onRetry={() => retryFailed().then(kick)}
               />
             ))}
@@ -222,7 +194,7 @@ export function Batch() {
         <Section title={`Looking up (${groups.waiting.length})`}>
           <List>
             {groups.waiting.map((i) => (
-              <Row key={i.id} item={i} dupe={dupes.has(i.barcode ?? '')} online={online} onRemove={() => remove(i.id!)} />
+              <Row key={i.id} item={i} dupe={dupes.has(i.barcode ?? '')} online={online} onRemove={() => db.queue.delete(i.id!)} />
             ))}
           </List>
         </Section>
@@ -253,10 +225,10 @@ export function Batch() {
                     cover={coverOf(i)}
                     onTakeOver={() => takeOver(i.id!)}
                     onResolve={i.candidates && i.candidates.length > 1 ? () => setResolving(i) : undefined}
-                    onRemove={adding ? undefined : () => remove(i.id!)}
+                    onRemove={adding ? undefined : () => db.queue.delete(i.id!)}
                     onEdit={adding || i.source === 'csv' ? undefined : () => setEditing(i)}
                     // from someone's profile, what it brings from their copy
-                    fills={i.from ? fills(i) : undefined}
+                    fills={i.from ? fillLines(i, fields) : undefined}
                     currency={currency}
                   />
                 ))}
@@ -273,10 +245,10 @@ export function Batch() {
               <Row
                 key={i.id}
                 item={i}
-                fills={fills(i)}
+                fills={fillLines(i, fields)}
                 cover={coverOf(i)}
                 onTakeOver={() => takeOver(i.id!)}
-                onRemove={adding ? undefined : () => remove(i.id!)}
+                onRemove={adding ? undefined : () => db.queue.delete(i.id!)}
               />
             ))}
           </List>
@@ -293,7 +265,7 @@ export function Batch() {
         <Section title={`${groups.added.some((i) => i.fill) ? 'Done' : 'Added'} (${groups.added.length})`}>
           <List>
             {groups.added.map((i) => (
-              <Row key={i.id} item={i} cover={coverOf(i)} onRemove={() => remove(i.id!)} />
+              <Row key={i.id} item={i} cover={coverOf(i)} onRemove={() => db.queue.delete(i.id!)} />
             ))}
           </List>
         </Section>

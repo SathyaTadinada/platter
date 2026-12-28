@@ -41,6 +41,10 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
   return <button type="button" className={buttonClass(variant, className)} {...props} />
 }
 
+// A text field in a form
+export const fieldClass =
+  'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900 read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400'
+
 export function ExternalLink({ children, className = '', ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
   // The last word and the icon stay on one line, so the icon never wraps on its own
   const text = typeof children === 'string' ? children : null

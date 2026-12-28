@@ -1,10 +1,9 @@
-import { Check, Flashlight, FlashlightOff, ImageUp, ScanBarcode, SwitchCamera } from 'lucide-react'
+import { Check, ImageUp, ScanBarcode } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'wouter'
 import { InstallHint } from '../components/InstallHint'
 import { Button, buttonClass, Notice, Screen, Segmented } from '../components/ui'
 import { useQueue } from '../hooks/queue'
-import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
 import { enqueueBarcode } from '../lib/queue'
 import { useScanner } from '../scanner/useScanner'
 import { FieldNudge } from './FieldNudge'
@@ -13,13 +12,12 @@ import { readChoice, writePref } from '../lib/prefs'
 import { addToShopList, clearShopList, shopList } from '../lib/shop'
 import { ShopList } from './scan/ShopList'
 import { LastScanned } from './scan/LastScanned'
+import { ManualBarcode } from './scan/ManualBarcode'
+import { CameraButtons, StillImage, type Still } from './scan/Viewfinder'
 
 // The camera only starts after an explicit tap, then stays on for the rest of
 // the session so "Scan next" goes straight back to scanning.
 let cameraWanted = false
-
-// A still image being read: a photo the user picked, or a frame from the shutter
-type Still = { url: string; status: 'reading' | 'failed' }
 
 type Mode = 'single' | 'batch' | 'play' | 'shop'
 
@@ -107,7 +105,7 @@ export function Scan() {
     // the address can ask for a mode, which would win over this one on coming back
     if (location.search) replaceAddress('/scan')
   }
-  const { state, torch, zoom, cameras } = scanner
+  const { state } = scanner
 
   const stillUrl = still?.url
   useEffect(() => () => void (stillUrl && URL.revokeObjectURL(stillUrl)), [stillUrl])
@@ -235,71 +233,9 @@ export function Scan() {
               </div>
             )}
 
-            {still && (
-              <div className="absolute inset-0 bg-stone-950">
-                <img src={still.url} alt="" className="size-full object-contain" />
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/40 p-6 text-center text-white">
-                  {still.status === 'reading' ? (
-                    <>
-                      <span className="size-12 animate-spin rounded-full border-4 border-white/30 border-t-white" aria-hidden />
-                      <p className="font-medium">Reading barcode…</p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-medium">Couldn’t find a barcode</p>
-                      <p className="text-sm text-white/80">Get closer so it fills the frame, or type it in.</p>
-                      <Button variant="secondary" onClick={() => setStill(null)}>
-                        {on ? 'Back to camera' : 'OK'}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
+            {still && <StillImage still={still} onClose={() => setStill(null)} closeLabel={on ? 'Back to camera' : 'OK'} />}
 
-            {live && (
-              <>
-                <button
-                  type="button"
-                  onClick={shutter}
-                  aria-label="Take photo"
-                  className="absolute bottom-4 left-1/2 size-16 -translate-x-1/2 rounded-full border-4 border-white bg-white/25 transition-colors active:scale-90 active:bg-white/60"
-                />
-                <div className="absolute right-3 bottom-5 flex items-center gap-2">
-                  {zoom.levels.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={scanner.cycleZoom}
-                      aria-label="Zoom"
-                      className="min-w-11 rounded-full bg-black/55 px-2.5 py-2.5 text-sm font-semibold text-white"
-                    >
-                      {zoom.value}×
-                    </button>
-                  )}
-                  {cameras.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={scanner.switchCamera}
-                      aria-label="Switch camera"
-                      className="rounded-full bg-black/55 p-2.5 text-white"
-                    >
-                      <SwitchCamera size={22} />
-                    </button>
-                  )}
-                </div>
-                {torch.supported && (
-                  <button
-                    type="button"
-                    onClick={scanner.toggleTorch}
-                    aria-pressed={torch.on}
-                    aria-label="Flashlight"
-                    className={`absolute bottom-5 left-3 rounded-full p-2.5 ${torch.on ? 'bg-accent text-accent-fg' : 'bg-black/55 text-white'}`}
-                  >
-                    {torch.on ? <Flashlight size={22} /> : <FlashlightOff size={22} />}
-                  </button>
-                )}
-              </>
-            )}
+            {live && <CameraButtons scanner={scanner} onShutter={shutter} />}
 
             {blocked && !still && (
               <div className="absolute inset-0 flex items-center p-4">
@@ -307,7 +243,7 @@ export function Scan() {
               </div>
             )}
           </div>
-          {live && scanner.currentLabel && cameras.length > 1 && (
+          {live && scanner.currentLabel && scanner.cameras.length > 1 && (
             <p className="mt-2 text-center text-xs text-stone-500">{scanner.currentLabel}</p>
           )}
 
@@ -331,46 +267,5 @@ export function Scan() {
         </div>
       </div>
     </Screen>
-  )
-}
-
-function ManualBarcode({
-  label,
-  button,
-  onSubmit,
-  inline,
-}: {
-  label: string
-  button: string
-  onSubmit: (code: string) => void
-  inline?: boolean
-}) {
-  const [value, setValue] = useState('')
-  const code = digitsOnly(value)
-  return (
-    <form
-      className={inline ? 'flex items-end gap-2' : 'space-y-2'}
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (code.length < 8) return
-        onSubmit(code)
-        setValue('')
-      }}
-    >
-      <label className={inline ? 'block min-w-0 flex-1' : 'block'}>
-        <span className="mb-1 block text-sm font-medium">{label}</span>
-        <input
-          value={value}
-          onChange={(e) => setValue(formatBarcodeInput(e.target.value))}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="e.g. 5 012394 144777"
-          className="min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 dark:border-stone-700 dark:bg-stone-900"
-        />
-      </label>
-      <Button type="submit" className={inline ? '' : 'w-full'} disabled={code.length < 8}>
-        {button}
-      </Button>
-    </form>
   )
 }
