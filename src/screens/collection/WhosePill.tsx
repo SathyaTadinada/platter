@@ -1,6 +1,6 @@
 import { House } from 'lucide-react'
 import { Menu } from '../../components/Menu'
-import type { Housemate } from '../../lib/cloud'
+import type { Housemate } from '../../lib/cloudApi'
 
 // Whose records show: everyone's in the household, yours, or one other person's. It stands out like
 // Filters does once it's narrowed down.

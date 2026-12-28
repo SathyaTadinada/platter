@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Category } from '../../worker/categories'
 import type { Sections, Who } from '../../worker/profile'
 import { db } from '../db/db'
-import { cloudEntry, type About } from '../lib/cloud'
+import { cloudEntry, type About } from '../lib/cloudApi'
 import { DEMO_ABOUT, demoCloudApi, demoReader } from '../lib/demoCloud'
 import type { CloudCtx } from './cloud'
 
@@ -77,7 +77,7 @@ export function useDemoCloud(): CloudCtx {
       setDemoAbout(next)
       return { published: Promise.resolve() }
     },
-    waysIn: async () => ({ exists, password: false, passkeys: exists, legacy: false }),
+    waysIn: async () => ({ exists, password: false, passkeys: exists }),
     signInWithDiscogs: async () => {
       await signIn()
       return true

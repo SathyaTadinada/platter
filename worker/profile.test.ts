@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import {
   head,
   item,
@@ -21,7 +20,9 @@ import {
 } from './profile'
 import { clearAbout, members, setHidden } from './admin'
 import { block, follow } from './follow'
-import { deviceAccount, forget, push } from './sync'
+import { discogsSignIn, forget } from './account'
+import { deviceAccount } from './devices'
+import { push } from './sync'
 
 const ME = { id: 42, username: 'Tadinada' }
 const YOU = { id: 7, username: 'someone' }
@@ -378,7 +379,7 @@ describe('switching off and deleting', () => {
     const mine = await shared(db)
     const yours = await shared(db, YOU)
     await publish(db, yours.id, [record(5, 'Yours only')])
-    await push(db, { DB: db }, mine.id, [{ kind: 'play', key: 'p1', value: '{"secret":true}', updatedAt: 1, deleted: false }])
+    await push({ DB: db }, mine.id, [{ kind: 'play', key: 'p1', value: '{"secret":true}', updatedAt: 1, deleted: false }])
 
     const seen = (await rows(db, 'tadinada', 'collection', undefined)).rows
     expect(seen.map((r) => r.key)).toEqual(['1', '2'])

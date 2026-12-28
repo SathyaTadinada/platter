@@ -5,14 +5,13 @@ import { allowedOrigin } from './index'
 // Known-good example from Twitter's OAuth 1.0a signing docs
 const example = {
   method: 'POST',
-  url: 'https://api.twitter.com/1.1/statuses/update.json?include_entities=true',
+  url: 'https://api.twitter.com/1.1/statuses/update.json?include_entities=true&status=Hello%20Ladies%20%2B%20Gentlemen%2C%20a%20signed%20OAuth%20request!',
   consumerKey: 'xvz1evFS4wEEPTGEFPHBog',
   consumerSecret: 'kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw',
   token: '370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb',
   tokenSecret: 'LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE',
   nonce: 'kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg',
   timestamp: '1318622958',
-  extra: [['status', 'Hello Ladies + Gentlemen, a signed OAuth request!']] as [string, string][],
 }
 
 describe('oauth', () => {

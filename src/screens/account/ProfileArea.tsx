@@ -23,7 +23,7 @@ import { useCloud } from '../../hooks/cloud'
 import { useSession } from '../../hooks/session'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { useEdits } from '../../hooks/useEdits'
-import type { Follows } from '../../lib/cloud'
+import type { Follows } from '../../lib/cloudApi'
 import { peopleLink, type FollowList } from './Connections'
 
 // What a profile can show. Stats leaves out prices, and Your year what was spent.

@@ -4,7 +4,7 @@ import { Cover } from '../../components/Cover'
 import { Sheet } from '../../components/Sheet'
 import { List, SearchField } from '../../components/ui'
 import { db } from '../../db/db'
-import type { Pinned } from '../../lib/cloud'
+import type { Pinned } from '../../lib/cloudApi'
 import { matchesText, wordsOf } from '../../lib/library'
 
 const SHOWN = 60

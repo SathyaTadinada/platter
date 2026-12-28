@@ -3,7 +3,7 @@ import { FollowButton, PersonRow, recordCount, type FollowState } from '../../co
 import { DiscogsCredit } from '../../components/ReleaseCardView'
 import { List, Notice, SearchField, Section, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { whyNot, type Found, type Person } from '../../lib/cloud'
+import { whyNot, type Found, type Person } from '../../lib/cloudApi'
 import { rememberPage, savedPage } from '../../lib/nav'
 import { timeAgo } from '../../lib/time'
 import { NewFromFollowing } from './NewFromFollowing'

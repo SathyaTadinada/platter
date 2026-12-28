@@ -2,11 +2,9 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import * as server from './household'
-import { deviceAccount } from './sync'
 import { db, setSetting, type LibraryItem } from '../src/db/db'
-import type { CloudApi } from '../src/lib/cloud'
+import type { CloudApi } from '../src/lib/cloudApi'
 import { matchFields } from '../src/lib/fields'
 import {
   clearHousehold,
@@ -26,6 +24,8 @@ import {
 import { logPlay } from '../src/lib/plays'
 import { saveStylusSettings } from '../src/lib/stylus'
 import type { CopyChoice } from '../src/lib/profile'
+import { discogsSignIn } from './account'
+import { deviceAccount } from './devices'
 
 const SENT = Date.now() - 60_000 // invitations end after two weeks
 
@@ -60,7 +60,7 @@ async function home() {
     const api = {
       household: () => server.state(d1, account),
       householdRows: (who: string, after: number) => server.rows(d1, account, who, after),
-      publishHousehold: (rows: server.HouseholdRow[], picture?: string) => server.publish(d1, account, rows, { picture }, clock),
+      publishHousehold: (rows: server.HouseholdRow[], picture?: string) => server.publish(d1, account, rows, picture, clock),
       setSharing: (s: server.Sharing) => server.setSharing(d1, account, s),
       householdStylus: () => server.stylus(d1, account),
       saveStylus: (x: Parameters<CloudApi['saveStylus']>[0]) => server.saveStylus(d1, account, x, clock),

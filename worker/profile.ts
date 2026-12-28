@@ -6,11 +6,23 @@
 // Profile rows live in their own table. Nothing here reads the synced rows, so what a profile serves
 // is only ever what its owner published.
 
-import { accountById, type Account } from './account'
+import { aboutColumns, parseAbout, readAbout, type About, type AboutColumns, type Pinned, type Setup } from './about'
+import { readBadges } from './account'
 import { looksOf, type BadgeLook } from './badges'
-import { approveWaiting, blockedEither, relation, statusOf, type Person, type Relation, type Status, pictureOnly } from './follow'
-import { MAX_PUSH, SyncError, type DB } from './sync'
-import { BIO_MAX, handleFrom, hasLink, LINK_NAMES, LINK_SERVICES, SETUP_MAX, validHandle, type Links, type LinkService } from './links'
+import {
+  ABOUT_SQL,
+  approveWaiting,
+  blockedEither,
+  notBlocked,
+  pictureOnly,
+  relation,
+  statusOf,
+  type Person,
+  type Relation,
+  type Status,
+} from './follow'
+import type { Links } from './links'
+import { count, MAX_PUSH, oneOf, parseId, parseName, readJson, SyncError, type DB, type Stmt } from './shared'
 
 const SECTIONS = ['collection', 'wantlist', 'stats', 'year'] as const
 export type Section = (typeof SECTIONS)[number]
@@ -64,40 +76,39 @@ export type ProfileHead = {
 
 // ---- reading what the owner chose ----
 
+const parseSection = (x: unknown) => oneOf(SECTIONS, x, 'section')
+
 function parseSections(x: unknown): Sections {
   if (!x || typeof x !== 'object') throw new SyncError(400, 'Bad sections')
   const out: Sections = {}
   for (const [key, value] of Object.entries(x as Record<string, unknown>)) {
-    if (!(SECTIONS as readonly string[]).includes(key)) throw new SyncError(400, 'Bad section')
-    if (!(VISIBILITY as readonly string[]).includes(value as string)) throw new SyncError(400, 'Bad section')
-    out[key as Section] = value as Visibility
+    out[parseSection(key)] = oneOf(VISIBILITY, value, 'section')
   }
   return out
 }
 
-function readSections(stored: string): Sections {
-  try {
-    return parseSections(JSON.parse(stored))
-  } catch {
-    return {}
-  }
-}
+const readSections = (stored: string) => readJson(stored, parseSections, {})
 
-const publicOnes = (s: Sections): Section[] => SECTIONS.filter((x) => s[x] === 'public')
-
-type ProfileRecord = {
+type ProfileRecord = AboutColumns & {
   sections: string
   published_at: number | null
   visibility: Who
   hidden: number
-  details?: string
-  bio?: string
-  setup?: string
-  links?: string
-  location?: string
-  pronouns?: string
-  pinned?: string
-  playing?: number
+  details: string
+}
+
+// Changes these parts of someone's profile, making a private one if they had none
+export function saveProfile(db: DB, account: string, changes: Partial<ProfileRecord>, now = Date.now()): Stmt {
+  const row = { account, visibility: 'private', created_at: now, ...changes }
+  const names = Object.keys(row)
+  return db
+    .prepare(
+      `INSERT INTO profiles (${names.join(', ')}) VALUES (${names.map((_, i) => `?${i + 1}`).join(', ')})
+       ON CONFLICT (account) DO UPDATE SET ${Object.keys(changes)
+         .map((c) => `${c} = excluded.${c}`)
+         .join(', ')}`,
+    )
+    .bind(...Object.values(row))
 }
 
 // The owner's own view: every section, with the ones they haven't touched off
@@ -122,130 +133,6 @@ export async function settings(
   }
 }
 
-// ---- a bio and a setup ----
-
-// Plain text the owner writes, shown to whoever can see the profile
-const SETUP_SLOTS = ['turntable', 'cartridge', 'preamp', 'amp', 'speakers'] as const
-export type SetupSlot = (typeof SETUP_SLOTS)[number]
-export type Setup = Partial<Record<SetupSlot, string>>
-
-// One line or a few, without control characters or runs of blank lines
-function cleanText(x: unknown, max: number, lines: boolean): string {
-  if (typeof x !== 'string') throw new SyncError(400, 'Bad text')
-  const text = x
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')
-    .replace(lines ? /\n{3,}/g : /\n+/g, lines ? '\n\n' : ' ')
-    .trim()
-  if ([...text].length > max) throw new SyncError(400, 'Too long')
-  if (hasLink(text)) throw new SyncError(400, 'Links can’t go on a profile')
-  return text
-}
-
-function parseSetup(x: unknown): Setup {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) throw new SyncError(400, 'Bad setup')
-  const out: Setup = {}
-  for (const [key, value] of Object.entries(x as Record<string, unknown>)) {
-    if (!(SETUP_SLOTS as readonly string[]).includes(key)) throw new SyncError(400, 'Bad setup')
-    const text = cleanText(value, SETUP_MAX, false)
-    if (text) out[key as SetupSlot] = text
-  }
-  return out
-}
-
-// A record pinned to the top of a profile: enough to show it and open it
-export type Pinned = { id: number; title: string; artist: string; thumb?: string }
-export type About = {
-  bio: string
-  setup: Setup
-  links: Links
-  location: string
-  pronouns: string
-  pinned: Pinned | null
-  playing: boolean // the record they last played goes up with their picture
-}
-const LOCATION_MAX = 40
-const PRONOUNS_MAX = 20
-
-function parseLinks(x: unknown): Links {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) throw new SyncError(400, 'Bad links')
-  const out: Links = {}
-  for (const [key, value] of Object.entries(x as Record<string, unknown>)) {
-    if (!(LINK_SERVICES as readonly string[]).includes(key) || typeof value !== 'string') throw new SyncError(400, 'Bad links')
-    const handle = handleFrom(key as LinkService, value)
-    if (!handle) continue
-    if (!validHandle(key as LinkService, handle)) throw new SyncError(400, `That isn’t a ${LINK_NAMES[key as LinkService]} username`)
-    out[key as LinkService] = handle
-  }
-  return out
-}
-
-function parsePinned(x: unknown): Pinned | null {
-  if (x === null || x === undefined || x === '') return null
-  const p = x as Pinned
-  const text = (t: unknown) => typeof t === 'string' && t.trim().length > 0 && t.length <= 200
-  if (typeof p !== 'object' || !Number.isInteger(p.id) || p.id <= 0 || !text(p.title) || !text(p.artist)) {
-    throw new SyncError(400, 'Bad record')
-  }
-  // only Discogs' own pictures, the same as every cover in the app
-  const thumb = typeof p.thumb === 'string' && /^https:\/\/i\.discogs\.com\//.test(p.thumb) && p.thumb.length <= 500 ? p.thumb : undefined
-  return { id: p.id, title: p.title.trim(), artist: p.artist.trim(), ...(thumb ? { thumb } : {}) }
-}
-
-const readJson = <T>(stored: string | undefined, parse: (x: unknown) => T, empty: T): T => {
-  try {
-    return stored ? parse(JSON.parse(stored)) : empty
-  } catch {
-    return empty
-  }
-}
-
-function readAbout(row: Partial<ProfileRecord>): About {
-  return {
-    bio: row.bio ?? '',
-    setup: readJson(row.setup, parseSetup, {}),
-    links: readJson(row.links, parseLinks, {}),
-    location: row.location ?? '',
-    pronouns: row.pronouns ?? '',
-    pinned: readJson(row.pinned, parsePinned, null),
-    playing: row.playing === 1,
-  }
-}
-
-export async function setAbout(db: DB, account: string, input: unknown, now = Date.now()): Promise<About> {
-  if (!input || typeof input !== 'object') throw new SyncError(400, 'Bad profile')
-  const x = input as Record<string, unknown>
-  const about: About = {
-    bio: cleanText(x.bio ?? '', BIO_MAX, true),
-    setup: parseSetup(x.setup ?? {}),
-    links: parseLinks(x.links ?? {}),
-    location: cleanText(x.location ?? '', LOCATION_MAX, false),
-    pronouns: cleanText(x.pronouns ?? '', PRONOUNS_MAX, false),
-    pinned: parsePinned(x.pinned),
-    playing: x.playing === true,
-  }
-  await db
-    .prepare(
-      `INSERT INTO profiles (account, bio, setup, links, location, pronouns, pinned, playing, visibility, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'private', ?9)
-       ON CONFLICT (account) DO UPDATE SET bio = excluded.bio, setup = excluded.setup, links = excluded.links,
-         location = excluded.location, pronouns = excluded.pronouns, pinned = excluded.pinned, playing = excluded.playing`,
-    )
-    .bind(
-      account,
-      about.bio,
-      JSON.stringify(about.setup),
-      JSON.stringify(about.links),
-      about.location,
-      about.pronouns,
-      about.pinned ? JSON.stringify(about.pinned) : '',
-      about.playing ? 1 : 0,
-      now,
-    )
-    .run()
-  return about
-}
-
 // ---- details about each copy ----
 
 // 'rating', and the ids of the owner's Discogs fields. Each device sends just these with the
@@ -258,45 +145,36 @@ export function parseDetails(x: unknown): string[] {
   return [...new Set(x as string[])]
 }
 
-export async function setDetails(db: DB, account: string, input: unknown, now = Date.now()): Promise<string[]> {
+export async function setDetails(db: DB, account: string, input: unknown): Promise<string[]> {
   const details = parseDetails(input)
-  await db
-    .prepare(
-      `INSERT INTO profiles (account, details, visibility, created_at) VALUES (?1, ?2, 'private', ?3)
-       ON CONFLICT (account) DO UPDATE SET details = excluded.details`,
-    )
-    .bind(account, JSON.stringify(details), now)
-    .run()
+  await saveProfile(db, account, { details: JSON.stringify(details) }).run()
   return details
 }
 
-export async function setWho(db: DB, account: string, who: unknown, now = Date.now()): Promise<Who> {
-  if (!(WHO as readonly string[]).includes(who as string)) throw new SyncError(400, 'Bad setting')
-  await db
-    .prepare(
-      `INSERT INTO profiles (account, visibility, created_at) VALUES (?1, ?2, ?3)
-       ON CONFLICT (account) DO UPDATE SET visibility = excluded.visibility`,
-    )
-    .bind(account, who, now)
-    .run()
+// ---- the owner's choices ----
+
+export async function setAbout(db: DB, account: string, input: unknown): Promise<About> {
+  const about = parseAbout(input)
+  await saveProfile(db, account, aboutColumns(about)).run()
+  return about
+}
+
+export async function setWho(db: DB, account: string, input: unknown): Promise<Who> {
+  const who = oneOf(WHO, input, 'setting')
+  await saveProfile(db, account, { visibility: who }).run()
   if (who === 'unlisted' || who === 'public') await approveWaiting(db, account)
-  return who as Who
+  return who
 }
 
 // Turning a section off deletes what the server holds for it, so nothing lingers after it stops
 // being shown. The rows go back up the next time its owner opens Platter.
-export async function setSections(db: DB, account: string, input: unknown, now = Date.now()): Promise<Sections> {
+export async function setSections(db: DB, account: string, input: unknown): Promise<Sections> {
   const wanted = parseSections(input)
   const { sections: before } = await settings(db, account)
   const sections = { ...before, ...wanted }
   const gone = SECTIONS.filter((s) => sections[s] === 'off' && before[s] !== 'off')
   await db.batch([
-    db
-      .prepare(
-        `INSERT INTO profiles (account, sections, visibility, created_at) VALUES (?1, ?2, 'private', ?3)
-         ON CONFLICT (account) DO UPDATE SET sections = excluded.sections`,
-      )
-      .bind(account, JSON.stringify(sections), now),
+    saveProfile(db, account, { sections: JSON.stringify(sections) }),
     ...gone.map((s) => db.prepare('DELETE FROM profile_rows WHERE account = ?1 AND kind = ?2').bind(account, KINDS[s])),
   ])
   return sections
@@ -383,11 +261,11 @@ function withoutPlaying(value: string): string {
 // record, or one it moved out of a crate. Everything in a pass carries the same time, so anything
 // older than it was left out.
 export async function sweep(db: DB, account: string, section: unknown, before: unknown): Promise<{ gone: number }> {
-  if (!(SECTIONS as readonly string[]).includes(section as string)) throw new SyncError(400, 'Bad section')
+  const kind = KINDS[parseSection(section)]
   if (!Number.isFinite(before)) throw new SyncError(400, 'Bad time')
   const r = await db
     .prepare('DELETE FROM profile_rows WHERE account = ?1 AND kind = ?2 AND updated_at < ?3')
-    .bind(account, KINDS[section as Section], before)
+    .bind(account, kind, before)
     .run()
   return { gone: r.meta.changes }
 }
@@ -397,12 +275,11 @@ export async function sweep(db: DB, account: string, section: unknown, before: u
 const DELETE_AT_ONCE = 90 // D1 takes up to 100 values per statement
 
 export async function unpublish(db: DB, account: string, section: unknown, keys: unknown): Promise<{ gone: number }> {
-  if (!(SECTIONS as readonly string[]).includes(section as string)) throw new SyncError(400, 'Bad section')
+  const kind = KINDS[parseSection(section)]
   if (!Array.isArray(keys) || keys.length > MAX_PUSH || !keys.every((k) => typeof k === 'string' && k.length > 0 && k.length <= 200)) {
     throw new SyncError(400, 'Bad keys')
   }
   if (!keys.length) return { gone: 0 }
-  const kind = KINDS[section as Section]
   const chunks: string[][] = []
   for (let i = 0; i < keys.length; i += DELETE_AT_ONCE) chunks.push(keys.slice(i, i + DELETE_AT_ONCE))
   const results = await db.batch(
@@ -412,7 +289,7 @@ export async function unpublish(db: DB, account: string, section: unknown, keys:
         .bind(account, kind, ...c),
     ),
   )
-  return { gone: results.reduce((n, r) => n + (r.meta?.changes ?? 0), 0) }
+  return { gone: results.reduce((n, r) => n + r.meta.changes, 0) }
 }
 
 // ---- who can see what ----
@@ -447,12 +324,12 @@ export async function search(db: DB, query: unknown, viewer: string | null = nul
   const { results } = await db
     .prepare(
       `SELECT a.name, p.published_at, p.visibility, f.status AS following,
-         (SELECT value FROM profile_rows r WHERE r.account = a.id AND r.kind = 'about' AND r.key = 'about') AS about
+         ${ABOUT_SQL} AS about
        FROM accounts a JOIN profiles p ON p.account = a.id
          LEFT JOIN follows f ON f.follower = ?4 AND f.followee = a.id
        WHERE a.discogs_id IS NOT NULL AND p.visibility IN ('public', 'followers') AND p.hidden = 0
          AND a.name LIKE ?2 ESCAPE '\\'
-         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = a.id AND b.blocked = ?4) OR (b.blocker = ?4 AND b.blocked = a.id))
+         AND ${notBlocked('?4')}
        ORDER BY (a.name = ?3) DESC, (instr(a.name, ?3) = 1) DESC, a.name
        LIMIT ?1`,
     )
@@ -473,24 +350,21 @@ export async function search(db: DB, query: unknown, viewer: string | null = nul
 // Found by Discogs username, and only for an account tied to that Discogs user, so nobody can put a
 // profile under someone else's name. A private or hidden one isn't found at all, nor is an account
 // that never set one up.
-async function owner(
-  db: DB,
-  username: unknown,
-): Promise<(Account & { createdAt: number; publishedAt: number | null; sections: Sections; who: Who } & About) | null> {
-  if (typeof username !== 'string' || !username.trim() || username.length > 100) throw new SyncError(400, 'Bad username')
+async function owner(db: DB, username: unknown) {
   const row = await db
     .prepare(
-      `SELECT a.id, a.created_at, p.sections, p.published_at, p.visibility, p.bio, p.setup, p.links, p.location, p.pronouns, p.pinned, p.playing
+      `SELECT a.id, a.name, a.badges, a.created_at, p.sections, p.published_at, p.visibility, p.bio, p.setup, p.links, p.location,
+         p.pronouns, p.pinned, p.playing
        FROM accounts a JOIN profiles p ON p.account = a.id
        WHERE a.name = ?1 AND a.discogs_id IS NOT NULL AND p.visibility <> 'private' AND p.hidden = 0`,
     )
-    .bind(username.trim().toLowerCase())
-    .first<ProfileRecord & { id: string; created_at: number }>()
-  if (!row) return null
-  const account = await accountById(db, row.id)
+    .bind(parseName(username))
+    .first<ProfileRecord & { id: string; name: string; badges: string; created_at: number }>()
   return (
-    account && {
-      ...account,
+    row && {
+      id: row.id,
+      name: row.name,
+      badges: readBadges(row.badges),
       createdAt: row.created_at,
       publishedAt: row.published_at,
       sections: readSections(row.sections),
@@ -503,7 +377,6 @@ async function owner(
 export async function head(db: DB, username: unknown, viewer: string | null = null): Promise<ProfileHead | null> {
   const found = await owner(db, username)
   if (!found) return null
-  const sections = publicOnes(found.sections)
   const can = await access(db, found, viewer)
   if (can === 'none') return null
   const about = await db
@@ -512,15 +385,9 @@ export async function head(db: DB, username: unknown, viewer: string | null = nu
     .first<{ value: string }>()
   const locked = can === 'locked'
   // only how many: the lists open on their own (see people below)
-  const count = (sql: string) =>
-    db
-      .prepare(sql)
-      .bind(found.id)
-      .first<{ n: number }>()
-      .then((r) => r?.n ?? 0)
   const [followers, following] = await Promise.all([
-    count("SELECT COUNT(*) AS n FROM follows WHERE followee = ?1 AND status = 'accepted'"),
-    count("SELECT COUNT(*) AS n FROM follows WHERE follower = ?1 AND status = 'accepted'"),
+    count(db, "SELECT COUNT(*) AS n FROM follows WHERE followee = ?1 AND status = 'accepted'", found.id),
+    count(db, "SELECT COUNT(*) AS n FROM follows WHERE follower = ?1 AND status = 'accepted'", found.id),
   ])
   return {
     followers,
@@ -531,7 +398,7 @@ export async function head(db: DB, username: unknown, viewer: string | null = nu
     badges: await looksOf(db, found.badges),
     memberSince: found.createdAt,
     publishedAt: locked ? null : found.publishedAt,
-    sections: locked ? [] : sections,
+    sections: locked ? [] : SECTIONS.filter((s) => found.sections[s] === 'public'),
     about: locked ? pictureOnly(about?.value ?? null) : (about?.value ?? null),
     bio: found.bio,
     pronouns: found.pronouns,
@@ -561,8 +428,8 @@ export async function people(
     .prepare(
       `SELECT a.id, a.name AS username, x.created_at AS since, p.visibility,
          (a.discogs_id IS NOT NULL AND p.visibility IN ('public', 'followers') AND p.hidden = 0
-           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = a.id AND b.blocked = ?2) OR (b.blocker = ?2 AND b.blocked = a.id))) AS listed,
-         (SELECT value FROM profile_rows r WHERE r.account = a.id AND r.kind = 'about' AND r.key = 'about') AS about
+           AND ${notBlocked('?2')}) AS listed,
+         ${ABOUT_SQL} AS about
        FROM follows x JOIN accounts a ON a.id = x.${other} LEFT JOIN profiles p ON p.account = a.id
        WHERE x.${theirs} = ?1 AND x.status = 'accepted'
        ORDER BY x.created_at DESC, a.name`,
@@ -584,20 +451,20 @@ export async function people(
 export async function rows(
   db: DB,
   username: unknown,
-  section: unknown,
+  which: unknown,
   after: unknown,
   viewer: string | null = null,
 ): Promise<{ rows: Omit<ProfileRow, 'kind'>[]; more: boolean }> {
-  if (!(SECTIONS as readonly string[]).includes(section as string)) throw new SyncError(400, 'Bad section')
+  const section = parseSection(which)
   const found = await owner(db, username)
-  if (!found || found.sections[section as Section] !== 'public' || (await access(db, found, viewer)) !== 'full') {
+  if (!found || found.sections[section] !== 'public' || (await access(db, found, viewer)) !== 'full') {
     throw new SyncError(404, 'Nothing to show')
   }
   const from = after === undefined || after === null ? '' : String(after)
   if (from.length > 200) throw new SyncError(400, 'Bad cursor')
   const { results } = await db
     .prepare('SELECT key, value, updated_at FROM profile_rows WHERE account = ?1 AND kind = ?2 AND key > ?3 ORDER BY key LIMIT ?4')
-    .bind(found.id, KINDS[section as Section], from, MAX_ROWS)
+    .bind(found.id, KINDS[section], from, MAX_ROWS)
     .all<{ key: string; value: string; updated_at: number }>()
   return { rows: results.map((r) => ({ key: r.key, value: r.value, updatedAt: r.updated_at })), more: results.length === MAX_ROWS }
 }
@@ -610,12 +477,10 @@ export async function item(
   key: unknown,
   viewer: string | null = null,
 ): Promise<{ key: string; value: string } | null> {
-  if (typeof key !== 'string' || !key || key.length > 200) throw new SyncError(400, 'Bad record')
   const found = await owner(db, username)
   if (!found || found.sections.collection !== 'public' || (await access(db, found, viewer)) !== 'full') return null
-  const row = await db
+  return db
     .prepare("SELECT key, value FROM profile_rows WHERE account = ?1 AND kind = 'item' AND key = ?2")
-    .bind(found.id, key)
+    .bind(found.id, parseId(key, 'record', 200))
     .first<{ key: string; value: string }>()
-  return row ?? null
 }

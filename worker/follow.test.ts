@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import { block, feed, follow, lists, removeFollower, respond, unblock, unfollow } from './follow'
 import { head, publish, rows, search, setSections, setWho, type ProfileRow, type Who } from './profile'
-import { deviceAccount, forget } from './sync'
+import { discogsSignIn, forget } from './account'
+import { deviceAccount } from './devices'
 
 type DBT = ReturnType<typeof testDB>
 

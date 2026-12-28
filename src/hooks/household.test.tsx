@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { CloudApi } from '../lib/cloud'
+import type { CloudApi } from '../lib/cloudApi'
 import { NOBODY } from '../lib/household'
 import { eventually } from '../../tests/helpers'
 import { HouseholdProvider, useHousehold } from './household'

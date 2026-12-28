@@ -1,13 +1,10 @@
-// OAuth 1.0a helpers. Pure functions, no Worker globals besides crypto.
+// OAuth 1.0a signing
+
+import { hex, hmacSha1, random } from './crypto'
 
 export function pct(s: string): string {
   // RFC 3986 encoding, stricter than encodeURIComponent
   return encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
-}
-
-function nonce(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export function baseString(method: string, url: string, params: [string, string][]): string {
@@ -20,13 +17,6 @@ export function baseString(method: string, url: string, params: [string, string]
     .join('&')
   const base = `${u.protocol}//${u.host}${u.pathname}`
   return [method.toUpperCase(), pct(base), pct(normalized)].join('&')
-}
-
-async function hmacSha1(key: string, data: string): Promise<string> {
-  const enc = new TextEncoder()
-  const k = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign'])
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(data)))
-  return btoa(String.fromCharCode(...sig))
 }
 
 export function header(params: Record<string, string>): string {
@@ -46,7 +36,6 @@ type SignInput = {
   token?: string // absent when asking for a request token
   tokenSecret?: string
   oauth?: Record<string, string> // extra oauth_* params, e.g. oauth_callback, oauth_verifier
-  extra?: [string, string][] // form body params, if any
   timestamp?: string
   nonce?: string
 }
@@ -56,14 +45,14 @@ type SignInput = {
 export async function signParams(i: SignInput): Promise<Record<string, string>> {
   const oauth: Record<string, string> = {
     oauth_consumer_key: i.consumerKey,
-    oauth_nonce: i.nonce ?? nonce(),
+    oauth_nonce: i.nonce ?? hex(random(16)),
     oauth_signature_method: 'HMAC-SHA1',
     oauth_timestamp: i.timestamp ?? String(Math.floor(Date.now() / 1000)),
     ...(i.token ? { oauth_token: i.token } : {}),
     oauth_version: '1.0',
     ...i.oauth,
   }
-  const base = baseString(i.method, i.url, [...Object.entries(oauth), ...(i.extra ?? [])])
+  const base = baseString(i.method, i.url, Object.entries(oauth))
   oauth.oauth_signature = await hmacSha1(`${pct(i.consumerSecret)}&${pct(i.tokenSecret ?? '')}`, base)
   return oauth
 }

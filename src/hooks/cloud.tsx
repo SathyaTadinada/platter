@@ -15,9 +15,6 @@ import {
   changePassword as savePassword,
   claimBatch,
   CLOUD,
-  cloudApi,
-  CloudError,
-  cloudEntry,
   deviceFor,
   forgetAccount,
   joinWithCode,
@@ -35,12 +32,8 @@ import {
   syncNow,
   takeNeedCandidates,
   CantAlone,
-  type About,
-  type CloudApi,
-  type Login,
-  type ProfileReader,
-  type WaysIn,
 } from '../lib/cloud'
+import { cloudApi, CloudError, cloudEntry, type About, type CloudApi, type Login, type ProfileReader, type WaysIn } from '../lib/cloudApi'
 import { deviceId } from '../lib/device'
 import { lookupBarcode } from '../lib/lookup'
 import { useDemoCloud } from './demoCloud'
@@ -72,9 +65,7 @@ export type CloudCtx = {
   // published: done once the profile shows it, for what goes up with the rest (the record last played)
   setAbout: (about: About) => Promise<{ published: Promise<void> }>
   hidden: boolean // hidden by an admin
-  // whether this Discogs user has an account, and its ways in. legacy: one made before Discogs
-  // logins were confirmed, which only its password or a code opens
-  waysIn: () => Promise<WaysIn & { legacy: boolean }>
+  waysIn: () => Promise<WaysIn> // whether this Discogs user has an account, and its ways in
   syncNow: () => Promise<void>
   signInWithDiscogs: (create: boolean) => Promise<boolean>
   signInWithPasskey: () => Promise<void>
@@ -112,6 +103,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   // bumped when this device gets in or out, so its saved key is read again
   const [version, setVersion] = useState(0)
   const device = useMemo(() => (username && version >= 0 ? deviceFor(username) : null), [username, version])
+  const anonymous = useMemo(() => cloudEntry(), [])
   const api = useMemo(() => (device ? cloudApi(device.device) : null), [device])
   const saved = useLiveQuery(async () => ({
     syncedAt: (await getSetting<number | null>(CLOUD.syncedAt)) ?? null,
@@ -224,9 +216,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     joining.current = true
     ;(async () => {
       if (await getSetting<boolean>(CLOUD.left)) return
-      const ways = await cloudEntry()
-        .waysIn(session.userId)
-        .catch(() => null)
+      const ways = await anonymous.waysIn(session.userId).catch(() => null)
       if (!ways?.exists) return
       try {
         await entered(async () => void (await signInWithDiscogs(username, loginOf(session), false)))
@@ -235,36 +225,17 @@ export function CloudProvider({ children }: { children: ReactNode }) {
           toast('Couldn’t sign in to your Platter account', { action: { label: 'Sign in', onClick: () => navigate('/account') } })
       }
     })()
-  }, [username, device, session, entered, navigate])
-
-  // An account made before Discogs logins were confirmed picks up its Discogs user from the first
-  // device that's in, once per open until it has
-  const linking = useRef(false)
-  useEffect(() => {
-    if (!api || linking.current || !session || session.kind === 'demo' || session.expired) return
-    linking.current = true
-    ;(async () => {
-      const acc = await api.account().catch(() => null)
-      if (acc && acc.discogsId === null) await api.link(loginOf(session)).catch(() => {})
-    })()
-  }, [api, session])
+  }, [username, device, session, entered, navigate, anonymous])
 
   useEffect(() => {
     if (api && session) refreshLogin(api, loginOf(session)).catch(() => {})
   }, [api, session])
 
-  const anonymous = useMemo(() => cloudEntry(), [])
   const demoValue = useDemoCloud()
   const value: CloudCtx = {
     api,
     reader: api ?? anonymous,
-    waysIn: async () => {
-      const entry = cloudEntry()
-      const ways = await entry.waysIn(session!.userId)
-      if (ways.exists) return { ...ways, legacy: false }
-      const legacy = await entry.exists(username)
-      return { exists: legacy, password: legacy, passkeys: false, legacy }
-    },
+    waysIn: () => anonymous.waysIn(session!.userId),
     available: __ACCOUNTS__ && Boolean(username),
     username,
     enabled,

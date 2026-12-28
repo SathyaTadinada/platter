@@ -4,14 +4,14 @@ import { PairingCodeInput } from '../../components/PairingCode'
 import { fieldClass, PasswordInput } from '../../components/PasswordField'
 import { Button, Card, Notice, Section } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { statusOf, whyNot, type WaysIn } from '../../lib/cloud'
+import { statusOf, whyNot, type WaysIn } from '../../lib/cloudApi'
 import { passkeysHere } from '../../lib/passkeys'
 import { created, explain } from './shared'
 
 // Not in yet: make the account, or get into the one this Discogs user has
 export function GetIn() {
   const cloud = useCloud()
-  const [ways, setWays] = useState<(WaysIn & { legacy: boolean }) | null>(null)
+  const [ways, setWays] = useState<WaysIn | null>(null)
   const [mode, setMode] = useState<'main' | 'password' | 'code'>('main')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -112,12 +112,12 @@ export function GetIn() {
         />
         {busy && <p className="text-center text-sm text-stone-500">Checking…</p>}
         {errorNotice}
-        <Button variant="secondary" className="w-full" onClick={() => switchTo(ways.legacy ? 'password' : 'main')}>
-          {ways.legacy ? 'Use your password instead' : 'Other ways in'}
+        <Button variant="secondary" className="w-full" onClick={() => switchTo('main')}>
+          Other ways in
         </Button>
       </div>
     )
-  } else if (mode === 'password' || ways.legacy) {
+  } else if (mode === 'password') {
     body = (
       <form
         className="space-y-4"
@@ -137,8 +137,8 @@ export function GetIn() {
         <Button type="submit" className="w-full" disabled={busy || !password}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
-        <Button variant="secondary" className="w-full" onClick={() => switchTo(ways.legacy ? 'code' : 'main')}>
-          {ways.legacy ? 'Use a code instead' : 'Other ways in'}
+        <Button variant="secondary" className="w-full" onClick={() => switchTo('main')}>
+          Other ways in
         </Button>
       </form>
     )

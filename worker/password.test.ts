@@ -1,17 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { accountById, discogsSignIn, removePassword } from './account'
 import { clearWaysIn } from './admin'
 import { replaceLogin } from './keptLogin'
 import { keepWithPassword, setPassword, signIn, TRIES } from './password'
-import { deviceAccount, sha256, type SyncEnv } from './sync'
+import { accountById, discogsSignIn, removePassword } from './account'
+import { sha256 } from './crypto'
+import { deviceAccount } from './devices'
+import { type SyncEnv } from './shared'
 
 const PW = 'a'.repeat(64)
 const WRONG = 'b'.repeat(64)
 const KEPT = { id: 'one', key: 'bG9ja2Vk', login: 'c2VjcmV0' }
 const DAY = 24 * 60 * 60 * 1000
-const ME = { name: 'tadinada', alone: true }
+const ME = { name: 'tadinada' }
 
 async function setup(login: unknown = KEPT) {
   const env: SyncEnv = { DB: testDB(), SYNC_KEY: btoa('k'.repeat(32)) }
@@ -27,7 +29,7 @@ describe('signing in with only a password', () => {
   it('gives the kept sign-in to the right password, and nothing to a wrong one', async () => {
     const { env, id, devices } = await setup()
     await expect(signIn(env, ME, WRONG)).rejects.toMatchObject({ status: 401 })
-    await expect(signIn(env, { name: 'nobody', alone: true }, PW)).rejects.toMatchObject({ status: 401 })
+    await expect(signIn(env, { name: 'nobody' }, PW)).rejects.toMatchObject({ status: 401 })
     expect(await devices()).toBe(1)
     const r = await signIn(env, ME, PW)
     expect(r).toMatchObject({ discogsId: 42, login: KEPT })
@@ -39,14 +41,14 @@ describe('signing in with only a password', () => {
     await expect(signIn(env, ME, PW)).rejects.toMatchObject({ status: 409 })
     expect(await devices()).toBe(1)
     const kept = await setup()
-    expect((await signIn(kept.env, { discogsId: 42, name: 'tadinada' }, PW)).login).toBeNull()
+    expect((await signIn(kept.env, { discogsId: 42 }, PW)).login).toBeNull()
   })
 
   it('stops after a day’s worth of wrong passwords, even for the right one, until the next day', async () => {
     const { env } = await setup()
     await Promise.all(Array.from({ length: TRIES }, () => signIn(env, ME, WRONG, DAY).catch(() => {})))
     await expect(signIn(env, ME, PW, DAY)).rejects.toMatchObject({ status: 423 })
-    await expect(signIn(env, { discogsId: 42, name: 'tadinada' }, PW, DAY)).rejects.toMatchObject({ status: 423 })
+    await expect(signIn(env, { discogsId: 42 }, PW, DAY)).rejects.toMatchObject({ status: 423 })
     expect((await signIn(env, ME, PW, 2 * DAY)).login).toEqual(KEPT)
   })
 

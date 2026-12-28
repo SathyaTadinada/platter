@@ -6,17 +6,12 @@
 // can't keep a Link only or Public profile from someone signed out, since nobody is checked there.
 
 import { partWays } from './household'
-import { SyncError, type DB } from './sync'
+import { count, parseName, SyncError, type DB } from './shared'
 
 export type Status = 'pending' | 'accepted'
 export type Relation = { following: 'none' | Status; followsYou: boolean; blocked: boolean }
 // status: for the people you follow, whether they've approved it yet
 export type Person = { username: string; about: string | null; since: number; status?: Status }
-
-const parseName = (x: unknown) => {
-  if (typeof x !== 'string' || !x.trim() || x.length > 100) throw new SyncError(400, 'Bad username')
-  return x.trim().toLowerCase()
-}
 
 // Someone by their Discogs username, if their account is tied to Discogs
 export async function idOf(db: DB, username: unknown): Promise<string | null> {
@@ -41,6 +36,11 @@ export async function blockedEither(db: DB, a: string, b: string): Promise<boole
   )
 }
 
+// In a query on accounts a: what they've put up about themselves, and whether neither has blocked the other
+export const ABOUT_SQL = "(SELECT value FROM profile_rows r WHERE r.account = a.id AND r.kind = 'about' AND r.key = 'about')"
+export const notBlocked = (them: string) =>
+  `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = a.id AND b.blocked = ${them}) OR (b.blocker = ${them} AND b.blocked = a.id))`
+
 export async function statusOf(db: DB, follower: string, followee: string): Promise<Status | null> {
   const r = await db
     .prepare('SELECT status FROM follows WHERE follower = ?1 AND followee = ?2')
@@ -63,9 +63,8 @@ export async function relation(db: DB, viewer: string, owner: string): Promise<R
 export async function follow(db: DB, me: string, username: unknown, now = Date.now()): Promise<{ status: Status }> {
   await tied(db, me)
   const them = await idOf(db, username)
-  if (!them || them === me) throw new SyncError(404, 'No profile here')
   // someone who blocked you looks the same as nobody at all
-  if (await blockedEither(db, me, them)) throw new SyncError(404, 'No profile here')
+  if (!them || them === me || (await blockedEither(db, me, them))) throw new SyncError(404, 'No profile here')
   const p = await db
     .prepare('SELECT visibility, hidden FROM profiles WHERE account = ?1')
     .bind(them)
@@ -90,12 +89,12 @@ export async function unfollow(db: DB, me: string, username: unknown) {
 export async function respond(db: DB, me: string, username: unknown, approve: boolean) {
   const them = await idOf(db, username)
   if (!them) throw new SyncError(404, 'No such request')
-  const r = approve
-    ? await db
-        .prepare("UPDATE follows SET status = 'accepted' WHERE follower = ?1 AND followee = ?2 AND status = 'pending'")
-        .bind(them, me)
-        .run()
-    : await db.prepare("DELETE FROM follows WHERE follower = ?1 AND followee = ?2 AND status = 'pending'").bind(them, me).run()
+  const r = await db
+    .prepare(
+      `${approve ? "UPDATE follows SET status = 'accepted'" : 'DELETE FROM follows'} WHERE follower = ?1 AND followee = ?2 AND status = 'pending'`,
+    )
+    .bind(them, me)
+    .run()
   if (!r.meta.changes) throw new SyncError(404, 'No such request')
 }
 
@@ -105,10 +104,7 @@ export async function removeFollower(db: DB, me: string, username: unknown) {
 }
 
 // How many are waiting to be approved, for the account page
-export async function waiting(db: DB, me: string): Promise<number> {
-  const r = await db.prepare("SELECT COUNT(*) AS n FROM follows WHERE followee = ?1 AND status = 'pending'").bind(me).first<{ n: number }>()
-  return r?.n ?? 0
-}
+export const waiting = (db: DB, me: string) => count(db, "SELECT COUNT(*) AS n FROM follows WHERE followee = ?1 AND status = 'pending'", me)
 
 // Moving off Followers lets in everyone who was waiting, since they could see it now anyway
 export async function approveWaiting(db: DB, me: string) {
@@ -152,7 +148,7 @@ type PersonRow = Person & { who: string | null; mine: Status | null }
 const PEOPLE = `SELECT a.name AS username, x.created_at AS since,
   (SELECT visibility FROM profiles p WHERE p.account = a.id AND p.hidden = 0 AND p.visibility <> 'private') AS who,
   (SELECT status FROM follows f WHERE f.follower = ?1 AND f.followee = a.id) AS mine,
-  (SELECT value FROM profile_rows r WHERE r.account = a.id AND r.kind = 'about' AND r.key = 'about') AS about`
+  ${ABOUT_SQL} AS about`
 
 export async function lists(
   db: DB,

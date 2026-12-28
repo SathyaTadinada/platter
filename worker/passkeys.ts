@@ -13,7 +13,9 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import { accountByDiscogs, accountById } from './account'
 import { readKept, toKeep, type KeptLogin } from './keptLogin'
-import { newDevice, newId, SyncError, UNSAID, type About, type DB, type SyncEnv } from './sync'
+import { newId } from './crypto'
+import { newDevice, UNSAID, type About } from './devices'
+import { parseId, readJson, SyncError, type DB, type SyncEnv } from './shared'
 
 // Passkeys belong to a domain, so they only work on the site (SITE in wrangler.jsonc) and in local
 // testing. Preview links and 127.0.0.1 (an IP can't have passkeys) use the other ways in.
@@ -42,13 +44,8 @@ type PasskeyRow = {
 // alone: it gets a new device in without a Discogs login
 export type PasskeyInfo = { id: string; name: string; createdAt: number; lastUsedAt: number | null; alone: boolean }
 
-const transportsOf = (r: PasskeyRow): string[] => {
-  try {
-    return JSON.parse(r.transports)
-  } catch {
-    return []
-  }
-}
+const transportsOf = (r: PasskeyRow) => readJson(r.transports, (x) => x as string[], [])
+const parseKeyId = (x: unknown) => parseId(x, 'passkey', 1400)
 
 export function parsePasskeyName(x: unknown): string {
   if (typeof x !== 'string' || !x.trim()) return 'Passkey'
@@ -84,10 +81,9 @@ async function takeChallenge(
   purpose: 'register' | 'signin',
   now: number,
 ): Promise<{ account: string | null; challenge: string }> {
-  if (typeof id !== 'string' || !id || id.length > 100) throw new SyncError(400, 'Bad challenge')
   const row = await db
     .prepare('SELECT account, challenge FROM challenges WHERE id = ?1 AND purpose = ?2 AND expires_at >= ?3')
-    .bind(id, purpose, now)
+    .bind(parseId(id, 'challenge'), purpose, now)
     .first<{ account: string | null; challenge: string }>()
   await db.prepare('DELETE FROM challenges WHERE id = ?1').bind(id).run()
   if (!row) throw new SyncError(410, 'That took too long. Try again.')
@@ -216,11 +212,6 @@ export async function listPasskeys(db: DB, account: string): Promise<PasskeyInfo
     lastUsedAt: r.last_used_at,
     alone: r.kept_login !== null,
   }))
-}
-
-const parseKeyId = (x: unknown) => {
-  if (typeof x !== 'string' || !x || x.length > 1400) throw new SyncError(400, 'Bad passkey')
-  return x
 }
 
 export async function renamePasskey(db: DB, account: string, id: unknown, name: unknown) {

@@ -1,7 +1,8 @@
 // The Discogs sign-in an account can keep here, so its password or a passkey is enough on a new device. It's
 // locked in the browser, and the server never has what opens it. Each way in has its own copy.
 
-import { seal, SyncError, unseal, type SyncEnv } from './sync'
+import { seal, unseal } from './crypto'
+import { SyncError, type SyncEnv } from './shared'
 
 // key: a random key, locked with the password or passkey. login: the Discogs sign-in, locked with that key. A
 // device that has the key can lock a newer sign-in without asking for the password or passkey again. id: new
@@ -30,17 +31,15 @@ export const readKept = async (env: SyncEnv, stored: string | null | undefined):
 
 // A newer Discogs sign-in, from a device that has the key: the password's copy, or one passkey's
 export async function replaceLogin(env: SyncEnv, account: string, id: unknown, login: unknown, passkey?: unknown) {
-  const [table, where, which] =
-    passkey === undefined ? ['accounts', 'id = ?1', []] : ['passkeys', 'account = ?1 AND id = ?2', [text(passkey, 1400)]]
+  const key = passkey === undefined ? null : text(passkey, 1400)
+  const [table, where] = key === null ? ['accounts', 'id = ?1 AND ?2 IS NULL'] : ['passkeys', 'account = ?1 AND id = ?2']
   const row = await env.DB.prepare(`SELECT kept_login FROM ${table} WHERE ${where}`)
-    .bind(account, ...which)
+    .bind(account, key)
     .first<{ kept_login: string | null }>()
   const kept = await readKept(env, row?.kept_login)
   if (!kept || kept.id !== id) throw new SyncError(409, 'That key was replaced')
-  const next = await toKeep(env, { ...kept, login })
-  const n = which.length + 2
-  const r = await env.DB.prepare(`UPDATE ${table} SET kept_login = ?${n} WHERE ${where} AND kept_login = ?${n + 1}`)
-    .bind(account, ...which, next, row!.kept_login)
+  const r = await env.DB.prepare(`UPDATE ${table} SET kept_login = ?3 WHERE ${where} AND kept_login = ?4`)
+    .bind(account, key, await toKeep(env, { ...kept, login }), row!.kept_login)
     .run()
   if (!r.meta.changes) throw new SyncError(409, 'That key was replaced')
 }

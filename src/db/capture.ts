@@ -5,16 +5,16 @@ import type { DBCore, DBCoreMutateRequest, DBCoreTable, Middleware } from 'dexie
 
 export type Kind = 'play' | 'value' | 'cover' | 'year' | 'length' | 'barcode' | 'batch' | 'setting' | 'pref'
 
-type Spec = { kind: Kind; key: (row: Record<string, unknown>) => unknown; byUid?: boolean }
+type Spec = { kind: Kind; key: (row: Record<string, unknown>) => unknown; byUid?: boolean; numeric?: boolean }
 
 // Plays and batch records are numbered per device, so between devices they go by a random uid
 export const SPECS: Record<string, Spec> = {
   plays: { kind: 'play', key: (r) => r.uid, byUid: true },
   queue: { kind: 'batch', key: (r) => r.uid, byUid: true },
   valueHistory: { kind: 'value', key: (r) => r.date },
-  covers: { kind: 'cover', key: (r) => r.instanceId },
-  masters: { kind: 'year', key: (r) => r.masterId },
-  lengths: { kind: 'length', key: (r) => r.releaseId },
+  covers: { kind: 'cover', key: (r) => r.instanceId, numeric: true },
+  masters: { kind: 'year', key: (r) => r.masterId, numeric: true },
+  lengths: { kind: 'length', key: (r) => r.releaseId, numeric: true },
   barcodes: { kind: 'barcode', key: (r) => r.barcode },
   settings: { kind: 'setting', key: (r) => r.key },
 }

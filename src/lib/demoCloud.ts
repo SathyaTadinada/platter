@@ -10,7 +10,7 @@ import {
   type HouseholdStylus,
   type PasskeyInfo,
   type ProfileReader,
-} from './cloud'
+} from './cloudApi'
 import { lastPlayed, localProfile } from './profile'
 import { localDate } from './time'
 
@@ -116,7 +116,6 @@ export function demoCloudApi(): CloudApi {
       requests: 0,
       invites: home.invites.length,
     }),
-    link: nothing,
     devices: async () => ({ devices }),
     renameDevice: async (id, name) => {
       devices = devices.map((d) => (d.id === id ? { ...d, name } : d))

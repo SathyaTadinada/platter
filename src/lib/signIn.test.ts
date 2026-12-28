@@ -3,7 +3,8 @@ import { fakeAuth, json, routeFetch } from '../../tests/helpers'
 import { DiscogsClient } from '../api/discogs/client'
 import { saveSession } from '../auth/auth'
 import { db } from '../db/db'
-import { addPasskey, changePassword, cloudApi, deviceFor, refreshLogin } from './cloud'
+import { addPasskey, changePassword, deviceFor, refreshLogin } from './cloud'
+import { cloudApi } from './cloudApi'
 import { checkSignIn, signInWithPasskey, signInWithPassword, signInWithToken } from './signIn'
 
 const client = (identity: () => Response) => new DiscogsClient(fakeAuth, routeFetch([['/oauth/identity', identity]]).fn)

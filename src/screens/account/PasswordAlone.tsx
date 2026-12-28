@@ -3,7 +3,7 @@ import { MIN_ALONE, PasswordInput } from '../../components/PasswordField'
 import { Sheet } from '../../components/Sheet'
 import { Button, Notice } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { statusOf } from '../../lib/cloud'
+import { statusOf } from '../../lib/cloudApi'
 import { explain } from './shared'
 
 // Turning on "Sign in without Discogs" for the password that's already set. It has to be typed, since it's what

@@ -6,8 +6,6 @@ import {
   capture,
   claimBatch,
   CLOUD,
-  cloudApi,
-  CloudError,
   deviceFor,
   joinWithCode,
   leave,
@@ -17,12 +15,12 @@ import {
   signOutOfSync,
   syncNow,
   takeNeedCandidates,
-  type Row,
 } from './cloud'
+import { cloudApi, CloudError, type Row } from './cloudApi'
 import { logPlay } from './plays'
 import { readPref, writePref } from './prefs'
 
-// The server's rules in memory, behind fetch: accounts by name and password proof, device keys,
+// The server's rules in memory, behind fetch: an account by its password proof, device keys,
 // pairing codes, newest edit wins, claims, switched-off categories. worker/sync.test.ts covers the real one.
 function fakeServer() {
   type Account = { id: string; name: string; proof: string; seq: number; off: Category[]; rows: Map<string, Row & { seq: number }> }
@@ -40,12 +38,11 @@ function fakeServer() {
   const fetchFn = (async (url: string, init: RequestInit) => {
     const action = url.split('/').pop()
     const b = JSON.parse(String(init.body))
-    if (action === 'exists') return json({ exists: accounts.some((a) => a.name === b.name.toLowerCase()) })
     if (action === 'signin') {
-      const name = b.name.toLowerCase()
-      let a = accounts.find((x) => x.name === name && x.proof === b.proof)
+      const name = 'tadinada' // Discogs user 1
+      let a = accounts.find((x) => x.name === name)
+      if (a && a.proof !== b.proof) return json({ error: 'Wrong password' }, 401)
       if (!a) {
-        if (!b.fresh && accounts.some((x) => x.name === name)) return json({ error: 'Wrong password' }, 401)
         a = { id: `acc-${++n}`, name, proof: b.proof, seq: 0, off: [], rows: new Map() }
         accounts.push(a)
       }
@@ -138,7 +135,7 @@ afterEach(() => {
 })
 
 it('holds a play back until Discogs has its count', async () => {
-  await signIn('tadinada', PASSWORD)
+  await signIn('tadinada', PASSWORD, 1)
   const item = { instanceId: 1, releaseId: 1, folderId: 1, title: 'T', rating: 0, fields: {} } as unknown as LibraryItem
   await db.collection.put(item)
   const play = await logPlay(item, { count: 8 })
@@ -186,12 +183,12 @@ describe('getting in', () => {
     await db.covers.put({ instanceId: 1, cover: 'c.jpg', thumb: 't.jpg' })
     await db.valueHistory.put({ date: '2026-11-01', median: 100, min: 50, max: 200 } as never)
     writePref('platter.accent', 'teal')
-    await signIn('Tadinada', PASSWORD)
+    await signIn('Tadinada', PASSWORD, 1)
     expect(deviceFor('tadinada')).toBeTruthy()
     expect(server.accounts).toHaveLength(1)
 
     await newDevice()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     expect(await db.plays.count()).toBe(1)
     expect(await getSetting('stylus')).toEqual({ lifespan: 900 })
     expect((await db.covers.get(1))?.cover).toBe('c.jpg')
@@ -213,7 +210,7 @@ describe('getting in', () => {
   })
 
   it("doesn't join again by itself after another device signs this one out", async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const mine = api()
     server.fetchFn('/api/sync/leave', { body: JSON.stringify({ device: deviceFor('tadinada')!.device }) })
     expect(await syncNow(mine)).toBe('gone')
@@ -222,12 +219,12 @@ describe('getting in', () => {
   })
 
   it("doesn't join again by itself after sync is turned off here", async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await leave(api())
     expect(deviceFor('tadinada')).toBeNull()
     expect(server.accounts).toHaveLength(1)
     expect(await getSetting(CLOUD.left)).toBe(true)
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     expect(await getSetting(CLOUD.left)).toBeUndefined()
     await signOutOfSync(api())
     expect(await getSetting(CLOUD.left)).toBeUndefined()
@@ -235,7 +232,7 @@ describe('getting in', () => {
 
   it('lets a device in with a pairing code, but only for the same Discogs account', async () => {
     await setSetting('stylus', { lifespan: 1 })
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const { code } = await api().pair()
     const { code: second } = await api().pair()
 
@@ -247,7 +244,7 @@ describe('getting in', () => {
   })
 
   it('stays in after signing out of Discogs, and picks up again when signed back in', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await db.plays.add({ instanceId: 1, releaseId: 2, at: 100, before: {} })
     await wait()
     await syncNow(api())
@@ -265,14 +262,14 @@ describe('getting in', () => {
 
 describe('between devices', () => {
   it('passes an undo on', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const id = await db.plays.add({ instanceId: 1, releaseId: 2, at: 100, before: {} })
     await wait()
     await syncNow(api())
     const uid = (await db.plays.get(id))!.uid
 
     await newDevice()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const local = (await db.plays.toArray())[0]
     expect(local.uid).toBe(uid)
     await db.plays.delete(local.id!)
@@ -280,17 +277,17 @@ describe('between devices', () => {
     await syncNow(api())
 
     await newDevice()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     expect(await db.plays.count()).toBe(0)
   })
 
   it('lets a change not yet sent beat an older one from the server', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await setSetting('stylus', { lifespan: 500 })
     await wait()
     await syncNow(api())
     await newDevice()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await setSetting('stylus', { lifespan: 700 }) // newer, waiting to go
     await wait()
     await setSetting(CLOUD.cursor, 0)
@@ -301,7 +298,7 @@ describe('between devices', () => {
 
 describe('signing out', () => {
   it('sends what was waiting, then takes the device out of sync', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await setSetting('stylus', { lifespan: 321 })
     await wait()
     expect(await db.outbox.count()).toBe(1)
@@ -311,7 +308,7 @@ describe('signing out', () => {
   })
 
   it("stays in sync if what's waiting can't be sent", async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await setSetting('stylus', { lifespan: 1 })
     await wait()
     const down = cloudApi(deviceFor('tadinada')!.device, (async () => {
@@ -325,7 +322,7 @@ describe('signing out', () => {
 
 describe('what syncs', () => {
   it('stops sending a switched-off category, and sends it all again once back on', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await setWhatSyncs(api(), ['plays'])
     await db.plays.add({ instanceId: 1, releaseId: 2, at: 100, before: {} })
     await setSetting('stylus', {})
@@ -339,7 +336,7 @@ describe('what syncs', () => {
   })
 
   it('follows a switch flipped on another device', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     server.accounts[0].off = ['covers']
     await syncNow(api())
     expect(await getSetting(CLOUD.off)).toEqual(['covers'])
@@ -353,7 +350,7 @@ describe('batch across devices', () => {
   const result = (id: number) => ({ id, title: `R${id}`, type: 'release' }) as never
 
   it("sends the batch without Discogs' search results, and the other device looks them up", async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await db.queue.add({ createdAt: 1, source: 'scan', status: 'choose', barcode: '123', candidates: [result(1), result(2)] })
     await wait()
     await syncNow(api())
@@ -363,14 +360,14 @@ describe('batch across devices', () => {
 
     await newDevice()
     takeNeedCandidates()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const [item] = await db.queue.toArray()
     expect(item.status).toBe('choose')
     expect(takeNeedCandidates()).toEqual([item.id])
   })
 
   it('lets only one device start adding a record', async () => {
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     await db.queue.add({ createdAt: 1, source: 'scan', status: 'ready', barcode: '123' })
     await wait()
     await syncNow(api())
@@ -378,7 +375,7 @@ describe('batch across devices', () => {
     const phoneApi = api()
 
     await newDevice()
-    await signIn('tadinada', PASSWORD)
+    await signIn('tadinada', PASSWORD, 1)
     const laptop = (await db.queue.toArray())[0]
     expect(laptop.seq).toBe(phone.seq)
 

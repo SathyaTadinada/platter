@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Sections, Who } from '../../worker/profile'
 import { db } from '../db/db'
-import type { About, CloudApi } from '../lib/cloud'
+import type { About, CloudApi } from '../lib/cloudApi'
 import { awaitPlayFields } from '../lib/plays'
 import { forgetSent, lastPlayed, publishAbout, publishProfile, type CopyChoice, type ProfileAbout } from '../lib/profile'
 import { useSession } from './session'

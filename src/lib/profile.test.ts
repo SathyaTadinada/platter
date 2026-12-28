@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Sections } from '../../worker/profile'
 import { db } from '../db/db'
-import type { ProfileRow } from './cloud'
+import type { ProfileRow } from './cloudApi'
 import type { CollectionField } from '../api/discogs/types'
 import { matchFields } from './fields'
 import { setPlayFields } from './plays'

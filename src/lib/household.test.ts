@@ -1,4 +1,4 @@
-import type { Housemate } from './cloud'
+import type { Housemate } from './cloudApi'
 import { expect, it } from 'vitest'
 import type { LibraryItem } from '../db/db'
 import { hasCompany, NOBODY, recordsOf, whoHas } from './household'

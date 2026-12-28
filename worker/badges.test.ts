@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { accountById, discogsSignIn } from './account'
 import { members, setBadge } from './admin'
 import { createBadge, deleteBadge, editBadge, isBadge, listBadges, moveBadge } from './badges'
 import { head, setSections, setWho } from './profile'
-import { deviceAccount } from './sync'
+import { accountById, discogsSignIn } from './account'
+import { deviceAccount } from './devices'
 
 async function account(db: ReturnType<typeof testDB>, username = 'tadinada', id = 42) {
   const { device } = await discogsSignIn(db, { id, username }, true, 1000)

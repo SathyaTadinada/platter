@@ -3,7 +3,10 @@
 // codes are the others.
 
 import type { Identity } from './confirm'
-import { newDevice, newId, SyncError, UNSAID, type About, type DB, type DeviceKind } from './sync'
+import { newId } from './crypto'
+import { newDevice, UNSAID, type About } from './devices'
+import { forgetHousehold } from './household'
+import { readJson, SyncError, type DB } from './shared'
 
 export type Account = {
   id: string
@@ -30,14 +33,11 @@ type AccountRow = {
 const SELECT =
   'SELECT a.id, a.name, a.discogs_id, a.proof, a.kept_login IS NOT NULL AS alone, a.admin, a.badges, (SELECT COUNT(*) FROM passkeys p WHERE p.account = a.id) AS passkeys FROM accounts a'
 
+// The badge ids an account keeps, as a JSON list
+export const readBadges = (stored: string) =>
+  readJson(stored, (x) => (Array.isArray(x) ? x.filter((b): b is string => typeof b === 'string') : []), [])
+
 function account(r: AccountRow): Account {
-  let badges: string[] = []
-  try {
-    const b = JSON.parse(r.badges)
-    if (Array.isArray(b)) badges = b.filter((x) => typeof x === 'string')
-  } catch {
-    // none
-  }
   return {
     id: r.id,
     name: r.name,
@@ -46,7 +46,7 @@ function account(r: AccountRow): Account {
     alone: r.alone === 1,
     passkeys: r.passkeys,
     admin: r.admin === 1,
-    badges,
+    badges: readBadges(r.badges),
   }
 }
 
@@ -93,20 +93,6 @@ export async function discogsSignIn(
   return { device: await newDevice(db, id, now, about), created: true }
 }
 
-// An account made before confirmation existed picks up its Discogs user the first time one of its
-// devices confirms. Only an account with no Discogs user yet, and only if no other account has it.
-export async function link(db: DB, accountId: string, who: Identity): Promise<void> {
-  const mine = await accountById(db, accountId)
-  if (!mine) throw new SyncError(401, 'Not signed in to sync')
-  if (mine.discogsId === who.id) return
-  if (mine.discogsId !== null) throw new SyncError(409, 'This account belongs to another Discogs user')
-  if (await accountByDiscogs(db, who.id)) throw new SyncError(409, 'This Discogs user already has an account')
-  await db
-    .prepare('UPDATE accounts SET discogs_id = ?2, name = ?3 WHERE id = ?1 AND discogs_id IS NULL')
-    .bind(accountId, who.id, who.username.toLowerCase())
-    .run()
-}
-
 // Only once the account has its Discogs user, which is then always a way back in
 export async function removePassword(db: DB, accountId: string) {
   const r = await db
@@ -116,50 +102,20 @@ export async function removePassword(db: DB, accountId: string) {
   if (!r.meta.changes) throw new SyncError(409, 'Log in with Discogs here first')
 }
 
-// ---- devices ----
-
-export type DeviceInfo = {
-  id: string
-  name: string | null
-  kind: DeviceKind | null
-  createdAt: number
-  lastSeenAt: number | null
-  current: boolean
-}
-
-// Devices are told apart by the start of their key's fingerprint, never the key itself
-const DEVICE_ID = 16
-
-export async function listDevices(db: DB, accountId: string, currentToken: string): Promise<DeviceInfo[]> {
-  const { results } = await db
-    .prepare(
-      'SELECT token, name, kind, created_at, last_seen_at FROM devices WHERE account = ?1 ORDER BY COALESCE(last_seen_at, created_at) DESC',
-    )
-    .bind(accountId)
-    .all<{ token: string; name: string | null; kind: DeviceKind | null; created_at: number; last_seen_at: number | null }>()
-  return results.map((d) => ({
-    id: d.token.slice(0, DEVICE_ID),
-    name: d.name,
-    kind: d.kind,
-    createdAt: d.created_at,
-    lastSeenAt: d.last_seen_at,
-    current: d.token === currentToken,
-  }))
-}
-
-const parseDeviceId = (id: unknown) => {
-  if (typeof id !== 'string' || id.length !== DEVICE_ID) throw new SyncError(400, 'Bad device')
-  return id
-}
-
-export async function removeDevice(db: DB, accountId: string, id: unknown) {
-  await db.prepare('DELETE FROM devices WHERE account = ?1 AND substr(token, 1, 16) = ?2').bind(accountId, parseDeviceId(id)).run()
-}
-
-export async function renameDevice(db: DB, accountId: string, id: unknown, name: unknown) {
-  if (typeof name !== 'string' || !name.trim()) throw new SyncError(400, 'Bad name')
-  await db
-    .prepare('UPDATE devices SET name = ?3 WHERE account = ?1 AND substr(token, 1, 16) = ?2')
-    .bind(accountId, parseDeviceId(id), name.trim().slice(0, 60))
-    .run()
+// Everything kept for the account: its rows, devices, codes, passkeys, profile, follows both ways, place in
+// a household, and the account itself
+export async function forget(db: DB, account: string) {
+  await forgetHousehold(db, account)
+  await db.batch([
+    db.prepare('DELETE FROM profile_rows WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM follows WHERE follower = ?1 OR followee = ?1').bind(account),
+    db.prepare('DELETE FROM blocks WHERE blocker = ?1 OR blocked = ?1').bind(account),
+    db.prepare('DELETE FROM profiles WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM rows WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM devices WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM pairings WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM passkeys WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM challenges WHERE account = ?1').bind(account),
+    db.prepare('DELETE FROM accounts WHERE id = ?1').bind(account),
+  ])
 }

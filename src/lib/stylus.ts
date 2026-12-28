@@ -7,7 +7,7 @@ import { db, getSetting, setSetting } from '../db/db'
 import { dueOf, type Due } from './due'
 import type { Play } from './plays'
 import { isTrack, sideOf, wholePlays } from './sides'
-import type { StylusDays } from './cloud'
+import type { StylusDays } from './cloudApi'
 import { localDate } from './time'
 
 // Hours on the stylus, from plays logged in Platter and each record's running time. A play

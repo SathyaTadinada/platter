@@ -1,4 +1,5 @@
-import { CantAlone, statusOf, whyNot } from '../../lib/cloud'
+import { CantAlone } from '../../lib/cloud'
+import { statusOf, whyNot } from '../../lib/cloudApi'
 
 // wrong: what a 401 means here, when it isn't that this device was signed out
 export function explain(e: unknown, wrong?: string): string | null {

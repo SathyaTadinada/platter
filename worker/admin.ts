@@ -1,9 +1,9 @@
 // For accounts with the admin flag, which is only ever set by hand with wrangler d1 execute
 
-import { accountById } from './account'
+import { accountById, forget, readBadges } from './account'
 import { isBadge } from './badges'
-import type { Who } from './profile'
-import { forget, SyncError, type DB } from './sync'
+import { saveProfile, type Who } from './profile'
+import { parseId, SyncError, type DB } from './shared'
 
 export type Member = {
   id: string
@@ -21,6 +21,8 @@ export type Member = {
   about: boolean // they've written a bio or setup
   hidden: boolean
 }
+
+const parseMember = (x: unknown) => parseId(x, 'member')
 
 export async function requireAdmin(db: DB, account: string) {
   if (!(await accountById(db, account))?.admin) throw new SyncError(403, 'Not allowed')
@@ -62,7 +64,7 @@ export async function members(db: DB): Promise<Member[]> {
     passkeys: r.passkeys,
     password: r.password === 1,
     admin: r.admin === 1,
-    badges: JSON.parse(r.badges),
+    badges: readBadges(r.badges),
     profile: r.visibility ?? 'private',
     hidden: r.hidden === 1,
     about: r.about === 1,
@@ -73,20 +75,8 @@ export async function members(db: DB): Promise<Member[]> {
 // published, and can still change who it's for, but nobody sees it meanwhile.
 export async function setHidden(db: DB, member: unknown, on: unknown) {
   if (typeof on !== 'boolean') throw new SyncError(400, 'Bad setting')
-  const id = parseMember(member)
-  await db
-    .prepare(
-      `INSERT INTO profiles (account, hidden, visibility, created_at) VALUES (?1, ?2, 'private', ?3)
-       ON CONFLICT (account) DO UPDATE SET hidden = excluded.hidden`,
-    )
-    .bind(id, on ? 1 : 0, Date.now())
-    .run()
+  await saveProfile(db, parseMember(member), { hidden: on ? 1 : 0 }).run()
   return on
-}
-
-const parseMember = (x: unknown) => {
-  if (typeof x !== 'string' || !x || x.length > 100) throw new SyncError(400, 'Bad member')
-  return x
 }
 
 export async function setBadge(db: DB, member: unknown, badge: unknown, on: boolean) {

@@ -24,7 +24,7 @@ import { Button, Card, endsPage, ExpandRow, howMany, List, Notice, Row, Screen, 
 import { useCloud } from '../hooks/cloud'
 import { useHousehold } from '../hooks/household'
 import { useEdits } from '../hooks/useEdits'
-import type { AccountInfo, DeviceInfo, PasskeyInfo } from '../lib/cloud'
+import type { AccountInfo, DeviceInfo, PasskeyInfo } from '../lib/cloudApi'
 import { andList, plural } from '../lib/format'
 import { passkeysHere } from '../lib/passkeys'
 import { timeAgo } from '../lib/time'
@@ -319,7 +319,7 @@ function SignedIn() {
                 label={account?.password === false ? 'Set a password' : 'Change password'}
                 onClick={() => setChanging(true)}
               />
-              {account?.password && account.discogsId !== null && (
+              {account?.password && (
                 <Row
                   icon={<LogIn size={20} />}
                   label="Sign in without Discogs"

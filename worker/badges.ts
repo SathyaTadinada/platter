@@ -1,7 +1,9 @@
 // Badges an admin gives from the Members page. Accounts keep each badge's id, so renaming one
 // shows everywhere at once, and deleting one takes it off everyone.
 
-import { newId, SyncError, type DB } from './sync'
+import { readBadges } from './account'
+import { newId } from './crypto'
+import { oneOf, parseId, SyncError, type DB } from './shared'
 
 // How a badge looks, from a short list the app knows how to draw
 export const BADGE_COLORS = ['gray', 'amber', 'blue', 'green', 'purple', 'red'] as const
@@ -11,23 +13,12 @@ export type BadgeIcon = (typeof BADGE_ICONS)[number]
 export type BadgeLook = { label: string; color: BadgeColor; icon: BadgeIcon }
 export type Badge = BadgeLook & { id: string; members: number }
 
-const parseColor = (x: unknown): BadgeColor => {
-  if (!(BADGE_COLORS as readonly unknown[]).includes(x)) throw new SyncError(400, 'Bad color')
-  return x as BadgeColor
-}
-const parseIcon = (x: unknown): BadgeIcon => {
-  if (!(BADGE_ICONS as readonly unknown[]).includes(x)) throw new SyncError(400, 'Bad icon')
-  return x as BadgeIcon
-}
-
 const parseLabel = (x: unknown) => {
   if (typeof x !== 'string' || !x.trim() || x.trim().length > 30) throw new SyncError(400, 'Bad name')
   return x.trim()
 }
-const parseId = (x: unknown) => {
-  if (typeof x !== 'string' || !x || x.length > 40) throw new SyncError(400, 'Bad badge')
-  return x
-}
+const parseColor = (x: unknown) => oneOf(BADGE_COLORS, x, 'color')
+const parseIcon = (x: unknown) => oneOf(BADGE_ICONS, x, 'icon')
 
 // The accounts that have a badge. Badges are kept as a JSON list on each account, and there are few
 // enough of either that reading them back is fine.
@@ -36,7 +27,7 @@ async function holders(db: DB, id: string): Promise<{ id: string; badges: string
     .prepare('SELECT id, badges FROM accounts WHERE badges LIKE ?1')
     .bind(`%${JSON.stringify(id)}%`)
     .all<{ id: string; badges: string }>()
-  return results.map((r) => ({ id: r.id, badges: JSON.parse(r.badges) as string[] })).filter((r) => r.badges.includes(id))
+  return results.map((r) => ({ id: r.id, badges: readBadges(r.badges) })).filter((r) => r.badges.includes(id))
 }
 
 export async function listBadges(db: DB): Promise<Badge[]> {
@@ -45,7 +36,7 @@ export async function listBadges(db: DB): Promise<Badge[]> {
     db.prepare("SELECT badges FROM accounts WHERE badges <> '[]'").all<{ badges: string }>(),
   ])
   const counts = new Map<string, number>()
-  for (const a of accounts) for (const b of JSON.parse(a.badges) as string[]) counts.set(b, (counts.get(b) ?? 0) + 1)
+  for (const a of accounts) for (const b of readBadges(a.badges)) counts.set(b, (counts.get(b) ?? 0) + 1)
   return badges.map((b) => ({ ...b, members: counts.get(b.id) ?? 0 }))
 }
 
@@ -73,13 +64,7 @@ const taken = async (db: DB, label: string, except?: string) =>
       .first(),
   )
 
-export async function createBadge(
-  db: DB,
-  label: unknown,
-  color: unknown = 'gray',
-  icon: unknown = 'award',
-  now = Date.now(),
-): Promise<Badge> {
+export async function createBadge(db: DB, label: unknown, color?: unknown, icon?: unknown, now = Date.now()): Promise<Badge> {
   const name = parseLabel(label)
   const look = { color: parseColor(color ?? 'gray'), icon: parseIcon(icon ?? 'award') }
   if (await taken(db, name)) throw new SyncError(409, 'There’s already a badge with that name')
@@ -96,7 +81,7 @@ export async function createBadge(
 
 // Moves a badge one place earlier (-1) or later (1) in the order every profile and list shows them in
 export async function moveBadge(db: DB, id: unknown, by: unknown) {
-  const badge = parseId(id)
+  const badge = parseId(id, 'badge')
   if (by !== -1 && by !== 1) throw new SyncError(400, 'Bad move')
   const { results } = await db.prepare('SELECT id FROM badges ORDER BY position, created_at').all<{ id: string }>()
   const ids = results.map((r) => r.id)
@@ -110,7 +95,7 @@ export async function moveBadge(db: DB, id: unknown, by: unknown) {
 
 // Renames a badge, or changes how it looks; whatever isn't given stays as it was
 export async function editBadge(db: DB, id: unknown, changes: { label?: unknown; color?: unknown; icon?: unknown }) {
-  const badge = parseId(id)
+  const badge = parseId(id, 'badge')
   const name = changes.label === undefined ? null : parseLabel(changes.label)
   const color = changes.color === undefined ? null : parseColor(changes.color)
   const icon = changes.icon === undefined ? null : parseIcon(changes.icon)
@@ -123,7 +108,7 @@ export async function editBadge(db: DB, id: unknown, changes: { label?: unknown;
 }
 
 export async function deleteBadge(db: DB, id: unknown) {
-  const badge = parseId(id)
+  const badge = parseId(id, 'badge')
   const accounts = await holders(db, badge)
   await db.batch([
     ...accounts.map((a) =>

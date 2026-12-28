@@ -3,7 +3,7 @@ import { Redirect, useSearch } from 'wouter'
 import { PersonRow } from '../../components/PersonRow'
 import { List, Notice, Screen, Section, Segmented, Spinner, useBack } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import { statusOf, whyNot, type Person } from '../../lib/cloud'
+import { statusOf, whyNot, type Person } from '../../lib/cloudApi'
 import { replaceAddress } from '../../lib/nav'
 import { useKeptState } from '../../db/kept'
 

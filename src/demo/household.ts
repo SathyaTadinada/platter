@@ -1,5 +1,5 @@
 import { itemFromRelease } from '../lib/library'
-import type { HouseholdRow } from '../lib/cloud'
+import type { HouseholdRow } from '../lib/cloudApi'
 import type { Release } from '../api/discogs/types'
 import catalog from './catalog.json'
 import collection from '../../tests/fixtures/collection-demo.json'

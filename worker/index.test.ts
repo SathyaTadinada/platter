@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import worker from './index'
+import { discogsSignIn } from './account'
 
 it('answers a refused action with its reason, not a server error', async () => {
   const d1 = testDB()

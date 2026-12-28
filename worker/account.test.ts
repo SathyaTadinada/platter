@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { Authenticator } from '../tests/authenticator'
 import { testDB } from '../tests/d1'
-import { accountById, discogsSignIn, link, listDevices, removeDevice, removePassword, renameDevice, waysIn } from './account'
 import { clearWaysIn, deleteMember, members, requireAdmin, setBadge } from './admin'
 import { Busy, confirm, IDENTITY, type Browse } from './confirm'
 import { replaceLogin } from './keptLogin'
@@ -18,8 +17,10 @@ import {
   signInWithPasskey,
   CHALLENGE_TTL,
 } from './passkeys'
-import { setPassword, signIn } from './password'
-import { deviceAccount, forget, sha256 } from './sync'
+import { setPassword } from './password'
+import { accountById, discogsSignIn, removePassword, waysIn, forget } from './account'
+import { sha256 } from './crypto'
+import { listDevices, removeDevice, renameDevice, deviceAccount } from './devices'
 
 const ME = { id: 42, username: 'Tadinada' }
 const YOU = { id: 7, username: 'someone' }
@@ -100,23 +101,6 @@ describe('the Platter account', () => {
     const { id } = await account(db)
     await discogsSignIn(db, { id: 42, username: 'NewName' }, false)
     expect((await accountById(db, id))?.name).toBe('newname')
-  })
-
-  it('ties an older account to its Discogs user once, and only to a free one', async () => {
-    const db = testDB()
-    await db
-      .prepare("INSERT INTO accounts (id, name, proof, created_at) VALUES ('old', 'tadinada', ?1, 0)")
-      .bind(await sha256('p'.repeat(64)))
-      .run()
-    await link(db, 'old', ME)
-    expect((await accountById(db, 'old'))?.discogsId).toBe(42)
-    await expect(link(db, 'old', YOU)).rejects.toMatchObject({ status: 409 })
-    // now found by Discogs login, and the password goes by Discogs ID
-    expect(await deviceAccount(db, (await discogsSignIn(db, ME, false)).device!)).toBe('old')
-    expect(await deviceAccount(db, (await signIn({ DB: db }, { discogsId: 42, name: 'tadinada' }, 'p'.repeat(64))).device)).toBe('old')
-
-    await db.prepare("INSERT INTO accounts (id, name, proof, created_at) VALUES ('old2', 'tadinada', 'x', 0)").run()
-    await expect(link(db, 'old2', ME)).rejects.toMatchObject({ status: 409 })
   })
 
   it('only drops the password once Discogs can get them back in', async () => {

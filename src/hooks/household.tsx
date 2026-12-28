@@ -4,7 +4,7 @@ import { useLocation } from 'wouter'
 import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
-import type { CloudApi, HouseholdState, Housemate, Sharing } from '../lib/cloud'
+import type { CloudApi, HouseholdState, Housemate, Sharing } from '../lib/cloudApi'
 import { andList } from '../lib/format'
 import {
   clearHousehold,

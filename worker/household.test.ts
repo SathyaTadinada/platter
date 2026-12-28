@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import { block } from './follow'
 import { cancelInvite, invite, leave, makeOwner, MAX_MEMBERS, publish, remove, respond, rows, setSharing, state } from './household'
-import { deviceAccount, forget } from './sync'
+import { discogsSignIn, forget } from './account'
+import { deviceAccount } from './devices'
 
 type DBT = ReturnType<typeof testDB>
 
@@ -198,7 +198,7 @@ describe('sharing a collection', () => {
         { key: '1', value: '{"a":1}' },
         { key: '2', value: '{"a":2}' },
       ],
-      { picture: 'https://i.discogs.com/a.jpg' },
+      'https://i.discogs.com/a.jpg',
     )
     const first = await rows(db, ben, 'ana', 0)
     expect(first.rows.map((r) => r.key)).toEqual(['1', '2'])

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLocation } from 'wouter'
 import { useSession } from '../hooks/session'
-import { statusOf } from '../lib/cloud'
+import { statusOf } from '../lib/cloudApi'
 import { passkeysHere } from '../lib/passkeys'
 import { signInWithPasskey, signInWithPassword } from '../lib/signIn'
 import type { Session } from '../db/db'

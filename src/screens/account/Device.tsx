@@ -1,7 +1,7 @@
 import { LogOut, Monitor, Pencil, Smartphone, Tablet } from 'lucide-react'
 import { useState } from 'react'
 import { Button, IconButton } from '../../components/ui'
-import type { DeviceInfo } from '../../lib/cloud'
+import type { DeviceInfo } from '../../lib/cloudApi'
 import { timeAgo } from '../../lib/time'
 
 const ICONS = { phone: Smartphone, tablet: Tablet, computer: Monitor }

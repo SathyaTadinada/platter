@@ -5,7 +5,7 @@
 
 import puppeteer from '@cloudflare/puppeteer'
 import { header, signParams } from './oauth'
-import { SyncError } from './sync'
+import { SyncError } from './shared'
 
 export const IDENTITY = 'https://api.discogs.com/oauth/identity'
 
@@ -18,6 +18,7 @@ export type Identity = { id: number; username: string }
 export type Browse = (url: string, headers: Record<string, string>) => Promise<{ status: number; body: string }>
 
 export class Busy extends Error {}
+export const notNow = () => new SyncError(503, "Can't check with Discogs right now")
 
 export function parseLogin(x: unknown): Login {
   const l = x as Login | null
@@ -43,19 +44,18 @@ export async function confirm(login: Login, browse: Browse, consumerKey: string,
   try {
     res = await browse(IDENTITY, { Authorization: await authorization(login, consumerKey, consumerSecret) })
   } catch (e) {
-    if (e instanceof Busy) throw new SyncError(503, "Can't check with Discogs right now")
-    throw e
+    throw e instanceof Busy ? notNow() : e
   }
   if (res.status === 401 || res.status === 403) throw new SyncError(401, 'Discogs turned down the login')
-  if (res.status === 429 || res.status >= 500) throw new SyncError(503, "Can't check with Discogs right now")
+  if (res.status === 429 || res.status >= 500) throw notNow()
   let who: Partial<Identity>
   try {
     who = JSON.parse(res.body)
   } catch {
-    throw new SyncError(503, "Can't check with Discogs right now")
+    throw notNow()
   }
   if (res.status !== 200 || !Number.isInteger(who.id) || typeof who.username !== 'string') {
-    throw new SyncError(503, "Can't check with Discogs right now")
+    throw notNow()
   }
   return { id: who.id!, username: who.username }
 }

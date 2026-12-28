@@ -1,7 +1,7 @@
 // What this browser calls itself in the account's device list, like "Safari on iPhone" or "iPhone app",
 // and what sort of thing it's running on, which picks the icon and survives a rename
 
-import type { DeviceKind } from '../../worker/sync'
+import type { DeviceKind } from '../../worker/devices'
 
 export type { DeviceKind }
 

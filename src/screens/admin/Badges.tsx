@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu } from '../../components/Menu'
 import { Sheet } from '../../components/Sheet'
 import { Button, IconButton, List, Notice } from '../../components/ui'
-import { statusOf, whyNot, type Badge, type Member } from '../../lib/cloud'
+import { statusOf, whyNot, type Badge, type Member } from '../../lib/cloudApi'
 import { plural } from '../../lib/format'
 
 const field = 'min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 dark:border-stone-700'

@@ -1,6 +1,6 @@
 import { db, getSetting, setSetting, type HousemateItem, type LibraryItem } from '../db/db'
 import type { CollectionField } from '../api/discogs/types'
-import type { CloudApi, HouseholdRow, HouseholdState, HouseholdStylus } from './cloud'
+import type { CloudApi, HouseholdRow, HouseholdState, HouseholdStylus } from './cloudApi'
 import type { FieldMatch } from './fields'
 import { andList } from './format'
 import { libraryItems } from './masters'

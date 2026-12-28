@@ -7,8 +7,9 @@
 // when its owner leaves.
 
 import { blockedEither, idOf, pictureOnly, tied } from './follow'
+import { newId } from './crypto'
 import { parseDetails } from './profile'
-import { MAX_PUSH, newId, SyncError, type DB } from './sync'
+import { count, MAX_PUSH, parseCursor, parseId, readJson, SyncError, type DB } from './shared'
 
 export const MAX_MEMBERS = 6
 const INVITED_FOR = 14 * 24 * 60 * 60_000 // then it's as if it was never sent
@@ -45,14 +46,6 @@ export type HouseholdRow = { key: string; value: string | null }
 const householdOf = async (db: DB, account: string) =>
   (await db.prepare('SELECT household FROM household_members WHERE account = ?1').bind(account).first<{ household: string }>())
     ?.household ?? null
-
-const readList = <T>(stored: string | undefined, parse: (x: unknown) => T[]): T[] => {
-  try {
-    return stored ? parse(JSON.parse(stored)) : []
-  } catch {
-    return []
-  }
-}
 
 const avatarOf = (about: string | null) => (JSON.parse(pictureOnly(about) ?? '{}') as { avatar?: string }).avatar ?? null
 
@@ -112,17 +105,14 @@ export async function state(db: DB, me: string, now = Date.now()): Promise<House
     sent: sent.results.map(({ username, since }) => ({ username, since })),
     invites: invites.results.map(({ id, username, since, about }) => ({ id, username, since, picture: avatarOf(about) })),
     sharing: {
-      details: readList(sharing?.details, parseDetails),
-      hiddenCrates: readList(sharing?.hidden_crates, parseCrates),
+      details: readJson(sharing?.details, parseDetails, []),
+      hiddenCrates: readJson(sharing?.hidden_crates, parseCrates, []),
     },
   }
 }
 
 // How many invitations are waiting, for the account page
-export async function invitesWaiting(db: DB, me: string): Promise<number> {
-  const r = await db.prepare('SELECT COUNT(*) AS n FROM household_invites WHERE account = ?1').bind(me).first<{ n: number }>()
-  return r?.n ?? 0
-}
+export const invitesWaiting = (db: DB, me: string) => count(db, 'SELECT COUNT(*) AS n FROM household_invites WHERE account = ?1', me)
 
 // What a housemate has changed since a seq, oldest first. Your own too, for a new device to find out
 // what the others have already sent.
@@ -132,8 +122,7 @@ export async function rows(
   username: unknown,
   after: unknown,
 ): Promise<{ rows: HouseholdRow[]; seq: number; more: boolean }> {
-  const from = Number(after ?? 0)
-  if (!Number.isInteger(from) || from < 0) throw new SyncError(400, 'Bad cursor')
+  const from = parseCursor(after)
   const them = await idOf(db, username)
   const theirs =
     them &&
@@ -179,6 +168,11 @@ async function tidy(db: DB, household: string) {
       .bind(household),
     db.prepare(`DELETE FROM household_members WHERE household = ?1 AND ${alone}`).bind(household),
   ])
+}
+
+async function dropInvite(db: DB, household: string, account: string) {
+  await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(household, account).run()
+  await tidy(db, household)
 }
 
 // Invitations nobody answered, everyone's, so records sent ahead go even if whoever sent them never comes back
@@ -234,24 +228,18 @@ export async function invite(db: DB, me: string, username: unknown, now = Date.n
 // Anyone in the household can take an invitation back
 export async function cancelInvite(db: DB, me: string, username: unknown) {
   const [household, them] = await Promise.all([householdOf(db, me), idOf(db, username)])
-  if (!household || !them) return
-  await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(household, them).run()
-  await tidy(db, household)
+  if (household && them) await dropInvite(db, household, them)
 }
 
-export async function respond(db: DB, me: string, id: unknown, accept: boolean, now = Date.now()) {
-  if (typeof id !== 'string' || !id || id.length > 100) throw new SyncError(400, 'Bad invitation')
+export async function respond(db: DB, me: string, invitation: unknown, accept: boolean, now = Date.now()) {
+  const id = parseId(invitation, 'invitation')
   await expire(db, now)
-  const invited = () => db.prepare('SELECT 1 AS x FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).first()
-  if (!(await invited())) throw new SyncError(404, 'No such invitation')
-  if (!accept) {
-    await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).run()
-    return tidy(db, id)
-  }
+  const invited = await db.prepare('SELECT 1 AS x FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).first()
+  if (!invited) throw new SyncError(404, 'No such invitation')
+  if (!accept) return dropInvite(db, id, me)
   // someone in it has been blocked since, so it's as good as taken back
   if (await blockedIn(db, id, me)) {
-    await db.prepare('DELETE FROM household_invites WHERE household = ?1 AND account = ?2').bind(id, me).run()
-    await tidy(db, id)
+    await dropInvite(db, id, me)
     throw new SyncError(404, 'No such invitation')
   }
   const current = await householdOf(db, me)
@@ -300,8 +288,7 @@ export async function leave(db: DB, me: string) {
     db.prepare('DELETE FROM household_members WHERE account = ?1').bind(me),
     db
       .prepare(
-        `UPDATE household_invites SET invited_by =
-           (${OWNER})
+        `UPDATE household_invites SET invited_by = (${OWNER})
          WHERE household = ?1 AND invited_by = ?2 AND EXISTS (SELECT 1 FROM household_members WHERE household = ?1)`,
       )
       .bind(household, me),
@@ -387,13 +374,13 @@ export function parseRows(x: unknown): HouseholdRow[] {
 }
 
 // Saves what changed, for whoever is in the household or invited to it, so it's there the moment they
-// join. They can't read it before that (see rows), and tidy deletes it if nobody does. A row that's the same as before isn't written again, so another device sending
-// what this one already has costs nothing.
+// join. They can't read it before that (see rows), and tidy deletes it if nobody does. A row that's the
+// same as before isn't written again, so another device sending what this one already has costs nothing.
 export async function publish(
   db: DB,
   me: string,
   input: HouseholdRow[],
-  about: { picture?: unknown } = {},
+  pictureUrl?: unknown,
   now = Date.now(),
 ): Promise<{ saved: number }> {
   const household = await householdOf(db, me)
@@ -407,8 +394,7 @@ export async function publish(
       .bind(household, me)
       .first())
   if (!others) throw new SyncError(409, 'Nobody to share with')
-  const picture =
-    typeof about.picture === 'string' && about.picture.startsWith('https://') && about.picture.length <= 500 ? about.picture : null
+  const picture = typeof pictureUrl === 'string' && pictureUrl.startsWith('https://') && pictureUrl.length <= 500 ? pictureUrl : null
   const n = input.length
   // everything gets the next number up, in one transaction, so nobody reads half a push. Another device
   // can leave just before it, and then nothing is saved.

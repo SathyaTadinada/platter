@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
-import type { DB, Stmt } from '../worker/sync'
+import { type DB, type Stmt } from '../worker/shared'
 
 // D1 on SQLite in memory, enough of it for the sync code, with the real migrations applied
 export function testDB(): DB {

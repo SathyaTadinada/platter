@@ -1,25 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
 import { setPassword, signIn } from './password'
-import {
-  deviceAccount,
-  forget,
-  leave,
-  newPairing,
-  parseRows,
-  pull,
-  push,
-  seal,
-  setOff,
-  sha256,
-  SyncError,
-  unseal,
-  usePairing,
-  type InRow,
-  type SyncEnv,
-} from './sync'
+import { discogsSignIn, forget } from './account'
+import { seal, unseal } from './crypto'
+import { deviceAccount, leave, newPairing, usePairing } from './devices'
+import { SyncError, type SyncEnv } from './shared'
+import { parseRows, pull, push, setOff, type InRow } from './sync'
 
 const key = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i)))
 const setup = () => {
@@ -46,31 +33,13 @@ async function account(db: ReturnType<typeof testDB>, name = 'tadinada', discogs
   return { device: device!, id: await deviceAccount(db, device!) }
 }
 
-// one made before the server could confirm Discogs logins: a name and a password
-async function oldAccount(db: ReturnType<typeof testDB>, name: string, pw: string) {
-  const id = `old-${name}-${pw.slice(0, 2)}`
-  await db
-    .prepare('INSERT INTO accounts (id, name, proof, created_at) VALUES (?1, ?2, ?3, 0)')
-    .bind(id, name, await sha256(pw))
-    .run()
-  return id
-}
-
 describe('getting in', () => {
   it('turns away a wrong password, and never makes an account from one', async () => {
     const { db, env } = setup()
     const { id } = await account(db, 'tadinada', 42)
     await setPassword(env, id, PW)
-    await expect(signIn(env, { discogsId: 42, name: 'tadinada' }, OTHER)).rejects.toMatchObject({ status: 401 })
-    await expect(signIn(env, { discogsId: 7, name: 'someone' }, PW)).rejects.toMatchObject({ status: 401 })
-  })
-
-  it("keeps letting the password into an account that hasn't met its Discogs user yet", async () => {
-    const { db, env } = setup()
-    const squatter = await oldAccount(db, 'tadinada', OTHER)
-    const mine = await oldAccount(db, 'tadinada', PW)
-    expect(await deviceAccount(db, (await signIn(env, { discogsId: 42, name: 'tadinada' }, PW)).device)).toBe(mine)
-    expect(await deviceAccount(db, (await signIn(env, { name: 'tadinada' }, OTHER)).device)).toBe(squatter)
+    await expect(signIn(env, { discogsId: 42 }, OTHER)).rejects.toMatchObject({ status: 401 })
+    await expect(signIn(env, { discogsId: 7 }, PW)).rejects.toMatchObject({ status: 401 })
   })
 
   it('lets any signed-in device change the password', async () => {
@@ -78,8 +47,8 @@ describe('getting in', () => {
     const { id } = await account(db, 'tadinada', 42)
     await setPassword(env, id, PW)
     await setPassword(env, id, OTHER)
-    await expect(signIn(env, { discogsId: 42, name: 'tadinada' }, PW)).rejects.toMatchObject({ status: 401 })
-    expect(await deviceAccount(db, (await signIn(env, { discogsId: 42, name: 'tadinada' }, OTHER)).device)).toBe(id)
+    await expect(signIn(env, { discogsId: 42 }, PW)).rejects.toMatchObject({ status: 401 })
+    expect(await deviceAccount(db, (await signIn(env, { discogsId: 42 }, OTHER)).device)).toBe(id)
   })
 
   it('forgets a device that leaves', async () => {
@@ -122,57 +91,57 @@ describe('push and pull', () => {
   it('gives a new device everything, then only what changed', async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    await push(db, env, id, [row('play', 'a', { at: 1 }, 10), row('setting', 'stylus', { lifespan: 1000 }, 10)])
-    const first = await pull(db, env, id, 0)
+    await push(env, id, [row('play', 'a', { at: 1 }, 10), row('setting', 'stylus', { lifespan: 1000 }, 10)])
+    const first = await pull(env, id, 0)
     expect(first.rows.map((r) => r.key)).toEqual(['a', 'stylus'])
-    await push(db, env, id, [row('play', 'b', { at: 2 }, 20)])
-    const next = await pull(db, env, id, first.seq)
+    await push(env, id, [row('play', 'b', { at: 2 }, 20)])
+    const next = await pull(env, id, first.seq)
     expect(next.rows.map((r) => r.key)).toEqual(['b'])
-    expect((await pull(db, env, id, next.seq)).rows).toEqual([])
+    expect((await pull(env, id, next.seq)).rows).toEqual([])
   })
 
   it('keeps the newest edit', async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    await push(db, env, id, [row('pref', 'platter.accent', 'blue', 20)])
-    expect((await push(db, env, id, [row('pref', 'platter.accent', 'rose', 10)])).seqs).toEqual([0])
-    expect((await pull(db, env, id, 0)).rows[0].value).toBe('"blue"')
-    await push(db, env, id, [row('pref', 'platter.accent', 'teal', 30)])
-    expect((await pull(db, env, id, 0)).rows[0].value).toBe('"teal"')
+    await push(env, id, [row('pref', 'platter.accent', 'blue', 20)])
+    expect((await push(env, id, [row('pref', 'platter.accent', 'rose', 10)])).seqs).toEqual([0])
+    expect((await pull(env, id, 0)).rows[0].value).toBe('"blue"')
+    await push(env, id, [row('pref', 'platter.accent', 'teal', 30)])
+    expect((await pull(env, id, 0)).rows[0].value).toBe('"teal"')
   })
 
   it('passes deletes on', async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    const { seq } = await push(db, env, id, [row('play', 'a', { at: 1 }, 10)])
-    await push(db, env, id, [row('play', 'a', null, 20)])
-    expect((await pull(db, env, id, seq)).rows).toMatchObject([{ key: 'a', deleted: true, value: null }])
+    const { seq } = await push(env, id, [row('play', 'a', { at: 1 }, 10)])
+    await push(env, id, [row('play', 'a', null, 20)])
+    expect((await pull(env, id, seq)).rows).toMatchObject([{ key: 'a', deleted: true, value: null }])
   })
 
   it('keeps accounts apart', async () => {
     const { db, env } = setup()
     const me = await account(db, 'me')
     const you = await account(db, 'you')
-    await push(db, env, me.id, [row('play', 'a', {}, 1)])
-    expect((await pull(db, env, you.id, 0)).rows).toEqual([])
+    await push(env, me.id, [row('play', 'a', {}, 1)])
+    expect((await pull(env, you.id, 0)).rows).toEqual([])
   })
 
   it('lets only one device claim a batch record', async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    const [created] = (await push(db, env, id, [row('batch', 'x', { status: 'ready' }, 1)])).seqs
-    const phone = await push(db, env, id, [row('batch', 'x', { status: 'adding', by: 'phone' }, 2, { ifSeq: created })])
-    const laptop = await push(db, env, id, [row('batch', 'x', { status: 'adding', by: 'laptop' }, 3, { ifSeq: created })])
+    const [created] = (await push(env, id, [row('batch', 'x', { status: 'ready' }, 1)])).seqs
+    const phone = await push(env, id, [row('batch', 'x', { status: 'adding', by: 'phone' }, 2, { ifSeq: created })])
+    const laptop = await push(env, id, [row('batch', 'x', { status: 'adding', by: 'laptop' }, 3, { ifSeq: created })])
     expect(phone.seqs[0]).toBeGreaterThan(0)
     expect(laptop.seqs).toEqual([0])
-    expect(JSON.parse((await pull(db, env, id, 0)).rows[0].value!).by).toBe('phone')
+    expect(JSON.parse((await pull(env, id, 0)).rows[0].value!).by).toBe('phone')
   })
 
   it("won't create a claimed record twice", async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    expect((await push(db, env, id, [row('batch', 'x', {}, 1, { ifSeq: 0 })])).seqs[0]).toBeGreaterThan(0)
-    expect((await push(db, env, id, [row('batch', 'x', {}, 2, { ifSeq: 0 })])).seqs).toEqual([0])
+    expect((await push(env, id, [row('batch', 'x', {}, 1, { ifSeq: 0 })])).seqs[0]).toBeGreaterThan(0)
+    expect((await push(env, id, [row('batch', 'x', {}, 2, { ifSeq: 0 })])).seqs).toEqual([0])
   })
 
   it('pages through a big pull', async () => {
@@ -180,15 +149,14 @@ describe('push and pull', () => {
     const { id } = await account(db)
     for (let i = 0; i < 6; i++)
       await push(
-        db,
         env,
         id,
         Array.from({ length: 200 }, (_, j) => row('year', `${i}-${j}`, { year: 1970 }, 1)),
       )
-    const page1 = await pull(db, env, id, 0)
+    const page1 = await pull(env, id, 0)
     expect(page1.rows).toHaveLength(1000)
     expect(page1.more).toBe(true)
-    const page2 = await pull(db, env, id, page1.seq)
+    const page2 = await pull(env, id, page1.seq)
     expect(page2.rows).toHaveLength(200)
     expect(page2.more).toBe(false)
   })
@@ -197,17 +165,17 @@ describe('push and pull', () => {
     const { db, env } = setup()
     const { id } = await account(db)
     const lb = { token: 'lb-secret', user: 'me', enabled: true }
-    await push(db, env, id, [row('setting', 'listenbrainz', lb, 1)])
+    await push(env, id, [row('setting', 'listenbrainz', lb, 1)])
     const stored = await db.prepare("SELECT value FROM rows WHERE kind = 'setting'").first<{ value: string }>()
     expect(stored!.value).not.toContain('lb-secret')
-    expect(JSON.parse((await pull(db, env, id, 0)).rows[0].value!)).toEqual(lb)
+    expect(JSON.parse((await pull(env, id, 0)).rows[0].value!)).toEqual(lb)
     expect(await unseal(env, await seal(env, 'x'))).toBe('x')
   })
 
   it('forgets everything for an account', async () => {
     const { db, env } = setup()
     const { id, device } = await account(db)
-    await push(db, env, id, [row('play', 'a', {}, 1)])
+    await push(env, id, [row('play', 'a', {}, 1)])
     await forget(db, id)
     await expect(deviceAccount(db, device)).rejects.toMatchObject({ status: 401 })
     expect(await db.prepare('SELECT count(*) AS n FROM rows').first<{ n: number }>()).toEqual({ n: 0 })
@@ -224,7 +192,7 @@ describe('what syncs', () => {
   it('deletes a switched-off category from the server and stops taking it', async () => {
     const { db, env } = setup()
     const { id } = await account(db)
-    await push(db, env, id, [
+    await push(env, id, [
       row('play', 'a', {}, 1),
       row('setting', 'listenbrainz', { token: 'x' }, 1),
       row('setting', 'stylus', {}, 1),
@@ -232,10 +200,10 @@ describe('what syncs', () => {
       row('batch', 'b', {}, 1),
     ])
     expect(await setOff(db, id, ['listenbrainz', 'batch', 'nonsense'])).toEqual(['listenbrainz', 'batch'])
-    const left = await pull(db, env, id, 0)
+    const left = await pull(env, id, 0)
     expect(left.rows.map((r) => `${r.kind}:${r.key}`).sort()).toEqual(['play:a', 'setting:stylus'])
     expect(left.off).toEqual(['listenbrainz', 'batch'])
-    const again = await push(db, env, id, [row('batch', 'c', {}, 2), row('play', 'd', {}, 2)])
+    const again = await push(env, id, [row('batch', 'c', {}, 2), row('play', 'd', {}, 2)])
     expect(again.seqs[0]).toBe(0)
     expect(again.seqs[1]).toBeGreaterThan(0)
   })
@@ -245,6 +213,6 @@ describe('what syncs', () => {
     const { id } = await account(db)
     await setOff(db, id, ['plays'])
     await setOff(db, id, [])
-    expect((await push(db, env, id, [row('play', 'a', {}, 1)])).seqs[0]).toBeGreaterThan(0)
+    expect((await push(env, id, [row('play', 'a', {}, 1)])).seqs[0]).toBeGreaterThan(0)
   })
 })

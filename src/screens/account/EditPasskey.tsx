@@ -4,7 +4,7 @@ import { fieldClass } from '../../components/PasswordField'
 import { Sheet } from '../../components/Sheet'
 import { Button } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
-import type { PasskeyInfo } from '../../lib/cloud'
+import type { PasskeyInfo } from '../../lib/cloudApi'
 import { passkeysHere } from '../../lib/passkeys'
 import { AloneSwitch } from './AloneSwitch'
 
