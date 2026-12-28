@@ -34,6 +34,13 @@ export function useModal(ref: RefObject<HTMLDialogElement | null>, focusSelf = t
       opener.current ??= document.activeElement
       dimStatusBar(d)
       d.showModal()
+      // now and then Chrome gives one inside <main> (a size container) no size, so it's open but can't be seen.
+      // Laying it out again does.
+      if (!d.offsetWidth) {
+        d.style.display = 'none'
+        void d.offsetWidth
+        d.style.display = ''
+      }
       // otherwise the browser focuses the first control, which opens selects on some phones
       if (focusSelf) d.focus()
     }
