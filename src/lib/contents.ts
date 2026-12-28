@@ -1,9 +1,9 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { isGone, type DiscogsClient } from '../api/discogs/client'
 import { savedRelease } from '../api/discogs/endpoints'
 import type { Credit as ApiCredit, Release, Track } from '../api/discogs/types'
 import { db } from '../db/db'
-import { cleanArtist, cleanLabel } from './format'
-import { fold, joinArtists, namesIn } from './library'
+import { cleanArtist, cleanLabel, joinArtists } from './format'
+import { fold, namesIn } from './library'
 import { isTrack } from './sides'
 
 // What's on each record in the collection: its songs, who made them, and the companies behind it, so
@@ -13,14 +13,14 @@ import { isTrack } from './sides'
 export type Credit = { role: string; name: string; as?: string } // as: another way the name is written
 // page: theirs on Discogs, as "artist/123". Only a record's own page has it, it isn't kept.
 export type Named = Credit & { page?: string }
-export type Song = { title: string; by?: string; credits: Credit[] }
+type Song = { title: string; by?: string; credits: Credit[] }
 export type Contents = { releaseId: number; songs: Song[]; credits: Credit[]; codes: string[]; at: number }
 
 const KEEP = 180 * 24 * 60 * 60 * 1000
 
 export const songsOf = (tracks: Track[] = []): Track[] => tracks.filter(isTrack).flatMap((t) => [t, ...(t.sub_tracks ?? [])])
 
-export function creditOf(c: ApiCredit): Credit {
+function creditOf(c: ApiCredit): Credit {
   const name = cleanArtist(c.name)
   const as = c.anv && cleanArtist(c.anv)
   return { role: c.role, name, ...(as && as !== name && { as }) }
@@ -79,7 +79,7 @@ export async function fetchContents(client: DiscogsClient, id: number) {
     await rememberContents(await client.get<Release>(`/releases/${id}`))
   } catch (e) {
     // a release that's gone has nothing to search; anything else is worth stopping for
-    if (!(e instanceof DiscogsError && e.status === 404)) throw e
+    if (!isGone(e)) throw e
     await db.contents.put({ releaseId: id, songs: [], credits: [], codes: [], at: Date.now() })
   }
 }

@@ -3,7 +3,7 @@ import demo from '../../tests/fixtures/collection-demo.json'
 import type { CollectionPage } from '../api/discogs/types'
 import { db } from '../db/db'
 import { applyCoverChoices, chooseCover, resetCover } from './covers'
-import { toLibraryItem } from './library'
+import { toLibraryItem } from './items'
 
 const item = toLibraryItem((demo as unknown as CollectionPage).releases[0])
 

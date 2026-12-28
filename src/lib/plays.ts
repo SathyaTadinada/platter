@@ -1,7 +1,7 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { isGone, type DiscogsClient } from '../api/discogs/client'
 import { getRelease } from '../api/discogs/endpoints'
 import { INVALID_SESSION, LastfmError, scrobble as scrobbleLastfm } from '../api/lastfm'
-import { listensFor, submitListens } from '../api/listenbrainz'
+import { listensFor, submitListens, type Listen } from '../api/listenbrainz'
 import { newUid } from '../db/capture'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
@@ -39,29 +39,6 @@ export type PlayFields = { count?: number; last?: number } // field ids
 export const playFields = (matches: FieldMatch[] | null): PlayFields | null =>
   matches ? { count: fieldFor(matches, 'playCount')?.id, last: fieldFor(matches, 'lastPlayed')?.id } : null
 
-// Which Discogs fields hold play counts, once they're known (Shell sets them)
-let known: PlayFields | null = null
-const waiting: ((ids: PlayFields) => void)[] = []
-export const setPlayFields = (ids: PlayFields | null) => {
-  known = ids
-  if (ids) waiting.splice(0).forEach((w) => w(ids))
-}
-export const knownPlayFields = () => known
-// Waits a little for them, or gives up with null
-export const awaitPlayFields = (ms: number): Promise<PlayFields | null> =>
-  known
-    ? Promise.resolve(known)
-    : new Promise((resolve) => {
-        const done = (ids: PlayFields | null) => {
-          clearTimeout(timer)
-          const i = waiting.indexOf(done)
-          if (i >= 0) waiting.splice(i, 1)
-          resolve(ids)
-        }
-        const timer = setTimeout(() => done(null), ms)
-        waiting.push(done)
-      })
-
 // A value that may not be known yet; get() waits for it. Logging a play waits for the field
 // ids this way, so a play logged right away still reaches Discogs.
 export function latch<T>() {
@@ -75,9 +52,18 @@ export function latch<T>() {
     clear() {
       value = null
     },
+    now: () => value?.v ?? null,
     get: (): Promise<T> => (value ? Promise.resolve(value.v) : new Promise((r) => waiting.push(r))),
   }
 }
+
+// Which Discogs fields hold play counts, once they're known (Shell sets them)
+const known = latch<PlayFields>()
+export const setPlayFields = (ids: PlayFields | null) => (ids ? known.set(ids) : known.clear())
+export const knownPlayFields = known.now
+// Waits a little for them, or gives up with null
+export const awaitPlayFields = (ms: number): Promise<PlayFields | null> =>
+  Promise.race([known.get(), new Promise<null>((r) => setTimeout(() => r(null), ms))])
 
 // New Play Count and Last Played values after one more play
 export function nextPlayValues(item: Pick<LibraryItem, 'fields'>, ids: PlayFields, now: number): Record<number, string> {
@@ -292,45 +278,32 @@ export const flushScrobbles = (client: DiscogsClient, now?: number) => {
 
 async function flush(client: DiscogsClient, now = Date.now()) {
   const [lb, fm] = await Promise.all([getSetting<ListenBrainzSettings>(LISTENBRAINZ_KEY), getSetting<LastfmSettings>(LASTFM_SETTING)])
-  let toLb = sendsTo(lb)
-  let toFm = sendsTo(fm)
+  const services = [
+    { mark: 'scrobble' as const, on: sendsTo(lb), send: (listens: Listen[]) => submitListens(lb!.token, listens) },
+    { mark: 'lastfm' as const, on: sendsTo(fm), send: (listens: Listen[]) => scrobbleLastfm(fm!.session, listens) },
+  ]
+  const waitingFor = (p: Play) => services.filter((s) => s.on && p[s.mark] === 'pending')
   // with cloud sync, plays from other devices are theirs to send
-  const pending = (await db.plays.toArray()).filter(
-    (p) =>
-      ((toLb && p.scrobble === 'pending') || (toFm && p.lastfm === 'pending')) &&
-      now - p.at >= SETTLE &&
-      (!p.device || p.device === deviceId()),
-  )
-  for (const p of pending) {
-    if (!toLb && !toFm) break
+  const mine = (await db.plays.toArray()).filter((p) => now - p.at >= SETTLE && (!p.device || p.device === deviceId()))
+  for (const p of mine) {
+    if (!waitingFor(p).length) continue
     let release
     try {
       release = await getRelease(client, p.releaseId)
     } catch (e) {
-      if (!(e instanceof DiscogsError && e.status === 404)) throw e
-      // gone from Discogs, so there's no tracklist to send now or later
-      await db.plays.update(p.id!, {
-        scrobble: p.scrobble === 'pending' ? undefined : p.scrobble,
-        lastfm: p.lastfm === 'pending' ? undefined : p.lastfm,
-      })
+      if (!isGone(e)) throw e
+      // there's no tracklist to send, now or later
+      await db.plays.update(p.id!, Object.fromEntries(services.filter((s) => p[s.mark] === 'pending').map((s) => [s.mark, undefined])))
       continue
     }
     rememberLength(release)
     const listens = listensFor(release, p.at, p.sides)
-    if (toLb && p.scrobble === 'pending') {
+    for (const service of waitingFor(p)) {
       try {
-        await submitListens(lb!.token, listens)
-        await db.plays.update(p.id!, { scrobble: 'done' })
-      } catch {
-        toLb = false
-      }
-    }
-    if (toFm && p.lastfm === 'pending') {
-      try {
-        await scrobbleLastfm(fm!.session, listens)
-        await db.plays.update(p.id!, { lastfm: 'done' })
+        await service.send(listens)
+        await db.plays.update(p.id!, { [service.mark]: 'done' })
       } catch (e) {
-        toFm = false
+        service.on = false
         if (e instanceof LastfmError && e.code === INVALID_SESSION) await setSetting(LASTFM_SETTING, { ...fm!, expired: true })
       }
     }

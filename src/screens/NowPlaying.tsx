@@ -25,7 +25,7 @@ import { toCard, type ReleaseCard } from '../lib/format'
 import { currentKey } from '../lib/nav'
 import type { Play } from '../lib/plays'
 import { housemateCopies, recordHref } from '../lib/household'
-import { itemFromRelease } from '../lib/library'
+import { itemFromRelease } from '../lib/items'
 import { lookupBarcode } from '../lib/lookup'
 
 const where = (c: ReleaseCard) => [c.country, c.year].filter(Boolean).join(' · ')

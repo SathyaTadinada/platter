@@ -19,7 +19,7 @@ const EXTRAS_FOR = 60 * 60_000
 // A change to a collection goes up SOON after. Album years and record lengths fill in by themselves, a
 // few a minute for hours on a big collection, so they go up at most LATER.
 export const SOON = 3000
-export const LATER = 60_000
+const LATER = 60_000
 
 // what p gives, or undefined if it fails or takes longer than ms
 const within = <T>(ms: number, p: Promise<T>) => Promise.race([p.catch(() => undefined), new Promise<undefined>((r) => setTimeout(r, ms))])

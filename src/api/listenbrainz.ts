@@ -1,6 +1,6 @@
 import { OfflineError } from './discogs/client'
 import type { Release } from './discogs/types'
-import { joinArtists } from '../lib/library'
+import { joinArtists } from '../lib/format'
 import { sideOf } from '../lib/sides'
 
 const API = 'https://api.listenbrainz.org/1'

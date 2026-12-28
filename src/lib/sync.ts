@@ -2,7 +2,7 @@ import type { DiscogsClient } from '../api/discogs/client'
 import { getCollectionPage, getNewest, getOwnedInstances, getWantsPage } from '../api/discogs/endpoints'
 import { db, getSetting, setSetting, type LibraryItem, type WantItem } from '../db/db'
 import { applyCoverChoices } from './covers'
-import { toLibraryItem, wantFromApi } from './library'
+import { toLibraryItem, wantFromApi } from './items'
 import { awaitPlayFields, noticedPlays } from './plays'
 import { copiesWithUnsent, wantsWithUnsent } from './unsent'
 
@@ -26,7 +26,7 @@ async function allPages<T>(fetchPage: (page: number) => Promise<{ items: T[]; pa
 
 // Changes made here while the pages were loading, which what came back may not have yet: they win over it,
 // and the rest is as Discogs has it. was: what was here before asking.
-export function keepChanges<T extends object>(was: T[], now: T[], fetched: T[], idOf: (item: T) => number): T[] {
+function keepChanges<T extends object>(was: T[], now: T[], fetched: T[], idOf: (item: T) => number): T[] {
   const [before, here] = [was, now].map((list) => new Map(list.map((i) => [idOf(i), i])))
   const out = new Map<number, T>()
   for (const item of fetched) {

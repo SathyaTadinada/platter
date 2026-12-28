@@ -3,7 +3,8 @@
 import data from './catalog.json'
 import type { MarketplaceStats, Release, SearchParams, SearchResult } from '../api/discogs/types'
 import { songsOf } from '../lib/contents'
-import { fold, joinArtists } from '../lib/library'
+import { joinArtists } from '../lib/format'
+import { fold } from '../lib/library'
 
 type Catalog = {
   releases: Record<string, Release>

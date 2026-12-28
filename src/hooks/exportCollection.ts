@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { toast } from '../components/Toaster'
 import type { LibraryItem } from '../db/db'
 import { download, today } from '../lib/download'
-import { toCsv } from '../lib/library'
+import { toCsv } from '../lib/csv'
 import { useSignedIn } from './session'
 import { loadCollectionMeta } from './useCollectionMeta'
 

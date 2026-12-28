@@ -1,4 +1,5 @@
 import type { CollectionField, Folder } from '../api/discogs/types'
+import type { LibraryItem } from '../db/db'
 import { cleanLabel } from './format'
 
 // RFC 4180 CSV: quoted fields, doubled quotes, newlines inside quotes, CRLF.
@@ -166,4 +167,56 @@ export function planImport(parsed: ParsedImport, fields: CollectionField[], fold
 // Dropdown fields only accept their own options
 export function fieldValueFits(field: CollectionField, value: string): boolean {
   return field.type !== 'dropdown' || field.options.includes(value)
+}
+
+// ---- writing ----
+
+const cellText = (v: string | number) => {
+  const s = String(v)
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+// Same columns as the Discogs collection export, so the file opens the same way
+export function toCsv(items: LibraryItem[], folders: Folder[], fields: CollectionField[]): string {
+  const folderName = new Map(folders.map((f) => [f.id, f.name]))
+  // a housemate's records say whose they are, and importing the file leaves them out
+  const theirs = items.some((i) => i.owner)
+  const head = [
+    'Catalog#',
+    'Artist',
+    'Title',
+    'Label',
+    'Format',
+    'Rating',
+    'Released',
+    'release_id',
+    'CollectionFolder',
+    'Date Added',
+    ...fields.map((f) => `Collection ${f.name}`),
+    // Platter's own columns go after Discogs' (only Platter imports collection files anyway).
+    // The importer finds columns by name, so new ones can be added on the end; just don't start
+    // one with "Collection ", which marks a custom field.
+    'master_id',
+    'Original Year',
+    'Original Date',
+    ...(theirs ? ['Owner'] : []),
+  ]
+  const rows = items.map((i) => [
+    i.catno ?? '',
+    i.artist,
+    i.title,
+    i.label ?? '',
+    i.format,
+    i.rating || '',
+    i.year || '',
+    i.releaseId,
+    (!i.owner && folderName.get(i.folderId)) || '',
+    i.dateAdded.replace('T', ' ').slice(0, 19),
+    ...fields.map((f) => i.fields[f.id] ?? ''),
+    i.masterId || '',
+    i.originalYear || '',
+    i.originalDate ?? '',
+    ...(theirs ? [i.owner ?? ''] : []),
+  ])
+  return [head, ...rows].map((r) => r.map(cellText).join(',')).join('\n') + '\n'
 }

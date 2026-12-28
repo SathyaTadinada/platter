@@ -1,4 +1,4 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { isGone, type DiscogsClient } from '../api/discogs/client'
 import { getMaster, getRelease } from '../api/discogs/endpoints'
 import { CATALOG_MAX_AGE } from '../db/cache'
 import { db, type LibraryItem, type MasterYear } from '../db/db'
@@ -39,7 +39,7 @@ export async function fetchMasterYear(client: DiscogsClient, masterId: number, n
     main = m.main_release || 0
   } catch (e) {
     // a master that's gone just has no year; anything else is worth stopping for
-    if (!(e instanceof DiscogsError && e.status === 404)) throw e
+    if (!isGone(e)) throw e
   }
   const same = before?.main === main && before.year === year
   let date = same ? before.date : undefined
@@ -49,7 +49,7 @@ export async function fetchMasterYear(client: DiscogsClient, masterId: number, n
     try {
       date = originalDate((await getRelease(client, main)).released, year)
     } catch (e) {
-      if (!(e instanceof DiscogsError && e.status === 404)) throw e
+      if (!isGone(e)) throw e
     }
   }
   await db.masters.put({ masterId, year, main, ...(date && { date }), at: now() })

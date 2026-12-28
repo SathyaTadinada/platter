@@ -3,13 +3,14 @@ import demo from '../../tests/fixtures/collection-demo.json'
 import fieldsFixture from '../../tests/fixtures/fields.json'
 import search from '../../tests/fixtures/search-barcode.json'
 import type { CollectionField, CollectionPage, SearchResponse } from '../api/discogs/types'
+import { toCsv } from './csv'
+import { joinArtists } from './format'
+import { itemFromSearch, toLibraryItem, wantFromApi } from './items'
 import {
   activeFilterCount,
   facets,
   filterItems,
   groupItems,
-  itemFromSearch,
-  joinArtists,
   matcher,
   parseQuery,
   saveSort,
@@ -20,10 +21,7 @@ import {
   sortParam,
   type SortContext,
   sortName,
-  toCsv,
-  toLibraryItem,
   type LibraryQuery,
-  wantFromApi,
 } from './library'
 
 const items = (demo as unknown as CollectionPage).releases.map(toLibraryItem)

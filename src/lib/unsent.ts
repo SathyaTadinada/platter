@@ -1,4 +1,4 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { DiscogsError, isGone, type DiscogsClient } from '../api/discogs/client'
 import { addWant, editInstance, getOwnedInstances, rateInstance, removeWant, setFieldValue } from '../api/discogs/endpoints'
 import { newUid } from '../db/capture'
 import { db, type LibraryItem, type Unsent, type UnsentCopy, type WantItem } from '../db/db'
@@ -11,7 +11,7 @@ import { oneTabAtATime } from './lock'
 export type CopyEdit = { rating?: number; folderId?: number; fields?: Record<number, string> }
 
 const wantKey = (releaseId: number) => `want:${releaseId}`
-export const copyKey = (instanceId: number, what: 'rating' | 'folder' | number) => `copy:${instanceId}:${what}`
+const copyKey = (instanceId: number, what: 'rating' | 'folder' | number) => `copy:${instanceId}:${what}`
 
 // Tries 0 means Discogs can't have seen it yet, so going back to what's there leaves nothing to send
 const nothingToSend = (was: Unsent | undefined, value: unknown, before: unknown) => !was?.tries && value === before
@@ -200,7 +200,7 @@ const take = (skip: Set<string>) =>
 async function sendWant({ client, username }: Sender, change: Extract<Unsent, { kind: 'want' }>) {
   if (change.value) return addWant(client, username, change.releaseId)
   return removeWant(client, username, change.releaseId).catch((e) => {
-    if (!(e instanceof DiscogsError && e.status === 404)) throw e // it's off the list already
+    if (!isGone(e)) throw e // it's off the list already
   })
 }
 
@@ -226,7 +226,7 @@ async function sendCopy({ client, username, still }: Sender, change: UnsentCopy)
   try {
     await send(target.folderId)
   } catch (e) {
-    if (!(e instanceof DiscogsError && e.status === 404)) throw e
+    if (!isGone(e)) throw e
     // moved to another crate somewhere else, or gone
     const folderId = (await live())?.folder_id
     if (folderId === undefined) throw new DiscogsError(404, 'It isn’t in your collection anymore.')

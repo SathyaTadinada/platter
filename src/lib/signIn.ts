@@ -1,6 +1,6 @@
 import { DiscogsClient, DiscogsError } from '../api/discogs/client'
 import { getIdentity } from '../api/discogs/endpoints'
-import { loadSession, oauthAuth, saveSession, tokenAuth, wipeLocalData } from '../auth/auth'
+import { authFromSession, loadSession, saveSession, wipeLocalData } from '../auth/auth'
 import { db, type Session } from '../db/db'
 import type { KeptLogin } from '../../worker/keptLogin'
 import { enter, proofFor } from './cloud'
@@ -8,10 +8,14 @@ import { cloudApi, cloudEntry } from './cloudApi'
 import { holdKey, openLogin, passkeyKey, passwordKey } from './keptLogin'
 import { askPasskey } from './passkeys'
 
-const pending = { username: '', id: 0 }
+// Asks Discogs whose sign-in this is, which also checks it. A token has no secret.
+async function identify(token: string, secret?: string): Promise<Omit<Session, 'id'>> {
+  const login = secret === undefined ? { kind: 'token' as const, token } : { kind: 'oauth' as const, token, secret }
+  const me = await getIdentity(new DiscogsClient(authFromSession({ ...login, id: 'current', username: '', userId: 0 })))
+  return { ...login, username: me.username, userId: me.id }
+}
 
-// Both paths check the credentials with /oauth/identity before saving anything. Signing in
-// again after Discogs stopped accepting the old sign-in keeps what's on the device, unless
+// Signing in again after Discogs stopped accepting the old sign-in keeps what's on the device, unless
 // it's a different account.
 async function save(s: Omit<Session, 'id'>): Promise<Session> {
   const before = await loadSession()
@@ -19,19 +23,12 @@ async function save(s: Omit<Session, 'id'>): Promise<Session> {
   return saveSession(s)
 }
 
-export async function signInWithToken(token: string): Promise<Session> {
-  const me = await getIdentity(new DiscogsClient(tokenAuth(token, pending)))
-  return save({ kind: 'token', token, username: me.username, userId: me.id })
-}
+export const signInWithToken = async (token: string) => save(await identify(token))
+export const signInWithOAuth = async (token: string, secret: string) => save(await identify(token, secret))
 
 // What to say when a token doesn't get in
 export const tokenProblem = (e: unknown) =>
   e instanceof DiscogsError && e.status === 401 ? 'Discogs didn’t accept that token. Make sure you copied all of it.' : (e as Error).message
-
-export async function signInWithOAuth(token: string, secret: string): Promise<Session> {
-  const me = await getIdentity(new DiscogsClient(oauthAuth(token, secret, pending)))
-  return save({ kind: 'oauth', token, secret, username: me.username, userId: me.id })
-}
 
 // With a Platter password or passkey and nothing else. The account keeps its Discogs sign-in, locked so only that
 // opens it, and this device ends up in both.
@@ -44,17 +41,10 @@ async function enterAlone(
     const { login, key } = await openLogin(await way, kept).catch((e) => {
       throw new Error('Your saved Discogs sign-in couldn’t be opened. Log in with Discogs.', { cause: e })
     })
-    const { token, tokenSecret } = login
-    const me = await getIdentity(
-      new DiscogsClient(tokenSecret === undefined ? tokenAuth(token, pending) : oauthAuth(token, tokenSecret, pending)),
-    )
-    if (me.id !== discogsId) throw new Error('That sign-in is for another Discogs account.')
-    const session = await save({
-      ...(tokenSecret === undefined ? { kind: 'token', token } : { kind: 'oauth', token, secret: tokenSecret }),
-      username: me.username,
-      userId: me.id,
-    })
-    await enter(me.username, device)
+    const mine = await identify(login.token, login.tokenSecret)
+    if (mine.userId !== discogsId) throw new Error('That sign-in is for another Discogs account.')
+    const session = await save(mine)
+    await enter(session.username, device)
     await holdKey(kept.id, key, login, passkey)
     return session
   } catch (e) {

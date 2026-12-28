@@ -218,17 +218,22 @@ export function replaceAddress(url: string) {
   save()
 }
 
+// The showing page's place in its tab
+function place() {
+  const s = state()
+  const section = s[SECTION] ?? here?.section ?? 'collection'
+  const stack = stacks[section]
+  return { section, stack, i: stack.findIndex((e) => e.key === s[KEY]), index: s[INDEX] ?? 0 }
+}
+
 // Where Back goes: the page before this one in its tab, or the page in another tab it was opened
 // from. Through the browser's own history when that's the page right behind (so it comes back
 // exactly as it was), otherwise straight there. With neither, the given page or the tab's first.
 export function backTarget(fallback?: string): { history: true } | { to: string; state: NavState } {
-  const s = state()
-  const section = s[SECTION] ?? here?.section ?? 'collection'
-  const stack = stacks[section]
-  const i = stack.findIndex((e) => e.key === s[KEY])
+  const { section, stack, i, index } = place()
   const prev = i > 0 ? stack[i - 1] : i === 0 ? stack[0].from : undefined
   if (prev) {
-    if (prev.index === (s[INDEX] ?? 0) - 1) return { history: true }
+    if (prev.index === index - 1) return { history: true }
     const tab = i === 0 ? stack[0].from!.section : section
     return { to: prev.url, state: { [SECTION]: tab, [RESUME]: prev.key } }
   }
@@ -237,10 +242,7 @@ export function backTarget(fallback?: string): { history: true } | { to: string;
 
 // What Back leads to, by name. Undefined when that isn't known (a page whose title hasn't come yet).
 export function backLabel(fallback?: string): string | undefined {
-  const s = state()
-  const section = s[SECTION] ?? here?.section ?? 'collection'
-  const stack = stacks[section]
-  const i = stack.findIndex((e) => e.key === s[KEY])
+  const { section, stack, i } = place()
   if (i < 0) return undefined // not tracked yet; trackLocation tells subscribers when it is
   if (i > 0) return stack[i - 1].title
   if (stack[0].from) return stack[0].from.title

@@ -7,24 +7,14 @@ import { deviceId } from './device'
 import { rememberBarcode } from './barcodes'
 import { fieldValueFits, type ImportPlan, type ImportRow } from './csv'
 import { sentences, toCard } from './format'
-import { itemFromSearch } from './library'
+import { itemFromSearch } from './items'
 import type { FieldMatch } from './fields'
 import type { LookupResult } from './lookup'
 import { mergeMetadata, planFieldWrites, type Metadata } from './metadata'
 
 function summaryFromSearch(r: SearchResult): ReleaseSummary {
-  const c = toCard(r)
-  return {
-    id: c.id,
-    masterId: c.masterId,
-    title: c.title,
-    artist: c.artist,
-    thumb: c.thumb,
-    label: c.label,
-    catno: c.catno,
-    year: c.year,
-    format: c.format,
-  }
+  const { id, masterId, title, artist, thumb, label, catno, year, format } = toCard(r)
+  return { id, masterId, title, artist, thumb, label, catno, year, format }
 }
 
 // ---- adding to the queue ----
@@ -304,12 +294,62 @@ export type AddOpts = RunOpts & {
   claim?: (item: QueueItem, startedAt: number) => Promise<boolean>
 }
 
+const leavesWantlist = (item: QueueItem, opts: Pick<AddOpts, 'removeFromWantlist' | 'wants'>) =>
+  !item.fill && opts.removeFromWantlist && opts.wants.has(item.release?.id ?? 0)
+
 // What adding a record costs in Discogs requests: the add itself, one per field (Discogs sets them
 // one at a time), the rating, and taking it off the wantlist. Most of a batch's time goes on these,
 // at the rate Discogs allows.
-export function requestsFor(item: QueueItem, opts: Pick<AddOpts, 'removeFromWantlist' | 'wants'>): number {
-  const wanted = !item.fill && opts.removeFromWantlist && item.release && opts.wants.has(item.release.id)
-  return (item.instanceId ? 0 : 1) + Object.keys(item.fields ?? {}).length + (item.rating ? 1 : 0) + (wanted ? 1 : 0)
+export const requestsFor = (item: QueueItem, opts: Pick<AddOpts, 'removeFromWantlist' | 'wants'>) =>
+  (item.instanceId ? 0 : 1) + Object.keys(item.fields ?? {}).length + (item.rating ? 1 : 0) + (leavesWantlist(item, opts) ? 1 : 0)
+
+// The copy an add that got interrupted made, if it got that far
+async function madeBefore(item: QueueItem, deps: AddDeps): Promise<number | undefined> {
+  if (!item.addStartedAt) return
+  const owned = await deps.ownedInstances(item.release!.id)
+  // copies other rows of the batch added aren't this one's
+  const taken = new Set((await db.queue.toArray()).map((q) => q.instanceId))
+  const since = item.addStartedAt - 60_000
+  return owned.find((o) => !taken.has(o.instance_id) && new Date(o.date_added).getTime() >= since)?.instance_id
+}
+
+// Adds one record to Discogs and to the collection here, or fills in the copy it's for. False when they
+// signed out partway, so nothing more is saved here.
+async function addOne(item: QueueItem, folderId: number, deps: AddDeps, opts: AddOpts): Promise<boolean> {
+  const releaseId = item.release!.id
+  const instanceId = item.instanceId ?? (await madeBefore(item, deps)) ?? (await deps.addToFolder(folderId, releaseId))
+  if (opts.shouldStop?.()) return false
+  await db.queue.update(item.id!, { instanceId })
+  const target = { folderId, releaseId, instanceId }
+
+  // the rest is best effort: the record is in the collection either way
+  const problems = item.dropped?.length ? [item.dropped.join(', ')] : []
+  const worked = (change: Promise<unknown>) =>
+    change.then(
+      () => true,
+      (e: Error) => {
+        problems.push(e.message)
+        return false
+      },
+    )
+  const saved: Record<number, string> = {}
+  for (const [id, value] of Object.entries(item.fields ?? {})) {
+    if (await worked(deps.setField(target, Number(id), value))) saved[Number(id)] = value
+  }
+  const rated = Boolean(item.rating) && (await worked(deps.setRating(target, item.rating!)))
+  if (leavesWantlist(item, opts) && (await worked(deps.removeWant(releaseId)))) await db.wants.delete(releaseId)
+
+  if (item.raw) await db.collection.put({ ...itemFromSearch(item.raw, instanceId, folderId), fields: saved })
+  const copy = item.fill && (await db.collection.get(instanceId))
+  if (copy) await db.collection.update(instanceId, { fields: { ...copy.fields, ...saved }, ...(rated && { rating: item.rating }) })
+  if (item.barcode) await rememberBarcode(item.barcode, [releaseId])
+  await db.queue.update(item.id!, {
+    status: 'added',
+    warning: problems.length
+      ? `${item.fill ? 'Some' : 'Added, but some'} details didn’t save: ${sentences(problems.slice(0, 1))}`
+      : undefined,
+  })
+  return true
 }
 
 // missing: releases added without a search result to build their collection entries from (CSV rows, and
@@ -321,23 +361,19 @@ export async function addReady(
   const items = await byAge('ready')
   const costs = items.map((i) => requestsFor(i, opts))
   let left = costs.reduce((a, b) => a + b, 0)
-  let added = 0
-  let failed = 0
-  const missing: number[] = []
+  const run = { added: 0, failed: 0, missing: [] as number[] }
   for (const [i, { id }] of items.entries()) {
-    if (opts.shouldStop?.()) return { end: 'stopped', added, failed, missing }
+    if (opts.shouldStop?.()) return { end: 'stopped', ...run }
     opts.onProgress?.(i, items.length, left)
     left -= costs[i]
     // as it is now: it may have been changed or taken off the batch since the run started
     const item = await db.queue.get(id!)
     if (item?.status !== 'ready') continue
-    const release = item.release!
-    const folderId = item.folderId ?? opts.folderId
     const startedAt = item.addStartedAt ?? Date.now()
     try {
       if (opts.claim && !(await opts.claim(item, startedAt))) continue
     } catch (e) {
-      return { end: 'offline', added, failed, missing, reason: (e as Error).message }
+      return { end: 'offline', ...run, reason: (e as Error).message }
     }
     // checked and marked in one go, so another tab can't start on it too
     const mine = await db.queue
@@ -346,73 +382,23 @@ export async function addReady(
       .modify({ status: 'adding', addStartedAt: startedAt, addingBy: opts.claim ? deviceId() : undefined })
     if (!mine) continue
     try {
-      let instanceId = item.instanceId
-      if (!instanceId && item.addStartedAt) {
-        // interrupted last time: it may already be in the collection
-        const owned = await deps.ownedInstances(release.id)
-        // copies other rows of the batch added aren't this one's
-        const taken = new Set((await db.queue.toArray()).map((q) => q.instanceId))
-        instanceId = owned.find(
-          (o) => !taken.has(o.instance_id) && new Date(o.date_added).getTime() >= item.addStartedAt! - 60_000,
-        )?.instance_id
-      }
-      if (!instanceId) instanceId = await deps.addToFolder(folderId, release.id)
-      // signed out meanwhile, so nothing more is saved here
-      if (opts.shouldStop?.()) return { end: 'stopped', added, failed, missing }
-      await db.queue.update(item.id!, { instanceId })
-      const target = { folderId, releaseId: release.id, instanceId }
-
-      // extras are best effort: the record is in the collection either way
-      const problems = item.dropped?.length ? [item.dropped.join(', ')] : []
-      const saved: Record<number, string> = {}
-      for (const [fieldId, value] of Object.entries(item.fields ?? {})) {
-        await deps.setField(target, Number(fieldId), value).then(
-          () => (saved[Number(fieldId)] = value),
-          (e: Error) => problems.push(e.message),
-        )
-      }
-      let rated = false
-      if (item.rating)
-        await deps.setRating(target, item.rating).then(
-          () => (rated = true),
-          (e: Error) => problems.push(e.message),
-        )
-      if (!item.fill && opts.removeFromWantlist && opts.wants.has(release.id)) {
-        await deps.removeWant(release.id).then(
-          () => db.wants.delete(release.id),
-          (e: Error) => problems.push(e.message),
-        )
-      }
-
-      if (item.raw) await db.collection.put({ ...itemFromSearch(item.raw, instanceId, folderId), fields: saved })
-      else if (!item.fill && !missing.includes(release.id)) missing.push(release.id)
-      if (item.fill) {
-        const copy = await db.collection.get(instanceId)
-        if (copy) {
-          await db.collection.update(instanceId, { fields: { ...copy.fields, ...saved }, ...(rated ? { rating: item.rating } : {}) })
-        }
-      }
-      if (item.barcode) await rememberBarcode(item.barcode, [release.id])
-      await db.queue.update(item.id!, {
-        status: 'added',
-        warning: problems.length
-          ? `${item.fill ? 'Some' : 'Added, but some'} details didn’t save: ${sentences(problems.slice(0, 1))}`
-          : undefined,
-      })
-      added++
+      if (!(await addOne(item, item.folderId ?? opts.folderId, deps, opts))) return { end: 'stopped', ...run }
+      run.added++
+      const releaseId = item.release!.id
+      if (!item.raw && !item.fill && !run.missing.includes(releaseId)) run.missing.push(releaseId)
     } catch (e) {
       if (e instanceof OfflineError) {
         await db.queue.update(item.id!, { status: 'ready' })
-        return { end: 'offline', added, failed, missing, reason: e.message }
+        return { end: 'offline', ...run, reason: e.message }
       }
       // turned down, so there's no copy to look for on a retry
       const refused = e instanceof DiscogsError && e.status < 500
       await db.queue.update(item.id!, { status: 'failed', error: (e as Error).message, ...(refused && { addStartedAt: undefined }) })
-      failed++
+      run.failed++
     }
   }
   opts.onProgress?.(items.length, items.length, 0)
-  return { end: 'done', added, failed, missing }
+  return { end: 'done', ...run }
 }
 
 // Records an add run cut short put in the collection without an entry here (see missing), to fetch once

@@ -12,6 +12,9 @@ export class DiscogsError extends Error {
   }
 }
 
+// What was asked for isn't on Discogs (anymore)
+export const isGone = (e: unknown) => e instanceof DiscogsError && e.status === 404
+
 // Also what a run of 429s looks like (see send), so it only blames the connection when the
 // device says it's offline
 export class OfflineError extends Error {
@@ -239,9 +242,7 @@ export class DiscogsClient {
           if (e instanceof AuthError) throw e
           // no answer from Platter's server, which signs OAuth requests
           if (navigator.onLine === false || attempt >= RETRY_DELAYS.length - 1) throw new OfflineError(undefined, 'Platter’s server')
-          const wait = RETRY_DELAYS[attempt]
-          this.setWait(me, wait)
-          await this.sleep(wait)
+          await this.pause(me, attempt)
           continue
         }
         const { Authorization: authorization, ...rest } = headers
@@ -261,14 +262,10 @@ export class DiscogsClient {
           // Discogs sends 429s without CORS headers, so a busy rate limit looks like a
           // network error. If the device thinks it's online, wait and try again.
           unsure = true
-          if (navigator.onLine !== false && attempt < RETRY_DELAYS.length - 1) {
-            this.limiter.backOff()
-            const wait = RETRY_DELAYS[attempt]
-            this.setWait(me, wait)
-            await this.sleep(wait)
-            continue
-          }
-          throw new OfflineError()
+          if (navigator.onLine === false || attempt >= RETRY_DELAYS.length - 1) throw new OfflineError()
+          this.limiter.backOff()
+          await this.pause(me, attempt)
+          continue
         }
 
         // an OAuth sign-in in the URL turned down goes back to the header, for this one and the rest
@@ -281,27 +278,32 @@ export class DiscogsClient {
         if (retryable && attempt < RETRY_DELAYS.length) {
           if (res.status === 429) this.limiter.backOff()
           else unsure = true
-          const wait = RETRY_DELAYS[attempt]
-          this.setWait(me, wait)
-          await this.sleep(wait)
+          await this.pause(me, attempt)
           continue
         }
 
         // already gone: the try before this one removed it
         if (res.status === 404 && method === 'DELETE' && unsure) return null as T
 
-        const text = await res.text()
-        const data = text ? safeJson(text) : null
-        if (!res.ok) {
-          const msg = (data as { message?: string } | null)?.message ?? `Discogs returned an error (${res.status}).`
-          throw new DiscogsError(res.status, msg)
-        }
-        return data as T
+        return await readAnswer<T>(res)
       }
     } finally {
       this.setWait(me, null)
     }
   }
+
+  // Before trying a request again, longer each time
+  private async pause(request: object, attempt: number) {
+    this.setWait(request, RETRY_DELAYS[attempt])
+    await this.sleep(RETRY_DELAYS[attempt])
+  }
+}
+
+async function readAnswer<T>(res: Response): Promise<T> {
+  const text = await res.text()
+  const data = text ? safeJson(text) : null
+  if (res.ok) return data as T
+  throw new DiscogsError(res.status, (data as { message?: string } | null)?.message ?? `Discogs returned an error (${res.status}).`)
 }
 
 function safeJson(text: string): unknown {

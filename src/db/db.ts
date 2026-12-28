@@ -19,7 +19,7 @@ export type Session = {
   expired?: boolean // Discogs stopped accepting it; signing in again picks up where it left off
 }
 
-export type CacheEntry = { key: string; data: unknown; fetchedAt: number }
+type CacheEntry = { key: string; data: unknown; fetchedAt: number }
 
 // Enough to check ownership
 export type OwnedItem = { instanceId: number; releaseId: number; masterId: number; folderId: number }
@@ -61,7 +61,7 @@ export type WantItem = {
   format?: string
   dateAdded?: string
 }
-export type Setting = { key: string; value: unknown }
+type Setting = { key: string; value: unknown }
 
 // A change not sent to the server yet. Only what changed and when: the current value is read when it's sent.
 export type OutboxEntry = { kind: Kind; key: string; at: number }
@@ -139,7 +139,7 @@ export type UnsentCopy = UnsentBase & {
 }
 export type Unsent = UnsentCopy | (UnsentBase & { kind: 'want'; item: WantItem; value: boolean; before: boolean })
 
-export class PlatterDB extends Dexie {
+class PlatterDB extends Dexie {
   session!: EntityTable<Session, 'id'>
   cache!: EntityTable<CacheEntry, 'key'>
   collection!: EntityTable<LibraryItem, 'instanceId'>

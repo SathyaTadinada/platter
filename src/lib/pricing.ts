@@ -1,4 +1,4 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { DiscogsError, isGone, type DiscogsClient } from '../api/discogs/client'
 import { getCollectionValue, getMarketplaceStats, getPriceSuggestions } from '../api/discogs/endpoints'
 import { db, getSetting, setSetting } from '../db/db'
 import { parseMoney, type PriceEntry, type ValueSnapshot } from './value'
@@ -32,7 +32,7 @@ export async function fetchPrice(
 ): Promise<{ price: PriceEntry; requests: number }> {
   const stats = await getMarketplaceStats(client, releaseId, currency).catch((e) => {
     // gone from Discogs, so there's no price to find
-    if (e instanceof DiscogsError && e.status === 404) return null
+    if (isGone(e)) return null
     throw e
   })
   let requests = 1

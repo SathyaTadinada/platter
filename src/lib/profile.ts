@@ -1,9 +1,9 @@
 import type { Section, Sections } from '../../worker/profile'
 import { db, type LibraryItem, type WantItem } from '../db/db'
 import type { CollectionField } from '../api/discogs/types'
-import { fieldFor, type FieldKey, type FieldMatch } from './fields'
+import { fieldFor, norm, type FieldKey, type FieldMatch } from './fields'
 import type { CloudApi, ProfileRow, SetupSlot } from './cloudApi'
-import { byArtist, byTitle, decadeOf, DESCENDING, fold, SORTS, wordsOf, yearOf, type SortKey } from './library'
+import { byArtist, byTitle, decadeOf, descending, fold, SORTS, wordsOf, yearOf, type SortKey } from './library'
 import { libraryItems } from './masters'
 import { knownPlayFields, listening, listeningStats, type Play } from './plays'
 import { wholePlays } from './sides'
@@ -106,7 +106,7 @@ const item = (r: LibraryItem, choice?: CopyChoice): ProfileItem => ({
   id: r.releaseId,
   title: r.title,
   artist: r.artist,
-  year: r.originalYear || r.year || undefined,
+  year: yearOf(r) || undefined,
   label: r.label,
   format: r.format,
   thumb: r.thumb,
@@ -360,7 +360,6 @@ export async function forgetSent(sections: Sections) {
 
 // plays come from logging them, and a loan is the owner's own business
 const NOT_COPIED: FieldKey[] = ['playCount', 'lastPlayed', 'lentTo']
-const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export type Copyable = { key: string; label: string; value: string; to: number | 'rating' }
 
@@ -431,7 +430,7 @@ export function arrangeShelf(rows: ShelfRow[], q: string, sort: SortKey, reverse
     year: (a: ShelfRow, b: ShelfRow) => (a.item.year ?? 0) - (b.item.year ?? 0),
   }[sort as 'added' | 'artist' | 'title' | 'year']
   if (!ascending) return found
-  const dir = DESCENDING[sort] !== reversed ? -1 : 1
+  const dir = descending(sort, reversed) ? -1 : 1
   // records without a year go last, whichever way it runs
   const yearless = (r: ShelfRow) => Number(sort === 'year' && !r.item.year)
   return [...found].sort((a, b) => yearless(a) - yearless(b) || dir * ascending(a, b) || tie(a, b) || newest(a, b))

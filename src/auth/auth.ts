@@ -21,16 +21,19 @@ export async function wipeLocalData({ everything = false } = {}) {
   if (everything) clearPrefs()
 }
 
-export function tokenAuth(token: string, identity: Identity): Auth {
-  const headers = () => ({ Authorization: `Discogs token=${token}` })
-  return {
-    kind: 'token',
-    getAuthHeaders: async () => headers(),
-    prepare: async () => {},
-    getIdentity: () => identity,
-    signOut: wipeLocalData,
-  }
-}
+// Sends the same headers with everything
+const plainAuth = (kind: 'token' | 'demo', headers: Record<string, string>, identity: Identity): Auth => ({
+  kind,
+  getAuthHeaders: async () => headers,
+  prepare: async () => {},
+  getIdentity: () => identity,
+  signOut: wipeLocalData,
+})
+
+export const tokenAuth = (token: string, identity: Identity) => plainAuth('token', { Authorization: `Discogs token=${token}` }, identity)
+
+// The demo never talks to Discogs, which turns down signed-out requests: src/demo answers instead
+const demoAuth = (identity: Identity) => plainAuth('demo', {}, identity)
 
 // OAuth requests are signed by the Worker (it holds the app secret),
 // then sent straight to Discogs from the browser.
@@ -75,17 +78,6 @@ export function oauthAuth(token: string, secret: string, identity: Identity, fet
         batch.forEach((r, j) => ready.set(keyOf(r), { headers: signed[j], at: t }))
       }
     },
-    getIdentity: () => identity,
-    signOut: wipeLocalData,
-  }
-}
-
-// The demo never talks to Discogs, which turns down signed-out requests: src/demo answers instead
-function demoAuth(identity: Identity): Auth {
-  return {
-    kind: 'demo',
-    getAuthHeaders: async () => ({}),
-    prepare: async () => {},
     getIdentity: () => identity,
     signOut: wipeLocalData,
   }

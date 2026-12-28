@@ -1,172 +1,32 @@
-import type { CollectionField, CollectionItem, Folder, Release, SearchResult, WantItem as ApiWant } from '../api/discogs/types'
-import type { LibraryItem, WantItem } from '../db/db'
-import { ALL_MEDIA, cleanArtist, cleanLabel, describeFormats, realImage, splitTitle } from './format'
+import type { CollectionField, Folder } from '../api/discogs/types'
+import type { LibraryItem } from '../db/db'
 import { fieldFor, matchFields } from './fields'
 import { loanName } from './loans'
 import { formatDay } from './time'
 import { parseMoney, PRICE_RANGES, rangeLabel, valueBracket } from './value'
 import { readPref, writePref } from './prefs'
 
-// what the Format filter offers; "All Media" isn't a format (see format.ts)
-const formatNames = (formats: { name: string }[] = []) => [...new Set(formats.map((f) => f.name))].filter((n) => n !== ALL_MEDIA)
-// "LP", "Album", "Reissue", and so on, for the Format details filter
-const formatTags = (formats: { descriptions?: string[] }[] = []) => [...new Set(formats.flatMap((f) => f.descriptions ?? []))]
-// Discogs writes "none" for a release without one
-const catnoOf = (catno?: string) => (catno && catno !== 'none' ? catno : undefined)
-
-// ---- building items ----
-
-// Discogs gives each artist a joiner for the next one: "&", "feat.", or plain ","
-export function joiner(join?: string): string {
-  const j = join?.trim()
-  if (!j || j === ',') return ', '
-  return /^[,;/]$/.test(j) ? `${j} ` : ` ${j} `
-}
-
-export const joinArtists = (artists: { name: string; join?: string }[]) =>
-  artists.map((a, i) => cleanArtist(a.name) + (i < artists.length - 1 ? joiner(a.join) : '')).join('')
-
-export function toLibraryItem(x: CollectionItem): LibraryItem {
-  const b = x.basic_information
-  const fields: Record<number, string> = {}
-  for (const n of x.notes ?? []) if (n.value) fields[n.field_id] = n.value
-  return {
-    instanceId: x.instance_id,
-    releaseId: x.id,
-    masterId: b.master_id,
-    folderId: x.folder_id,
-    title: b.title,
-    artist: joinArtists(b.artists),
-    year: b.year || 0,
-    thumb: realImage(b.thumb),
-    cover: realImage(b.cover_image),
-    label: b.labels[0] && cleanLabel(b.labels[0].name),
-    catno: catnoOf(b.labels[0]?.catno),
-    format: describeFormats(b.formats) ?? '',
-    formatNames: formatNames(b.formats),
-    formatTags: formatTags(b.formats),
-    genres: b.genres ?? [],
-    styles: b.styles ?? [],
-    dateAdded: x.date_added,
-    rating: x.rating,
-    fields,
-  }
-}
-
-export function wantFromApi(w: ApiWant): WantItem {
-  const b = w.basic_information
-  return {
-    releaseId: w.id,
-    masterId: b.master_id,
-    title: b.title,
-    artist: joinArtists(b.artists),
-    thumb: realImage(b.thumb),
-    cover: realImage(b.cover_image),
-    year: b.year || undefined,
-    format: describeFormats(b.formats),
-    dateAdded: w.date_added,
-  }
-}
-
-export function wantFromRelease(r: Release, now = new Date()): WantItem {
-  return {
-    releaseId: r.id,
-    masterId: r.master_id ?? 0,
-    title: r.title,
-    artist: joinArtists(r.artists),
-    thumb: realImage(r.images?.[0]?.uri150 ?? r.thumb),
-    cover: realImage(r.images?.[0]?.uri),
-    year: r.year || undefined,
-    format: describeFormats(r.formats),
-    dateAdded: now.toISOString(),
-  }
-}
-
-// After adding from a release page, so the library shows it right away
-export function itemFromRelease(r: Release, instanceId: number, folderId: number, now = new Date()): LibraryItem {
-  const label = r.labels?.[0]
-  return {
-    instanceId,
-    releaseId: r.id,
-    masterId: r.master_id ?? 0,
-    folderId,
-    title: r.title,
-    artist: joinArtists(r.artists),
-    year: r.year || 0,
-    thumb: realImage(r.images?.[0]?.uri150 ?? r.thumb),
-    cover: realImage(r.images?.[0]?.uri),
-    label: label && cleanLabel(label.name),
-    catno: catnoOf(label?.catno),
-    format: describeFormats(r.formats) ?? '',
-    formatNames: formatNames(r.formats),
-    formatTags: formatTags(r.formats),
-    genres: r.genres ?? [],
-    styles: r.styles ?? [],
-    dateAdded: now.toISOString(),
-    rating: 0,
-    fields: {},
-  }
-}
-
-// After adding from search, so the library shows it right away
-export function itemFromSearch(r: SearchResult, instanceId: number, folderId: number, now = new Date()): LibraryItem {
-  const { artist, title } = splitTitle(r.title)
-  const formats = r.formats ?? []
-  return {
-    instanceId,
-    releaseId: r.id,
-    masterId: r.master_id ?? 0,
-    folderId,
-    title,
-    artist,
-    year: Number(r.year) || 0,
-    thumb: realImage(r.thumb),
-    cover: realImage(r.cover_image),
-    label: r.label?.[0] && cleanLabel(r.label[0]),
-    catno: catnoOf(r.catno),
-    format: describeFormats(formats, r.format) ?? '',
-    formatNames: formatNames(formats),
-    formatTags: formatTags(formats),
-    genres: (r as { genre?: string[] }).genre ?? [],
-    styles: (r as { style?: string[] }).style ?? [],
-    dateAdded: now.toISOString(),
-    rating: 0,
-    fields: {},
-  }
-}
-
 // ---- query ----
 
 export type SortKey = 'added' | 'artist' | 'title' | 'year' | 'rating' | 'value' | 'paid' | 'plays' | 'played' | 'location'
 
 // Each sort starts in the direction people usually want; picking it again reverses it.
-// order: what the first and the reversed direction are called.
-export const SORTS: { key: SortKey; label: string; order: [string, string] }[] = [
-  { key: 'added', label: 'Added', order: ['Newest first', 'Oldest first'] },
+// order: what the first and the reversed direction are called. down: whether the first runs from high to low.
+export const SORTS: { key: SortKey; label: string; order: [string, string]; down?: true }[] = [
+  { key: 'added', label: 'Added', order: ['Newest first', 'Oldest first'], down: true },
   { key: 'artist', label: 'Artist', order: ['A to Z', 'Z to A'] },
   { key: 'title', label: 'Title', order: ['A to Z', 'Z to A'] },
-  { key: 'year', label: 'Release year', order: ['Newest first', 'Oldest first'] },
-  { key: 'rating', label: 'Rating', order: ['Highest first', 'Lowest first'] },
-  { key: 'value', label: 'Value', order: ['Highest first', 'Lowest first'] },
-  { key: 'paid', label: 'Paid', order: ['Highest first', 'Lowest first'] },
-  { key: 'plays', label: 'Plays', order: ['Most first', 'Fewest first'] },
-  { key: 'played', label: 'Last played', order: ['Most recent first', 'Least recent first'] },
+  { key: 'year', label: 'Release year', order: ['Newest first', 'Oldest first'], down: true },
+  { key: 'rating', label: 'Rating', order: ['Highest first', 'Lowest first'], down: true },
+  { key: 'value', label: 'Value', order: ['Highest first', 'Lowest first'], down: true },
+  { key: 'paid', label: 'Paid', order: ['Highest first', 'Lowest first'], down: true },
+  { key: 'plays', label: 'Plays', order: ['Most first', 'Fewest first'], down: true },
+  { key: 'played', label: 'Last played', order: ['Most recent first', 'Least recent first'], down: true },
   { key: 'location', label: 'Location', order: ['A to Z', 'Z to A'] },
 ]
 
-// Whether a sort's first direction runs from high to low (newest, highest, most)
-export const DESCENDING: Record<SortKey, boolean> = {
-  added: true,
-  artist: false,
-  title: false,
-  year: true,
-  rating: true,
-  value: true,
-  paid: true,
-  plays: true,
-  played: true,
-  location: false,
-}
+// Whether a sort runs from high to low (newest, highest, most) the way it's set
+export const descending = (sort: SortKey, reversed: boolean) => Boolean(SORTS.find((s) => s.key === sort)?.down) !== reversed
 
 export type Filters = {
   folder?: number
@@ -406,7 +266,7 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
     played: (i) => !ctx.lastPlayed?.(i),
     location: (i) => !ctx.location?.(i)?.trim(),
   }
-  const dir = DESCENDING[sort] !== reversed ? -1 : 1
+  const dir = descending(sort, reversed) ? -1 : 1
   const gone = missing[sort]
   const within = sort === 'year' ? (a: LibraryItem, b: LibraryItem) => byDate(a, b, dir) : () => 0
   return [...items].sort(
@@ -602,56 +462,4 @@ export function facets(
       .map((field) => ({ field, options: fieldOptions(field) }))
       .filter((f) => f.options.length > 0 && f.options.length <= MAX_FIELD_VALUES),
   }
-}
-
-// ---- export ----
-
-const csvCell = (v: string | number) => {
-  const s = String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-// Same columns as the Discogs collection export, so the file opens the same way
-export function toCsv(items: LibraryItem[], folders: Folder[], fields: CollectionField[]): string {
-  const folderName = new Map(folders.map((f) => [f.id, f.name]))
-  // a housemate's records say whose they are, and importing the file leaves them out
-  const theirs = items.some((i) => i.owner)
-  const head = [
-    'Catalog#',
-    'Artist',
-    'Title',
-    'Label',
-    'Format',
-    'Rating',
-    'Released',
-    'release_id',
-    'CollectionFolder',
-    'Date Added',
-    ...fields.map((f) => `Collection ${f.name}`),
-    // Platter's own columns go after Discogs' (only Platter imports collection files anyway).
-    // The importer finds columns by name, so new ones can be added on the end; just don't start
-    // one with "Collection ", which marks a custom field.
-    'master_id',
-    'Original Year',
-    'Original Date',
-    ...(theirs ? ['Owner'] : []),
-  ]
-  const rows = items.map((i) => [
-    i.catno ?? '',
-    i.artist,
-    i.title,
-    i.label ?? '',
-    i.format,
-    i.rating || '',
-    i.year || '',
-    i.releaseId,
-    (!i.owner && folderName.get(i.folderId)) || '',
-    i.dateAdded.replace('T', ' ').slice(0, 19),
-    ...fields.map((f) => i.fields[f.id] ?? ''),
-    i.masterId || '',
-    i.originalYear || '',
-    i.originalDate ?? '',
-    ...(theirs ? [i.owner ?? ''] : []),
-  ])
-  return [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n'
 }

@@ -1,4 +1,4 @@
-import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
+import { isGone, type DiscogsClient } from '../api/discogs/client'
 import { getRelease } from '../api/discogs/endpoints'
 import { parseDuration } from '../api/listenbrainz'
 import type { Release, Track } from '../api/discogs/types'
@@ -88,7 +88,7 @@ export async function fetchLength(client: DiscogsClient, releaseId: number) {
     await rememberLength(await getRelease(client, releaseId))
   } catch (e) {
     // a release that's gone gets the usual guess; anything else is worth stopping for
-    if (!(e instanceof DiscogsError && e.status === 404)) throw e
+    if (!isGone(e)) throw e
     await rememberLength({ id: releaseId })
   }
 }

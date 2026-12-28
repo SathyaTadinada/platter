@@ -1,9 +1,8 @@
 import { Fragment, useState } from 'react'
 import { Link } from 'wouter'
 import type { useOthersWith } from '../hooks/library'
-import { discogsPage, plural } from '../lib/format'
+import { discogsPage, joinArtists, joiner, plural } from '../lib/format'
 import { creditsOf, withPage, type Named } from '../lib/contents'
-import { joinArtists, joiner } from '../lib/library'
 import type { Release, Track } from '../api/discogs/types'
 import { List, Section } from './ui'
 

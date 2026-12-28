@@ -22,6 +22,16 @@ export const cleanArtist = (name: string) => name.replace(/\s\(\d+\)$/, '').repl
 // labels get the same numbers ("Darkroom (4)")
 export const cleanLabel = (name: string) => name.replace(/\s\(\d+\)$/, '')
 
+// Discogs gives each artist a joiner for the next one: "&", "feat.", or plain ","
+export function joiner(join?: string): string {
+  const j = join?.trim()
+  if (!j || j === ',') return ', '
+  return /^[,;/]$/.test(j) ? `${j} ` : ` ${j} `
+}
+
+export const joinArtists = (artists: { name: string; join?: string }[]) =>
+  artists.map((a, i) => cleanArtist(a.name) + (i < artists.length - 1 ? joiner(a.join) : '')).join('')
+
 export function splitTitle(full: string): { artist: string; title: string } {
   const i = full.indexOf(' - ')
   if (i < 0) return { artist: '', title: full }

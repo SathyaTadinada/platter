@@ -1,7 +1,7 @@
 import { saveSession } from '../auth/auth'
 import { db, setSetting, type Session } from '../db/db'
 import { resetDemoAccent } from '../lib/accent'
-import { toLibraryItem, wantFromApi } from '../lib/library'
+import { toLibraryItem, wantFromApi } from '../lib/items'
 import { contentsOf } from '../lib/contents'
 import { type ValueSnapshot } from '../lib/value'
 import { createDemoFetch, currentDemoCollection, currentDemoPlays, currentDemoValue, DEMO_USER, resetDemo } from './backend'

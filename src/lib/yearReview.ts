@@ -1,4 +1,5 @@
 import type { LibraryItem } from '../db/db'
+import { decadeOf, yearOf } from './library'
 import type { Play } from './plays'
 import type { ShareCard } from './shareCard'
 import { wholePlays } from './sides'
@@ -73,7 +74,7 @@ export function yearReview(
 
   let oldest: YearReview['oldest']
   for (const i of added) {
-    const from = i.originalYear || i.year
+    const from = yearOf(i)
     if (from && from < (oldest?.year ?? Infinity)) oldest = { item: i, year: from }
   }
 
@@ -91,8 +92,8 @@ export function yearReview(
     const item = byId.get(p.instanceId)
     if (!item) continue
     bump(artists, item.artist)
-    const from = item.originalYear || item.year
-    if (from) bump(decades, Math.floor(from / 10) * 10)
+    const from = yearOf(item)
+    if (from) bump(decades, decadeOf(from))
   }
 
   const genres = new Map<string, number>()

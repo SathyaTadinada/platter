@@ -1,4 +1,4 @@
-import { itemFromRelease } from '../lib/library'
+import { itemFromRelease } from '../lib/items'
 import type { HouseholdRow } from '../lib/cloudApi'
 import type { Release } from '../api/discogs/types'
 import catalog from './catalog.json'

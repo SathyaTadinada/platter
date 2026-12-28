@@ -1,5 +1,5 @@
 import { ArrowDownUp, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
-import { DESCENDING, type SortKey } from '../lib/library'
+import { descending, type SortKey } from '../lib/library'
 import { Menu } from './Menu'
 
 type Sort = { key: SortKey; label: string; order: [string, string] }
@@ -59,6 +59,6 @@ export function SortPill({
 
 // Which way a sort runs: high to low, or low to high (A to Z)
 function SortArrow({ sort, reversed, className = 'shrink-0' }: { sort: SortKey; reversed: boolean; className?: string }) {
-  const Icon = DESCENDING[sort] !== reversed ? ArrowDownWideNarrow : ArrowUpNarrowWide
+  const Icon = descending(sort, reversed) ? ArrowDownWideNarrow : ArrowUpNarrowWide
   return <Icon size={16} className={className} aria-hidden />
 }

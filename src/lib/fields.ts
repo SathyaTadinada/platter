@@ -127,7 +127,8 @@ export type FieldMatch = {
   source: 'manual' | 'name' | 'none'
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+// "Purchase Price" and "purchase-price" are the same name
+export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 // Match Platter's fields to the user's Discogs fields: manual choice first, then by name.
 export function matchFields(fields: CollectionField[], manual: FieldMap = {}): FieldMatch[] {
