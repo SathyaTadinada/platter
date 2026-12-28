@@ -8,11 +8,13 @@ export function WhosePill({
   me,
   others,
   whose,
+  counts,
   onChange,
 }: {
   me: string
   others: Housemate[]
   whose?: string
+  counts?: number[] // how many records each choice shows, in the menu's order
   onChange: (whose?: string) => void
 }) {
   const choices = [
@@ -37,7 +39,7 @@ export function WhosePill({
           <span className="hidden max-w-32 truncate sm:inline">{label}</span>
         </>
       }
-      items={choices.map((c) => ({ label: c.label, checked: c.whose === whose, onSelect: () => onChange(c.whose) }))}
+      items={choices.map((c, i) => ({ label: c.label, count: counts?.[i], checked: c.whose === whose, onSelect: () => onChange(c.whose) }))}
     />
   )
 }

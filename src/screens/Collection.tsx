@@ -90,6 +90,14 @@ export function Collection() {
   const items = useMemo(() => library && recordsOf(library.items, theirItems, whose, me), [library, theirItems, whose, me])
 
   const total = useMemo(() => oneOfEach(items ?? []).shown.length, [items])
+  // how many each choice in the household menu shows
+  const counts = useMemo(
+    () =>
+      library && together
+        ? [undefined, me, ...others.map((m) => m.username)].map((w) => oneOfEach(recordsOf(library.items, theirItems, w, me)).shown.length)
+        : undefined,
+    [library, theirItems, others, together, me],
+  )
   const yours = useMemo(() => new Set(library?.items.map((i) => i.releaseId)), [library])
   // with everyone's together, whose it is
   const ownerOf = (i: LibraryItem) => (whose || !together ? undefined : whoHas(yours.has(i.releaseId), owners(i.releaseId).same))
@@ -286,21 +294,9 @@ export function Collection() {
           <SlidersHorizontal size={16} aria-hidden />
           Filters{nFilters ? ` · ${nFilters}` : ''}
         </button>
-        {together && <WhosePill me={me} others={others} whose={whose} onChange={showWhose} />}
+        {together && <WhosePill me={me} others={others} whose={whose} counts={counts} onChange={showWhose} />}
         {items && (
-          <span className="ml-auto text-sm text-stone-500 tabular-nums">
-            {searching ? (
-              `${filtered.length} of ${total}`
-            ) : total === items.length ? (
-              total
-            ) : (
-              <span className="block text-right text-xs sm:text-sm">
-                <span className="block sm:inline">{plural(total, 'record')}</span>
-                <span className="hidden sm:inline">, </span>
-                <span className="block sm:inline">{items.length} copies</span>
-              </span>
-            )}
-          </span>
+          <span className="ml-auto text-sm text-stone-500 tabular-nums">{searching ? `${filtered.length} of ${total}` : total}</span>
         )}
       </div>
       {/* in the header, so what's filtered stays in view while scrolling */}

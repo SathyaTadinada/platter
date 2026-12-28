@@ -10,6 +10,7 @@ export type MenuItem = {
   disabled?: boolean
   checked?: boolean
   checkedMark?: ReactNode
+  count?: number // at the end, with room after it for the tick so they all line up
   danger?: boolean
 }
 
@@ -162,6 +163,8 @@ export function Menu({
             >
               {item.icon && <span className={item.danger ? '' : 'text-stone-500'}>{item.icon}</span>}
               <span className="flex-1">{item.label}</span>
+              {item.count !== undefined && <span className="text-stone-500 tabular-nums">{item.count}</span>}
+              {item.count !== undefined && !item.checked && <span className="w-4" aria-hidden />}
               {item.checked && (item.checkedMark ?? <Check size={16} className="text-accent" aria-hidden />)}
             </button>
           ))}
