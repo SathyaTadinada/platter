@@ -33,6 +33,24 @@ export function useRecord(instanceId: number) {
   return found === undefined ? lastKept<Library>('library')?.items.find((i) => i.instanceId === instanceId) : found
 }
 
+// Your copies of a release, and of the album's other pressings
+export function useCopies(releaseId?: number, masterId?: number) {
+  return useKept(
+    `copies ${releaseId} ${masterId}`,
+    async () => {
+      const [copies, album] = await Promise.all([
+        releaseId ? db.collection.where('releaseId').equals(releaseId).toArray() : [],
+        masterId ? db.collection.where('masterId').equals(masterId).toArray() : [],
+      ])
+      return { copies, pressings: album.filter((i) => i.releaseId !== releaseId) }
+    },
+    [releaseId, masterId],
+  )
+}
+
+export const useWanted = (releaseId?: number) =>
+  useKept(`wanted ${releaseId}`, async () => Boolean(releaseId && (await db.wants.get(releaseId))), [releaseId])
+
 const NOTHING: ReadonlyMap<number, string> = new Map()
 
 const useContents = (wanted: boolean) =>

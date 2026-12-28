@@ -1,5 +1,5 @@
 import { Check, Disc3, House } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { Stars } from '../../components/Stars'
 import type { LibraryItem } from '../../db/db'
@@ -9,26 +9,20 @@ import { recordHref, type WhoHas } from '../../lib/household'
 type Selectable = { selected?: boolean; onSelect?: () => void }
 
 // In select mode a tap toggles the record instead of opening it
-function Tap({
-  item,
-  onSelect,
-  selected,
-  className,
-  children,
-}: Selectable & { item: LibraryItem; className: string; children: React.ReactNode }) {
+function Tap({ href, onSelect, selected, className, children }: Selectable & { href: string; className: string; children: ReactNode }) {
   return onSelect ? (
     <button type="button" onClick={onSelect} aria-pressed={selected} className={`w-full text-left ${className}`}>
       {children}
     </button>
   ) : (
     // a record is a place to go, not a link to drag out (Safari starts a drag on press-and-move)
-    <Link href={recordHref(item)} draggable={false} className={className}>
+    <Link href={href} draggable={false} className={className}>
       {children}
     </Link>
   )
 }
 
-export function Tick({ on }: { on?: boolean }) {
+function Tick({ on }: { on?: boolean }) {
   return (
     <span
       className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${
@@ -64,6 +58,9 @@ const Who = ({ yours, names, short }: WhoHas) => (
   </span>
 )
 
+// Who it's lent to, or else whose it is
+const whereabouts = (lentTo?: string, owner?: WhoHas) => (lentTo ? `Lent to ${lentTo}` : owner && <Who {...owner} />)
+
 // On computers, a play can be logged from the collection without opening the record. It shows
 // on hover (or keyboard focus); phones have the record page and the shuffle picker instead.
 function QuickPlay({ title, onPlay, playing, className }: { title: string; onPlay: () => void; playing?: boolean; className: string }) {
@@ -81,31 +78,54 @@ function QuickPlay({ title, onPlay, playing, className }: { title: string; onPla
   )
 }
 
+export const coverGrid = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
+
+// A cover with the title and artist under it, here and on profiles. mark: over the cover's bottom left corner
+export function CoverTile({
+  item,
+  href,
+  mark,
+  selected,
+  onSelect,
+  children,
+}: Selectable & {
+  item: Parameters<typeof Cover>[0]['item'] & { title: string; artist: string }
+  href: string
+  mark?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <Tap href={href} selected={selected} onSelect={onSelect} className="group block">
+      <div className="relative">
+        <Cover
+          item={item}
+          className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 group-active:scale-[0.98] ${selected ? 'opacity-70 ring-4 ring-accent' : ''}`}
+        />
+        {onSelect && (
+          <span className="absolute top-2 right-2">
+            <Tick on={selected} />
+          </span>
+        )}
+        {mark && (
+          <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
+            {mark}
+          </span>
+        )}
+      </div>
+      <p className="mt-2 truncate text-sm font-semibold">{item.title}</p>
+      <p className="truncate text-sm text-stone-500">{item.artist}</p>
+      {children}
+    </Tap>
+  )
+}
+
 export function GridTile({ item, note, found, lentTo, owner, onPlay, playing, selected, onSelect }: TileProps) {
   return (
     <li className="group/tile relative min-w-0">
-      <Tap item={item} selected={selected} onSelect={onSelect} className="group block">
-        <div className="relative">
-          <Cover
-            item={item}
-            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 group-active:scale-[0.98] ${selected ? 'opacity-70 ring-4 ring-accent' : ''}`}
-          />
-          {onSelect && (
-            <span className="absolute top-2 right-2">
-              <Tick on={selected} />
-            </span>
-          )}
-          {(owner || lentTo) && (
-            <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
-              {lentTo ? `Lent to ${lentTo}` : <Who {...owner!} />}
-            </span>
-          )}
-        </div>
-        <p className="mt-2 truncate text-sm font-semibold">{item.title}</p>
-        <p className="truncate text-sm text-stone-500">{item.artist}</p>
+      <CoverTile item={item} href={recordHref(item)} mark={whereabouts(lentTo, owner)} selected={selected} onSelect={onSelect}>
         {found && <p className="mt-0.5 line-clamp-2 text-xs font-medium">{found.replace(' · ', '\u00a0· ')}</p>}
         {note && <p className="text-sm font-medium tabular-nums">{note}</p>}
-      </Tap>
+      </CoverTile>
       {onPlay && !onSelect && (
         // over the cover's bottom right corner, outside the link so it doesn't open the record
         <div className="pointer-events-none absolute inset-x-0 top-0 aspect-square">
@@ -127,7 +147,7 @@ export function ListRow({ item, note, found, noteDetail, lentTo, owner, onPlay, 
     // the whole row lights up on hover, the play button with it, so it reads as part of the row
     <li className="group/tile flex items-center hover:bg-stone-50 dark:hover:bg-stone-800/50">
       <Tap
-        item={item}
+        href={recordHref(item)}
         selected={selected}
         onSelect={onSelect}
         className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 active:bg-stone-100 dark:active:bg-stone-800 ${selected ? 'bg-accent-50 dark:bg-accent/10' : ''}`}
@@ -140,9 +160,7 @@ export function ListRow({ item, note, found, noteDetail, lentTo, owner, onPlay, 
           {found && <p className="truncate text-xs font-medium">{found}</p>}
           {meta && <p className="truncate text-xs text-stone-500">{meta}</p>}
           {(owner || lentTo) && (
-            <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">
-              {lentTo ? `Lent to ${lentTo}` : <Who {...owner!} />}
-            </p>
+            <p className="truncate text-xs font-medium text-accent-700 dark:text-accent-400">{whereabouts(lentTo, owner)}</p>
           )}
         </div>
         {note ? (

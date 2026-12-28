@@ -151,3 +151,4 @@ export function matchFields(fields: CollectionField[], manual: FieldMap = {}): F
 }
 
 export const fieldFor = (matches: FieldMatch[], key: FieldKey) => matches.find((m) => m.spec.key === key)?.field ?? null
+export const fieldId = (matches: FieldMatch[] | null, key: FieldKey) => (matches ? fieldFor(matches, key)?.id : undefined)

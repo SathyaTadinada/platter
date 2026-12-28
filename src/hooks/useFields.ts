@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { db, getSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
-import { fieldFor, matchFields, type FieldKey, type FieldMap } from '../lib/fields'
+import { fieldId, matchFields, type FieldKey, type FieldMap } from '../lib/fields'
 import { useCollectionMeta } from './useCollectionMeta'
 
 // The user's custom fields lined up with Platter's, honoring manual mapping
@@ -21,7 +21,7 @@ export function useFieldState() {
 // Values already used in a field across the collection, most common first,
 // e.g. the stores you buy from or the shelves you use
 export function useFieldSuggestions(matches: ReturnType<typeof useFieldMatches>, keys: FieldKey[]) {
-  const ids = useMemo(() => keys.map((k) => (matches ? fieldFor(matches, k)?.id : undefined)), [matches, keys])
+  const ids = useMemo(() => keys.map((k) => fieldId(matches, k)), [matches, keys])
   return (
     useLiveQuery(async () => {
       const items: LibraryItem[] = await db.collection.toArray()

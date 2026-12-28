@@ -347,6 +347,21 @@ export function groupItems(items: LibraryItem[], sort: SortKey, ctx: SortContext
   return groups
 }
 
+// What shows in Collection, up to limit: the records under their headings, then the ones only a song or
+// credit on them matched (found). Headings only help when groups are reasonably full; sparse ones just
+// break up the grid.
+export function shelves(items: LibraryItem[], found: Also, limit: number, sort: SortKey, ctx: SortContext): Group[] {
+  const first = items.filter((i) => !found.has(i.instanceId))
+  const shown = first.slice(0, limit)
+  const inside = items.slice(first.length, limit)
+  const groups = groupItems(first, sort, ctx).length
+  const headed = groups > 1 && first.length / groups >= 3
+  return [
+    ...(headed ? groupItems(shown, sort, ctx) : [{ key: 'all', label: '', items: shown }]),
+    { key: 'inside', label: 'Songs and credits', items: inside },
+  ].filter((g) => g.items.length)
+}
+
 // ---- facets ----
 
 // a purchase price filter is a range, like "range:10-20" or "range:100-"

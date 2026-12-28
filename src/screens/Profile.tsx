@@ -1,59 +1,31 @@
 import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Redirect } from 'wouter'
-import { ConfirmDialog } from '../components/ConfirmDialog'
-import { Cover } from '../components/Cover'
+import { useState } from 'react'
+import { Redirect } from 'wouter'
 import { NoRecords } from '../components/NoRecords'
 import { Menu } from '../components/Menu'
-import { SortPill } from '../components/SortPill'
-import { personError } from '../components/PersonRow'
-import { copyText, toast } from '../components/Toaster'
+import { SelectActions } from '../components/SelectActions'
+import { copyText } from '../components/Toaster'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, Empty, IconButton, IconLink, Notice, Screen, SearchField, Section, Segmented, Spinner, useBack } from '../components/ui'
+import { Button, Empty, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { useSession } from '../hooks/session'
 import { useStuckTabs } from '../hooks/useStuckTabs'
-import { rememberPage, rememberTitle, savedPage } from '../lib/nav'
+import { rememberTitle } from '../lib/nav'
 import { useAddTheirs } from '../components/AddTheirs'
-import { statusOf, whyNot, type ProfileHead } from '../lib/cloudApi'
 import { useCloud } from '../hooks/cloud'
-import { useHousehold } from '../hooks/household'
-import type { SortKey } from '../lib/library'
-import {
-  arrangeShelf,
-  instanceOf,
-  recordFrom,
-  SHELF_SORTS,
-  type ProfileAbout,
-  type ProfileItem,
-  type ProfileStats,
-  type ProfileYear,
-} from '../lib/profile'
+import { instanceOf, recordFrom, type ProfileAbout, type ProfileItem, type ProfileStats, type ProfileYear } from '../lib/profile'
 import type { Section as ProfileSection } from '../../worker/profile'
-import { Tick } from './collection/RecordTiles'
 import { discogsCollection, discogsUser } from '../lib/format'
 import { ProfileHeader } from './profile/Header'
 import { StatsView, YearView } from './profile/Summaries'
 import { OwnRecords } from './profile/recordHref'
+import { Shelf } from './profile/Shelf'
+import { useFollow } from './profile/useFollow'
+import { usePublished, type Row } from './profile/usePublished'
 
 const LABELS: Record<ProfileSection, string> = { collection: 'Collection', wantlist: 'Wantlist', stats: 'Stats', year: 'Your year' }
-// search and sort only show once a list is longer than a screen or so
-const SHORT_LIST = 24
-
-// pages: how many of the section's pages the rows came from. more: the last row's key, when there's
-// another page after it
-type Loaded = { section: ProfileSection; rows: { key: string; value: string }[]; pages: number; more: string | null }
-// what coming back to a profile finds as it was left
-type Kept = {
-  head: ProfileHead
-  section: ProfileSection | null
-  loaded: Loaded | null
-  text: string
-  sort: SortKey
-  reversed: boolean
-}
 
 // Stats go up even for an empty collection, with nothing in them to show
-function nothingIn(section: ProfileSection, rows: Loaded['rows']) {
+function nothingIn(section: ProfileSection, rows: Row[]) {
   if (!rows.length || section !== 'stats') return !rows.length
   const stats = JSON.parse(rows[0].value) as ProfileStats
   return !stats.records && !stats.mostPlayed.length
@@ -74,122 +46,27 @@ function NothingIn({ section, mine }: { section: ProfileSection; mine: boolean }
 // what their devices published.
 export function Profile({ username }: { username: string }) {
   const back = useBack('/')
-  const [saved] = useState(() => savedPage<Kept>())
-  const [head, setHead] = useState<ProfileHead | null>(saved?.head ?? null)
-  const [missing, setMissing] = useState(false)
-  const [section, setSection] = useState<ProfileSection | null>(saved?.section ?? null)
-  // kept with the section they came from: right after switching tabs, the old section's rows are
-  // still here, and a summary can't be drawn from a list of records
-  const [loaded, setLoaded] = useState<Loaded | null>(saved?.loaded ?? null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const published = usePublished(username)
+  const { head, missing, error, section, rows, records, loading } = published
   const { session } = useSession()
   const cloud = useCloud()
-  const { api, reader, who } = cloud
-  const [unfollowing, setUnfollowing] = useState(false)
-  const [blocking, setBlocking] = useState(false)
-  const { others, refresh } = useHousehold()
+  const following = useFollow(head, { onChange: published.loadHead, onBlocked: back })
+  const tabs = useStuckTabs()
 
   // records picked to add to your own collection, by their row; null when not picking
   const [picked, setPicked] = useState<Set<string> | null>(null)
   // Batch's Back button should name the profile, not the selection
   const theirs = useAddTheirs(() => rememberTitle(head!.username))
-  const [text, setText] = useState(saved?.text ?? '')
-  const [sort, setSort] = useState<SortKey>(saved?.sort ?? 'added')
-  const [reversed, setReversed] = useState(saved?.reversed ?? false)
-  const tabs = useStuckTabs()
-
-  useEffect(() => {
-    if (head) rememberPage({ head, section, loaded, text, sort, reversed } satisfies Kept)
-  }, [head, section, loaded, text, sort, reversed])
-
-  const fetchHead = useCallback(
-    () =>
-      reader
-        .profile(username)
-        .then((h) => {
-          setHead(h)
-          setSection((now) => (now && h.sections.includes(now) ? now : (h.sections[0] ?? null)))
-        })
-        .catch((e) => {
-          if (statusOf(e) === 404) setMissing(true)
-          else if (!saved) setError(`Couldn’t load this profile. ${whyNot(e)}`)
-        }),
-    [reader, username, saved],
-  )
-  useEffect(() => {
-    setPicked(null)
-    setMissing(false)
-    fetchHead()
-  }, [fetchHead])
-
-  const wanted = useRef(section)
-  wanted.current = section
-  const load = useCallback(
-    async (after?: string) => {
-      if (!section) return
-      setLoading(true)
-      setError(null)
-      try {
-        const page = await reader.profileRows(username, section, after)
-        if (wanted.current !== section) return // another tab was picked meanwhile
-        const next = page.more ? page.rows.at(-1)!.key : null
-        setLoaded((old) =>
-          after && old?.section === section
-            ? { section, rows: [...old.rows, ...page.rows], pages: old.pages + 1, more: next }
-            : { section, rows: page.rows, pages: 1, more: next },
-        )
-      } catch (e) {
-        if (wanted.current !== section) return
-        setError(`Couldn’t load ${after ? 'the rest' : 'this'}. ${whyNot(e)}`)
-        if (statusOf(e) === 404) fetchHead() // it's changed who it's for, or gone
-      } finally {
-        if (wanted.current === section) setLoading(false)
-      }
-    },
-    [reader, username, section, fetchHead],
-  )
-
-  // a list that was loaded further than its first page is left alone on the way back to it, since
-  // starting it over would lose the place
-  const keep = saved?.loaded && saved.loaded.pages > 1 ? saved.loaded.section : null
-  const kept = useRef(keep)
-  useEffect(() => {
-    if (kept.current !== section) load()
-  }, [load, section])
 
   function show(next: ProfileSection) {
     if (next === section) {
-      if (!tabs.toStart(true)) setText('')
+      if (!tabs.toStart(true)) published.setOrder({ ...published.order, text: '' })
       return
     }
-    kept.current = null
-    setSection(next)
-    setLoaded(null)
-    setText('')
-    setSort('added')
-    setReversed(false)
+    published.show(next)
     // from its start, with the tabs still pinned if they were
     tabs.toStart()
   }
-
-  const rows = loaded && loaded.section === section ? loaded.rows : null
-  const more = loaded && loaded.section === section ? loaded.more : null
-  const records = useMemo(
-    () =>
-      rows && (section === 'collection' || section === 'wantlist')
-        ? rows.map((r) => ({ key: r.key, item: JSON.parse(r.value) as ProfileItem }))
-        : null,
-    [rows, section],
-  )
-  const searching = text.trim() !== ''
-  // searching or sorting needs every record, not just the pages loaded so far
-  const wantAll = searching || sort !== 'added' || reversed
-  const shown = useMemo(() => records && arrangeShelf(records, text, sort, reversed), [records, text, sort, reversed])
-  const fetchingRest = Boolean(wantAll && records && more && !error)
-  useEffect(() => {
-    if (fetchingRest && !loading) load(more!)
-  }, [fetchingRest, loading, load, more])
 
   if (missing) {
     // your own, from before it was made private or the account was deleted
@@ -208,7 +85,7 @@ export function Profile({ username }: { username: string }) {
         {error ? (
           <Section>
             <Notice tone="error">{error}</Notice>
-            <Button variant="secondary" onClick={() => (setError(null), fetchHead())}>
+            <Button variant="secondary" onClick={published.retry}>
               Try again
             </Button>
           </Section>
@@ -225,9 +102,23 @@ export function Profile({ username }: { username: string }) {
   // someone else's records can be picked out and added to yours
   const pickable = !!session && !mine && section === 'collection' && !!rows?.length
   const picking = pickable && picked
-  const chosen = picking ? picked.size : 0
+  const chosen = picking ? picking.size : 0
   // Select all picks what the search shows
-  const allOn = Boolean(picking && shown?.length && shown.every((r) => picked.has(r.key)))
+  const allOn = Boolean(picking && records.length && records.every((r) => picking.has(r.key)))
+  function pickAll() {
+    const next = new Set(picked)
+    for (const r of records) {
+      if (allOn) next.delete(r.key)
+      else next.add(r.key)
+    }
+    setPicked(next)
+  }
+  const pick = (key: string) =>
+    setPicked((old) => {
+      const next = new Set(old)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
 
   async function review() {
     if (!rows || !picked) return
@@ -235,54 +126,10 @@ export function Profile({ username }: { username: string }) {
     await theirs.add(items)
   }
 
-  const canFollow = Boolean(api) && session?.kind !== 'demo' && !mine && head.relation !== undefined
-  const following = head.relation?.following ?? 'none'
-  async function attempt(task: () => Promise<unknown>) {
-    try {
-      await task()
-    } catch (e) {
-      toast(personError(e), { tone: 'error' })
-    }
-  }
-  async function toggleFollow() {
-    if (!api) return
-    if (following === 'accepted') return setUnfollowing(true)
-    await attempt(async () => {
-      if (following === 'pending') await api.unfollow(head!.username)
-      else await api.follow(head!.username)
-      await fetchHead()
-    })
-  }
-
-  const menu = canFollow && (
-    <Menu
-      label="More"
-      items={[{ label: `Block ${head.username}`, icon: <Ban size={18} />, danger: true, onSelect: () => setBlocking(true) }]}
-    />
-  )
+  const canFollow = Boolean(cloud.api) && !demo && !mine && head.relation !== undefined
 
   const actions = picking ? (
-    <>
-      <button
-        type="button"
-        onClick={() =>
-          setPicked((old) => {
-            const next = new Set(old)
-            for (const r of shown ?? []) {
-              if (allOn) next.delete(r.key)
-              else next.add(r.key)
-            }
-            return next
-          })
-        }
-        className="rounded-lg px-2 py-1.5 text-sm font-medium"
-      >
-        {allOn ? 'Select none' : 'Select all'}
-      </button>
-      <button type="button" onClick={() => setPicked(null)} className="rounded-lg px-2 py-1.5 text-sm font-semibold">
-        Done
-      </button>
-    </>
+    <SelectActions allOn={allOn} onAll={pickAll} onDone={() => setPicked(null)} />
   ) : (
     <>
       {pickable && (
@@ -308,7 +155,12 @@ export function Profile({ username }: { username: string }) {
           <ExternalLink size={20} />
         </IconLink>
       )}
-      {menu}
+      {canFollow && (
+        <Menu
+          label="More"
+          items={[{ label: `Block ${head.username}`, icon: <Ban size={18} />, danger: true, onSelect: following.askToBlock }]}
+        />
+      )}
     </>
   )
 
@@ -323,48 +175,17 @@ export function Profile({ username }: { username: string }) {
       <ProfileHeader
         head={head}
         about={about}
-        who={mine ? who : undefined}
+        who={mine ? cloud.who : undefined}
         mine={mine}
-        follow={canFollow ? { state: following, onClick: toggleFollow } : undefined}
-        onSaved={fetchHead}
+        follow={canFollow ? { state: following.state, onClick: following.toggle } : undefined}
+        onSaved={published.loadHead}
       />
       {head.locked && (
         <Section>
           <Notice>Only followers can see this profile.</Notice>
         </Section>
       )}
-      {unfollowing && (
-        <ConfirmDialog
-          title={`Unfollow ${head.username}?`}
-          action="Unfollow"
-          onConfirm={async () => {
-            setUnfollowing(false)
-            await attempt(async () => {
-              await api!.unfollow(head.username)
-              await fetchHead()
-            })
-          }}
-          onCancel={() => setUnfollowing(false)}
-        />
-      )}
-      {blocking && (
-        <ConfirmDialog
-          title={`Block ${head.username}?`}
-          action="Block"
-          onConfirm={async () => {
-            setBlocking(false)
-            await attempt(async () => {
-              await api!.block(head.username)
-              refresh().catch(() => {})
-              back()
-            })
-          }}
-          onCancel={() => setBlocking(false)}
-        >
-          They’ll stop following you and can’t follow you again.
-          {others.some((m) => m.username === head.username.toLowerCase()) && ' You’ll also leave the household you share.'}
-        </ConfirmDialog>
-      )}
+      {following.dialogs}
 
       {head.sections.length > 1 && section && (
         <>
@@ -399,7 +220,7 @@ export function Profile({ username }: { username: string }) {
                 <Spinner />
               ) : (
                 error && (
-                  <Button variant="secondary" onClick={() => load()}>
+                  <Button variant="secondary" onClick={() => published.load()}>
                     Try again
                   </Button>
                 )
@@ -411,101 +232,17 @@ export function Profile({ username }: { username: string }) {
             ) : section === 'year' ? (
               <YearView years={rows.map((r) => JSON.parse(r.value) as ProfileYear)} />
             ) : (
-              <>
-                {(rows.length > SHORT_LIST || more) && (
-                  <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <SearchField
-                      className="sm:w-80"
-                      label={`Search ${head.username}’s ${LABELS[section].toLowerCase()}`}
-                      placeholder="Search artist, title, label…"
-                      value={text}
-                      onChange={setText}
-                    />
-                    <div className="flex items-center gap-2">
-                      <SortPill sorts={SHELF_SORTS} sort={sort} reversed={reversed} onChange={(s, r) => (setSort(s), setReversed(r))} />
-                      <span className="ml-auto text-sm text-stone-500 tabular-nums sm:ml-2">
-                        {fetchingRest ? (
-                          <span
-                            role="status"
-                            aria-label="Loading"
-                            className="block size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-                          />
-                        ) : (
-                          !more && (searching ? `${shown!.length} of ${rows.length}` : rows.length)
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                )}
-                {!shown!.length && !fetchingRest && (
-                  <Empty
-                    title="No matches"
-                    actions={
-                      <Button variant="secondary" onClick={() => setText('')}>
-                        Clear search
-                      </Button>
-                    }
-                  />
-                )}
-                {/* the same tiles as the collection grid; each opens the release, which says if you have it, or
-                    with their copy on it when they show one */}
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                  {shown!.map(({ key, item: r }) => {
-                    const on = Boolean(picking && picked.has(key))
-                    const tile = (
-                      <>
-                        <div className="relative">
-                          <Cover
-                            item={r}
-                            className={`aspect-square w-full rounded-xl shadow-sm ring-1 ring-black/5 group-active:scale-[0.98] ${on ? 'opacity-70 ring-4 ring-accent' : ''}`}
-                          />
-                          {picking && (
-                            <span className="absolute top-2 right-2">
-                              <Tick on={on} />
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-2 truncate text-sm font-semibold">{r.title}</p>
-                        <p className="truncate text-sm text-stone-500">{r.artist}</p>
-                      </>
-                    )
-                    return (
-                      <li key={key} className="min-w-0">
-                        {picking ? (
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setPicked((old) => {
-                                const next = new Set(old)
-                                if (next.has(key)) next.delete(key)
-                                else next.add(key)
-                                return next
-                              })
-                            }
-                            className="group block w-full text-left"
-                          >
-                            {tile}
-                          </button>
-                        ) : (
-                          // your own records open as yours, not as someone's copy
-                          <Link
-                            href={mine && section === 'collection' ? `/collection/${instanceOf(key)}` : recordFrom(r, head.username, key)}
-                            className="group block"
-                          >
-                            {tile}
-                          </Link>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-                {more && !fetchingRest && (
-                  <Button variant="secondary" className="mt-4 w-full" disabled={loading} onClick={() => load(more)}>
-                    {loading ? 'Loading…' : 'Show more'}
-                  </Button>
-                )}
-              </>
+              <Shelf
+                published={published}
+                searchLabel={`Search ${head.username}’s ${LABELS[section].toLowerCase()}`}
+                // your own records open as yours, and theirs as the release, which says if you have it, or with
+                // their copy on it when they show one
+                hrefOf={({ key, item }) =>
+                  mine && section === 'collection' ? `/collection/${instanceOf(key)}` : recordFrom(item, head.username, key)
+                }
+                picked={picking || null}
+                onPick={pick}
+              />
             )}
             <p className="mt-4">
               <DiscogsCredit url={discogsCollection(head.username)} />

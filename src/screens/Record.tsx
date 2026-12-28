@@ -12,14 +12,14 @@ import { ShareButton } from '../components/ShareButton'
 import { useProfile } from '../hooks/discogsProfile'
 import { Stars } from '../components/Stars'
 import { Button, LoadError, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
-import { db, type LibraryItem } from '../db/db'
+import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
-import { useRecord } from '../hooks/library'
+import { useCopies, useRecord, useWanted } from '../hooks/library'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { useFieldMatches } from '../hooks/useFields'
-import { fieldFor } from '../lib/fields'
+import { fieldId } from '../lib/fields'
 import { discogsUrl } from '../lib/format'
 import { rememberRelease } from '../lib/barcodes'
 import { rememberContents } from '../lib/contents'
@@ -38,7 +38,7 @@ export function Record({ id }: { id: string }) {
   const meta = useCollectionMeta()
   const matches = useFieldMatches()
   const currency = useProfile()?.curr_abbr ?? 'USD'
-  const mediaField = matches ? fieldFor(matches, 'mediaCondition')?.id : undefined
+  const mediaField = fieldId(matches, 'mediaCondition')
   const release = useAsync(
     async () => {
       if (!item) return undefined
@@ -54,24 +54,10 @@ export function Record({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [removing, setRemoving] = useState(false)
-  const wanted = useKept(`wanted ${item?.releaseId}`, async () => (item ? Boolean(await db.wants.get(item.releaseId)) : false), [
-    item?.releaseId,
-  ])
+  const wanted = useWanted(item?.releaseId)
 
   // other copies of this release, and other pressings of the same album
-  const related = useKept(
-    `related ${item?.instanceId}`,
-    async () => {
-      if (!item) return { copies: [] as LibraryItem[], pressings: [] as LibraryItem[] }
-      const copies = await db.collection.where('releaseId').equals(item.releaseId).toArray()
-      const pressings = item.masterId ? await db.collection.where('masterId').equals(item.masterId).toArray() : []
-      return {
-        copies: copies.filter((c) => c.instanceId !== item.instanceId),
-        pressings: pressings.filter((p) => p.releaseId !== item.releaseId),
-      }
-    },
-    [item?.instanceId, item?.releaseId, item?.masterId],
-  )
+  const related = useCopies(item?.releaseId, item?.masterId)
 
   if (item === undefined) {
     return (
@@ -97,16 +83,11 @@ export function Record({ id }: { id: string }) {
 
   const setRating = (rating: number) => save({ rating })
   const moveTo = (folderId: number) => save({ folderId }).then(invalidateCollectionMeta)
-  const lastPlayed = matches ? fieldFor(matches, 'lastPlayed')?.id : undefined
+  const lastPlayed = fieldId(matches, 'lastPlayed')
   const setField = (field: CollectionField, value: string) => {
     const changes: Record<number, string> = { [field.id]: value }
     // a play count turned down to 0 hasn't been played, so it has no last-played date
-    if (
-      field.id === (matches ? fieldFor(matches, 'playCount')?.id : undefined) &&
-      (!value || value === '0') &&
-      lastPlayed &&
-      item.fields[lastPlayed]
-    )
+    if (field.id === fieldId(matches, 'playCount') && (!value || value === '0') && lastPlayed && item.fields[lastPlayed])
       changes[lastPlayed] = ''
     return save({ fields: changes })
   }
@@ -213,7 +194,7 @@ export function Record({ id }: { id: string }) {
 
         <YourCopies
           title="Also in your collection"
-          items={[...(related?.copies ?? []), ...(related?.pressings ?? [])]}
+          items={[...(related?.copies ?? []), ...(related?.pressings ?? [])].filter((c) => c.instanceId !== instanceId)}
           releaseId={item.releaseId}
           same="Another copy of this pressing"
         />

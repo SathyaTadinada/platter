@@ -13,7 +13,7 @@ import { useCurrency } from '../hooks/prices'
 import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useFieldMatches } from '../hooks/useFields'
-import { fieldFor } from '../lib/fields'
+import { fieldId } from '../lib/fields'
 import { discogsCollection, hoursText, plural } from '../lib/format'
 import { libraryItems } from '../lib/masters'
 import { replaceAddress } from '../lib/nav'
@@ -42,8 +42,8 @@ export function YourYear({ year: asked }: { year?: string }) {
     [],
   )
 
-  const paid = matches ? fieldFor(matches, 'purchasePrice')?.id : undefined
-  const date = matches ? fieldFor(matches, 'purchaseDate')?.id : undefined
+  const paid = fieldId(matches, 'purchasePrice')
+  const date = fieldId(matches, 'purchaseDate')
   const r = useMemo(
     () => (data ? yearReview(year, data.items, data.plays, data.lengths, { paid, date }, theirs) : undefined),
     [data, year, paid, date, theirs],

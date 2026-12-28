@@ -8,7 +8,7 @@ import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useFieldState } from '../hooks/useFields'
-import { fieldFor } from '../lib/fields'
+import { fieldId } from '../lib/fields'
 import { discogsCollection } from '../lib/format'
 import { useLibrary } from '../hooks/library'
 import { recordCollectionValue } from '../lib/pricing'
@@ -38,9 +38,9 @@ export function ValueStats() {
     `value ${currency}`,
   )
 
-  const paidField = matches ? fieldFor(matches, 'purchasePrice')?.id : undefined
-  const mediaField = matches ? fieldFor(matches, 'mediaCondition')?.id : undefined
-  const dateField = matches ? fieldFor(matches, 'purchaseDate')?.id : undefined
+  const paidField = fieldId(matches, 'purchasePrice')
+  const mediaField = fieldId(matches, 'mediaCondition')
+  const dateField = fieldId(matches, 'purchaseDate')
   const folders = useCollectionMeta().data?.folders ?? []
 
   const basis = usePriceBasis()

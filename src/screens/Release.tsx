@@ -14,11 +14,14 @@ import { IconButton, Notice, Screen, Section, Spinner, useBack } from '../compon
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { useHousehold } from '../hooks/household'
+import { useCopies, useWanted } from '../hooks/library'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
-import { cleanLabel, discogsUrl, joinArtists, sentences } from '../lib/format'
+import { sentences } from '../lib/format'
 import { wantFromRelease } from '../lib/items'
 import { editWant, sendUnsent } from '../lib/unsent'
+import { factsOf } from './release/facts'
+import { ActionPill, OwnedPill } from './release/Pills'
 import { TheirCopy, useTheirCopy } from './release/TheirCopy'
 
 // A Discogs release you looked up: everything the record page shows, plus adding it
@@ -48,18 +51,8 @@ export function Release({ id }: { id: string }) {
   const [copying, setCopying] = useState(false)
 
   const r = release.data
-  const own = useKept(
-    `own ${releaseId} ${r?.master_id}`,
-    async () => {
-      const copies = await db.collection.where('releaseId').equals(releaseId).toArray()
-      const pressings = r?.master_id
-        ? (await db.collection.where('masterId').equals(r.master_id).toArray()).filter((p) => p.releaseId !== releaseId)
-        : []
-      const wanted = Boolean(await db.wants.get(releaseId))
-      return { copies, pressings, wanted }
-    },
-    [releaseId, r?.master_id],
-  )
+  const own = useCopies(releaseId, r?.master_id)
+  const wanted = useWanted(releaseId)
   // the local index might be a few hours old; check this one live too
   const live = useAsync(() => getOwnedInstances(client, username, releaseId).catch(() => null), [releaseId], `live ${releaseId}`)
   const copyCount = Math.max(own?.copies.length ?? 0, live.data?.releases.length ?? 0)
@@ -70,9 +63,9 @@ export function Release({ id }: { id: string }) {
   async function toggleWant() {
     if (!r) return
     // as it is now, since a quick second tap comes before the heart has changed
-    const wanted = await db.wants.get(releaseId)
-    const want = wanted ?? wantFromRelease(r)
-    const on = !wanted
+    const before = await db.wants.get(releaseId)
+    const want = before ?? wantFromRelease(r)
+    const on = !before
     await editWant(want, on)
     void sendUnsent()
     if (on) toast('Added to your wantlist', { tone: 'success' })
@@ -93,7 +86,8 @@ export function Release({ id }: { id: string }) {
       </Screen>
     )
   }
-  if (!r && !theirs) {
+  const facts = factsOf(r, theirs)
+  if (!facts) {
     return (
       <Screen title="Release" back={back}>
         <Notice tone="error">{release.error?.message ?? 'Couldn’t load this release.'}</Notice>
@@ -101,19 +95,9 @@ export function Release({ id }: { id: string }) {
     )
   }
 
-  const item = theirs ?? { cover: r!.images?.[0]?.uri, thumb: r!.images?.[0]?.uri150 ?? r!.thumb }
-  const title = r?.title ?? theirs!.title
-  const artist = r ? joinArtists(r.artists) : theirs!.artist
-  const url = discogsUrl(r?.uri ?? `/release/${releaseId}`)
-  const label = r ? r.labels?.[0] && { ...r.labels[0], name: cleanLabel(r.labels[0].name) } : { name: theirs!.label, catno: theirs!.catno }
-  const digital = (r?.formats ?? []).length > 0 && r!.formats.every((f) => f.name === 'File')
-  const where = [r?.country, r?.released?.slice(0, 4) || r?.year || theirs?.year || null].filter(Boolean).join(' · ')
-  const formats = r?.formats
-    ?.map((f) =>
-      [f.qty && Number(f.qty) > 1 ? `${f.qty}× ${f.name}` : f.name, ...(f.descriptions ?? []), f.text].filter(Boolean).join(', '),
-    )
-    .join(' + ')
-  const format = formats ?? theirs?.format
+  const { title, artist, url } = facts
+  const cover = theirs ?? { cover: r!.images?.[0]?.uri, thumb: r!.images?.[0]?.uri150 ?? r!.thumb }
+  const line = (parts: unknown[] | undefined) => parts?.filter(Boolean).join(' · ')
 
   // once it's yours, this becomes your record's own page, in place
   function added(a: Added) {
@@ -130,16 +114,11 @@ export function Release({ id }: { id: string }) {
       title={title}
       back={back}
       width="wide"
-      backdrop={item.cover ?? item.thumb}
+      backdrop={cover.cover ?? cover.thumb}
       actions={
         <>
-          <IconButton
-            label={own?.wanted ? 'Remove from wantlist' : 'Add to wantlist'}
-            aria-pressed={own?.wanted}
-            disabled={!r}
-            onClick={toggleWant}
-          >
-            <Heart size={20} className={own?.wanted ? 'fill-current text-red-500' : ''} />
+          <IconButton label={wanted ? 'Remove from wantlist' : 'Add to wantlist'} aria-pressed={wanted} disabled={!r} onClick={toggleWant}>
+            <Heart size={20} className={wanted ? 'fill-current text-red-500' : ''} />
           </IconButton>
           <ShareButton url={url} title={`${artist} – ${title}`} />
         </>
@@ -149,53 +128,32 @@ export function Release({ id }: { id: string }) {
         releaseId={releaseId}
         release={r}
         loading={release.loading}
-        cover={item}
+        cover={cover}
         title={title}
         artist={artist}
-        details={[label && [label.name, label.catno !== 'none' && label.catno].filter(Boolean).join(' · '), where, format]}
-        tags={[...((r ?? theirs!).genres ?? []), ...((r ?? theirs!).styles ?? [])].map((g) => ({ label: g }))}
+        details={[line(facts.label), line(facts.where), facts.format]}
+        tags={facts.tags.map((label) => ({ label }))}
         extra={
           <>
             {(copyCount > 0 || someones) && (
               <div className="flex flex-wrap items-center gap-2">
-                {theirs && (
-                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
-                    <House size={16} aria-hidden />
-                    {copyCount ? `You and ${theirs.owner} have this` : `${theirs.owner} has this`}
-                  </p>
-                )}
-                {copyCount > 0 && !theirs && (
-                  <p className="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-3 py-1.5 text-sm font-medium text-accent-700 dark:bg-accent/20 dark:text-accent">
-                    <Check size={16} aria-hidden />
-                    {copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}
-                  </p>
+                {theirs ? (
+                  <OwnedPill icon={House}>{copyCount ? `You and ${theirs.owner} have this` : `${theirs.owner} has this`}</OwnedPill>
+                ) : (
+                  copyCount > 0 && <OwnedPill icon={Check}>{copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}</OwnedPill>
                 )}
                 {/* there when wanted, beside the record, rather than a form in the way of their copy */}
                 {theirs && mine && shared && (
-                  <button
-                    type="button"
-                    onClick={() => setCopying(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-stone-900/5 px-3 py-1.5 text-sm font-medium hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15"
-                  >
-                    <Copy size={16} aria-hidden />
+                  <ActionPill icon={Copy} onClick={() => setCopying(true)}>
                     Copy details to mine
-                  </button>
+                  </ActionPill>
                 )}
                 {/* one you both have isn't there to be added again */}
                 {someones && r && !(theirs && copyCount) && (
-                  <button
-                    type="button"
-                    onClick={() => setAdding(true)}
-                    // stands out from the tags and listen links around it, unless you already have the record or can play it at home
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ${
-                      copyCount || theirs
-                        ? 'bg-stone-900/5 hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15'
-                        : 'bg-stone-900 text-white hover:opacity-90 active:opacity-80 dark:bg-accent dark:text-accent-fg'
-                    }`}
-                  >
-                    <Plus size={16} aria-hidden />
+                  // stands out from the tags and listen links around it, unless you already have the record or can play it at home
+                  <ActionPill icon={Plus} onClick={() => setAdding(true)} stands={!copyCount && !theirs}>
                     {copyCount ? 'Add another copy' : 'Add to my collection'}
-                  </button>
+                  </ActionPill>
                 )}
               </div>
             )}
@@ -232,7 +190,7 @@ export function Release({ id }: { id: string }) {
           />
         )}
         <Section title="Market">
-          {digital ? (
+          {facts.digital ? (
             <p className="px-1 text-sm text-stone-500">Digital releases can’t be sold on Discogs.</p>
           ) : (
             <MarketPrice releaseId={releaseId} />
