@@ -39,7 +39,6 @@ async function type(label: string, value: string) {
   await act(async () => void input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
   await eventually(() => expect(api.setFieldValue).toHaveBeenCalledTimes(sent + 1))
 }
-const ticks = () => host.querySelectorAll('[aria-label="Saved"]').length
 
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
@@ -71,13 +70,19 @@ afterEach(async () => {
 })
 
 it('ticks a detail only once Discogs has it', async () => {
+  // a tick goes away by itself, so they're noted as they come
+  const ticked: (string | null)[] = []
+  new MutationObserver((changes) => {
+    for (const c of changes)
+      for (const n of c.addedNodes) if ((n as Element).getAttribute?.('aria-label') === 'Saved') ticked.push(c.target.textContent)
+  }).observe(host, { childList: true, subtree: true })
   api.setFieldValue.mockResolvedValueOnce(null)
   await type('Shop', 'Amoeba')
-  await eventually(() => expect(ticks()).toBe(1))
+  await eventually(() => expect(ticked).toEqual(['Shop']))
   api.setFieldValue.mockRejectedValueOnce(no())
   await type('Shelf', 'Top')
   await eventually(() => expect(refused).toHaveBeenCalledTimes(1))
-  expect(ticks()).toBe(1)
+  expect(ticked).toEqual(['Shop'])
   expect((await db.collection.get(9))?.fields).toEqual({ 4: 'Amoeba', 5: '' })
 })
 

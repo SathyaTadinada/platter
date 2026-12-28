@@ -158,7 +158,8 @@ describe('signing in with only a Platter account', () => {
 
     expect(await signInWithPasskey()).toMatchObject({ kind: 'token', token: 'personal-token', username: 'Me', userId: 7 })
     expect(await signInWithPassword('me', 'correct horse battery')).toMatchObject({ token: 'personal-token' })
-    for (const text of ['prf', '7,7,7', '"0":7', LOGIN.token, 'personal-token']) expect(sent.join()).not.toContain(text)
+    // with its quotes, since random encrypted text has those three letters now and then
+    for (const text of ['"prf"', '7,7,7', '"0":7', LOGIN.token, 'personal-token']) expect(sent.join()).not.toContain(text)
 
     passkey.secret = new Uint8Array(32).fill(8)
     await expect(signInWithPasskey()).rejects.toThrow(/couldn’t be opened/)
