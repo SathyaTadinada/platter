@@ -67,7 +67,7 @@ export function Privacy() {
                 ],
                 [
                   'Your Discogs sign-in',
-                  'only if you turn on “Sign in without Discogs” for a password or passkey. It’s encrypted in your browser first, and only that password or passkey opens it, so Platter can’t read it. Turning that off, changing the password, or removing the passkey deletes the copy.',
+                  'only if you turn on “Sign in without Discogs” for a password or passkey. It’s encrypted in your browser first, and only that password or passkey opens it, so Platter can’t read it. Turning that off or removing the passkey deletes the copy, and changing the password replaces it.',
                 ],
                 ['Your devices', 'each one’s name, type, and when it was last used.'],
                 [

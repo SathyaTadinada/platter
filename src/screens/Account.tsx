@@ -5,6 +5,7 @@ import {
   Image,
   KeyRound,
   Layers,
+  LogIn,
   Database,
   Plus,
   Radio,
@@ -33,6 +34,7 @@ import { Device } from './account/Device'
 import { EditPasskey } from './account/EditPasskey'
 import { GetIn } from './account/GetIn'
 import { created, explain } from './account/shared'
+import { PasswordAlone } from './account/PasswordAlone'
 import { ProfileActions, ProfileArea, ProfileShows } from './account/ProfileArea'
 import { useKeptState } from '../db/kept'
 
@@ -109,6 +111,7 @@ function SignedIn() {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [editing, setEditing] = useState<PasskeyInfo | null>(null)
   const [adding, setAdding] = useState(false)
+  const [turningOn, setTurningOn] = useState(false)
   const [offer, setOffer] = useState(() => created.now && passkeysHere())
   const attempt = async (task: () => Promise<unknown>) => {
     setError(null)
@@ -214,6 +217,7 @@ function SignedIn() {
             onSaved={reload}
           />
         )}
+        {turningOn && <PasswordAlone onClose={() => setTurningOn(false)} onSaved={reload} />}
         {adding && <AddPasskey onClose={() => setAdding(false)} onSaved={reload} />}
         {editing && (
           <EditPasskey
@@ -315,6 +319,27 @@ function SignedIn() {
                 label={account?.password === false ? 'Set a password' : 'Change password'}
                 onClick={() => setChanging(true)}
               />
+              {account?.password && account.discogsId !== null && (
+                <Row
+                  icon={<LogIn size={20} />}
+                  label="Sign in without Discogs"
+                  detail="With your password"
+                  trailing={
+                    <Switch
+                      label="Sign in without Discogs"
+                      checked={account.alone}
+                      onChange={(on) =>
+                        on
+                          ? setTurningOn(true)
+                          : attempt(async () => {
+                              await cloud.setPasswordAlone(null)
+                              await reload()
+                            })
+                      }
+                    />
+                  }
+                />
+              )}
               {passkeys?.map((p) => (
                 <Row
                   key={p.id}

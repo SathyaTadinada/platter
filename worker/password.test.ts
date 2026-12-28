@@ -4,7 +4,7 @@ import { testDB } from '../tests/d1'
 import { accountById, discogsSignIn, removePassword } from './account'
 import { clearWaysIn } from './admin'
 import { replaceLogin } from './keptLogin'
-import { setPassword, signIn, TRIES } from './password'
+import { keepWithPassword, setPassword, signIn, TRIES } from './password'
 import { deviceAccount, sha256, type SyncEnv } from './sync'
 
 const PW = 'a'.repeat(64)
@@ -75,6 +75,18 @@ describe('signing in with only a password', () => {
     await gone((env, id) => setPassword(env, id, WRONG))
     await gone((env, id) => removePassword(env.DB, id))
     await gone((env, id) => clearWaysIn(env.DB, id))
+  })
+
+  it('can be turned on for a password already set, but only by typing it, and off without', async () => {
+    const { env, id } = await setup(null)
+    await expect(keepWithPassword(env, id, KEPT, WRONG)).rejects.toMatchObject({ status: 401 })
+    expect((await accountById(env.DB, id))!.alone).toBe(false)
+    await keepWithPassword(env, id, KEPT, PW)
+    expect((await signIn(env, ME, PW)).login).toEqual(KEPT)
+    await keepWithPassword(env, id, null, null)
+    await expect(signIn(env, ME, PW)).rejects.toMatchObject({ status: 409 })
+    for (let i = 0; i < TRIES; i++) await keepWithPassword(env, id, KEPT, WRONG, DAY).catch(() => {})
+    await expect(keepWithPassword(env, id, KEPT, PW, DAY)).rejects.toMatchObject({ status: 423 })
   })
 
   it('takes a newer sign-in only from a device with the current key', async () => {

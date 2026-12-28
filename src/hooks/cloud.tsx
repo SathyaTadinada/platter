@@ -22,6 +22,7 @@ import {
   forgetAccount,
   joinWithCode,
   keepWithPasskey,
+  keepWithPassword,
   leave as leaveSync,
   refreshLogin,
   setWhatSyncs,
@@ -30,6 +31,7 @@ import {
   signInWithPasskey,
   signOutOfSync,
   stopKeepingWithPasskey,
+  stopKeepingWithPassword,
   syncNow,
   takeNeedCandidates,
   CantAlone,
@@ -81,6 +83,8 @@ export type CloudCtx = {
   pair: () => Promise<{ code: string; expiresAt: number }>
   // alone: it gets a new device in by itself, by keeping the Discogs sign-in locked with it
   changePassword: (password: string, alone: boolean) => Promise<void>
+  // the same for the password there is. null turns it off.
+  setPasswordAlone: (password: string | null) => Promise<void>
   // whether the passkey does what was asked. One that can't sign in by itself is still added.
   addPasskey: (alone: boolean) => Promise<boolean>
   setPasskeyAlone: (id: string, alone: boolean) => Promise<void>
@@ -286,6 +290,11 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     },
     changePassword: async (password, alone) => {
       if (api) await savePassword(api, username, password, alone ? loginOf(session!) : undefined)
+    },
+    setPasswordAlone: async (password) => {
+      if (!api) return
+      if (password === null) await stopKeepingWithPassword(api)
+      else await keepWithPassword(api, username, password, loginOf(session!))
     },
     addPasskey: async (alone) => (api ? addPasskey(api, alone ? loginOf(session!) : undefined) : false),
     setPasskeyAlone: async (id, alone) => {

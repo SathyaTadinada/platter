@@ -66,7 +66,7 @@ import {
   signInOptions,
   signInWithPasskey,
 } from './passkeys'
-import { setPassword, signIn } from './password'
+import { keepWithPassword, setPassword, signIn } from './password'
 import {
   deviceAccount,
   forget,
@@ -243,6 +243,7 @@ const SYNC_ACTIONS = [
   'pair',
   'password',
   'password-remove',
+  'password-login',
   'login-replace',
   'leave',
   'forget',
@@ -426,6 +427,8 @@ async function sync(req: Request, env: Env, action: SyncAction): Promise<Respons
         return await done(setPassword(syncEnv, account, parseProof(input.proof), input.login))
       case 'password-remove':
         return await done(removePassword(db, account))
+      case 'password-login':
+        return await done(keepWithPassword(syncEnv, account, input.login, input.login ? parseProof(input.proof) : null))
       case 'login-replace':
         return await done(replaceLogin(syncEnv, account, input.id, input.login, input.passkey))
       case 'leave':

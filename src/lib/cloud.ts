@@ -226,6 +226,7 @@ export type CloudApi = ProfileReader & {
   push(rows: Row[]): Promise<{ seq: number; seqs: number[] }>
   pair(): Promise<{ code: string; expiresAt: number }>
   password(proof: string, login?: KeptLogin): Promise<unknown>
+  keepWithPassword(login: KeptLogin | null, proof?: string): Promise<unknown>
   replaceLogin(id: string, login: string, passkey?: string): Promise<unknown>
   setOff(off: Category[]): Promise<{ off: Category[] }>
   leave(): Promise<unknown>
@@ -298,6 +299,7 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     push: (rows) => c('push', { rows }),
     pair: () => c('pair'),
     password: (proof, login) => c('password', { proof, login }),
+    keepWithPassword: (login, proof) => c('password-login', { login, proof }),
     replaceLogin: (id, login, passkey) => c('login-replace', { id, login, passkey }),
     setOff: (off) => c('off', { off }),
     leave: () => c('leave'),
@@ -698,15 +700,26 @@ export async function joinWithCode(username: string, code: string, entry = cloud
   await start(username, device)
 }
 
+const lockWith = async (username: string, password: string, login: Login) => keepLogin(await passwordKey(username, password), login)
+
 // login: the Discogs sign-in to keep, for a password that gets a new device in by itself
 export async function changePassword(api: CloudApi, username: string, password: string, login?: Login) {
-  const [proof, lock] = await Promise.all([
-    proofFor(username, password),
-    login && passwordKey(username, password).then((way) => keepLogin(way, login)),
-  ])
+  const [proof, lock] = await Promise.all([proofFor(username, password), login && lockWith(username, password, login)])
   await api.password(proof, lock?.kept)
   if (login && lock) await holdKey(lock.kept.id, lock.key, login)
   else await dropKey()
+}
+
+// The same for the password there already is, which has to be the right one
+export async function keepWithPassword(api: CloudApi, username: string, password: string, login: Login) {
+  const [proof, { kept, key }] = await Promise.all([proofFor(username, password), lockWith(username, password, login)])
+  await api.keepWithPassword(kept, proof)
+  await holdKey(kept.id, key, login)
+}
+
+export async function stopKeepingWithPassword(api: CloudApi) {
+  await api.keepWithPassword(null)
+  await dropKey()
 }
 
 // Logged in to Discogs again: what the account keeps is replaced with the newer sign-in, for each key this device has

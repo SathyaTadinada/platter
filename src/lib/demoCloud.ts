@@ -100,6 +100,7 @@ export function demoCloudApi(): CloudApi {
       passwordAlone = Boolean(login)
       return {}
     },
+    keepWithPassword: nothing,
     replaceLogin: nothing,
     setOff: async (off) => ({ off }),
     leave: nothing,

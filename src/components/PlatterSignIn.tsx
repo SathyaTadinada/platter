@@ -16,9 +16,7 @@ function problem(way: Way, e: unknown): string | null {
   const status = statusOf(e)
   if (status === 401) return way === 'password' ? 'Incorrect username or password.' : 'That passkey isn’t on a Platter account.'
   if (status === 409)
-    return way === 'password'
-      ? 'Your password doesn’t work here yet. Log in with Discogs, then set it again in your Platter account.'
-      : 'That passkey doesn’t work here yet. Log in with Discogs, then turn on “Sign in without Discogs” for it in your Platter account.'
+    return `${way === 'password' ? 'Your password' : 'That passkey'} doesn’t work here yet. Log in with Discogs, then turn on “Sign in without Discogs” for it in your Platter account.`
   return (e as Error).message
 }
 

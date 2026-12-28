@@ -53,6 +53,24 @@ export async function signIn(
   return { device: await newDevice(db, found.id, now, about), name: found.name, discogsId: found.discogs_id, login }
 }
 
+// Keeps the Discogs sign-in with the password there is, or stops keeping it. The password is checked first, since
+// a typo would lock the sign-in with something that never gets in. Wrong ones count like any other.
+export async function keepWithPassword(env: SyncEnv, account: string, login: unknown, proof: string | null, now = Date.now()) {
+  if (!login) return env.DB.prepare('UPDATE accounts SET kept_login = NULL WHERE id = ?1').bind(account).run()
+  const row = await env.DB.prepare(
+    `UPDATE accounts SET tries = CASE WHEN tries_day = ?1 THEN tries + 1 ELSE 1 END, tries_day = ?1
+     WHERE id = ?2 AND proof IS NOT NULL RETURNING proof, tries`,
+  )
+    .bind(Math.floor(now / DAY), account)
+    .first<{ proof: string; tries: number }>()
+  if (row && row.tries > TRIES) throw new SyncError(423, 'Too many wrong passwords today')
+  const prints = proof ? await fingerprints(env, proof) : []
+  if (!row || !prints.includes(row.proof)) throw new SyncError(401, 'Wrong password')
+  await env.DB.prepare('UPDATE accounts SET kept_login = ?2, proof = ?3, tries = 0 WHERE id = ?1 AND proof = ?4')
+    .bind(account, await toKeep(env, login), prints[0], row.proof)
+    .run()
+}
+
 // A new password opens nothing the old one locked, so the kept sign-in is replaced with it, or goes
 export async function setPassword(env: SyncEnv, account: string, proof: string, login?: unknown) {
   const kept = await toKeep(env, login)

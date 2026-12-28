@@ -75,7 +75,8 @@ export function ChangePassword({
           onConfirmChange={setConfirm}
           min={min}
         />
-        <AloneSwitch way="password" checked={alone} onChange={setAlone} />
+        {/* once there's a password, it's a switch of its own on the page */}
+        {first && <AloneSwitch way="password" checked={alone} onChange={setAlone} />}
         {error && <Notice tone="error">{error}</Notice>}
       </form>
     </Sheet>
