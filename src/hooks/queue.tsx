@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   addToFolder,
   getFields,
@@ -9,6 +9,7 @@ import {
   searchReleases,
   setFieldValue,
 } from '../api/discogs/endpoints'
+import type { DiscogsClient } from '../api/discogs/client'
 import { searchMbBarcode } from '../api/musicbrainz'
 import { holdBackground } from '../lib/task'
 import { toast } from '../components/Toaster'
@@ -20,7 +21,7 @@ import type { Metadata } from '../lib/metadata'
 import { addedWithoutEntry, addReady, applyBatchDetails, lookupPending, resetInterrupted, type AddDeps } from '../lib/queue'
 import { refreshReleases } from '../lib/sync'
 import { useCloud } from './cloud'
-import { useSession } from './session'
+import { useSession, useStillSignedIn } from './session'
 import { useSync } from './sync'
 import { plural } from '../lib/format'
 import { sendUnsent } from '../lib/unsent'
@@ -56,6 +57,15 @@ const useOnline = () => {
   return online
 }
 
+// How the batch gets records onto Discogs
+const addingWith = (client: DiscogsClient, username: string): AddDeps => ({
+  addToFolder: async (folderId, releaseId) => (await addToFolder(client, username, folderId, releaseId)).instance_id,
+  setField: (t, fieldId, value) => setFieldValue(client, username, t, fieldId, value),
+  setRating: (t, rating) => rateInstance(client, username, t, rating),
+  removeWant: (releaseId) => removeWant(client, username, releaseId),
+  ownedInstances: async (releaseId) => (await getOwnedInstances(client, username, releaseId)).releases,
+})
+
 // Works through the batch in the background: looks up scans as soon as there's
 // a connection, and finishes an add-to-collection run even across reloads.
 export function QueueProvider({ children }: { children: ReactNode }) {
@@ -79,13 +89,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     more.current = false
     void lookupsNow.current()
   }
-  const who = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    who.current = session?.username ?? null
-    return () => {
-      who.current = null
-    }
-  }, [session?.username])
+  const isSignedIn = useStillSignedIn()
 
   const lookups = useCallback(async () => {
     if (busy.current || adding.current) {
@@ -121,20 +125,12 @@ export function QueueProvider({ children }: { children: ReactNode }) {
       await looking.current
       busy.current = true
       const release = holdBackground()
-      const u = session.username
       // edits still on their way go first, or they'd land on top of what this fills in
       await sendUnsent()
-      const still = () => who.current === u
-      const deps: AddDeps = {
-        addToFolder: async (folderId, releaseId) => (await addToFolder(client, u, folderId, releaseId)).instance_id,
-        setField: (t, fieldId, value) => setFieldValue(client, u, t, fieldId, value),
-        setRating: (t, rating) => rateInstance(client, u, t, rating),
-        removeWant: (releaseId) => removeWant(client, u, releaseId),
-        ownedInstances: async (releaseId) => (await getOwnedInstances(client, u, releaseId)).releases,
-      }
+      const still = () => isSignedIn(session.username)
       try {
         const wants = new Set((await db.wants.toArray()).map((w) => w.releaseId))
-        const r = await addReady(deps, {
+        const r = await addReady(addingWith(client, session.username), {
           ...job,
           wants,
           claim: claimNow.current,
@@ -155,7 +151,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
         const missing = [...new Set([...r.missing, ...(job.at ? await addedWithoutEntry(job.at) : [])])]
         if (missing.length) {
           // just those records when that's quicker, else the whole collection
-          const done = await refreshReleases(client, u, missing, still).catch(() => false)
+          const done = await refreshReleases(client, session.username, missing, still).catch(() => false)
           if (!done) sync(true)
         }
       } finally {

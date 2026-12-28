@@ -13,11 +13,11 @@ let cache: { at: number; user: string; meta: Meta } | null = null
 const MAX_AGE = 5 * 60 * 1000
 
 // Bumped when crates or fields change, so open screens fetch again
-const meta = createVersion()
+const version = createVersion()
 
 export const invalidateCollectionMeta = () => {
   cache = null
-  meta.bump()
+  version.bump()
 }
 
 export async function loadCollectionMeta(client: DiscogsClient, username: string, maxAge = MAX_AGE): Promise<Meta> {
@@ -30,6 +30,6 @@ export async function loadCollectionMeta(client: DiscogsClient, username: string
 
 export function useCollectionMeta() {
   const { client, username } = useSignedIn()
-  const v = meta.useVersion()
+  const v = version.useVersion()
   return useAsync(() => loadCollectionMeta(client, username), [client, username, v], `meta ${username}`)
 }

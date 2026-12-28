@@ -11,8 +11,8 @@ import { Cover } from '../components/Cover'
 import { CrateSelect } from '../components/CrateSelect'
 import { PlaySummary } from '../components/PlayButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { RecordRow, statList } from '../components/stats'
-import { Button, buttonClass, List, Notice, Screen, Section, Spinner } from '../components/ui'
+import { RecordRow } from '../components/stats'
+import { listClass, Button, buttonClass, List, Notice, Screen, Section, Spinner } from '../components/ui'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { invalidateCollectionMeta, useCollectionMeta } from '../hooks/useCollectionMeta'
 import { useLogPlay } from '../hooks/plays'
@@ -246,7 +246,7 @@ function Playing({ barcode }: { barcode: string }) {
       >
         <div className="mt-6">
           <Section title="Which one’s on?">
-            <ul className={statList}>
+            <ul className={listClass}>
               {copies.map((c) => (
                 <li key={c.instanceId}>
                   <RecordRow item={c} detail={[c.owner, c.format, c.year || null].filter(Boolean).join(' · ')} onClick={() => play(c)} />
@@ -275,7 +275,7 @@ function Playing({ barcode }: { barcode: string }) {
         <div className="mt-6 space-y-6">
           {pressings.length > 0 && (
             <Section title="In your collection">
-              <ul className={statList}>
+              <ul className={listClass}>
                 {pressings.map((p) => (
                   <li key={p.instanceId}>
                     <RecordRow item={p} detail={[p.format, p.year || null].filter(Boolean).join(' · ')} onClick={() => play(p)}>
@@ -296,7 +296,7 @@ function Playing({ barcode }: { barcode: string }) {
               {several ? (
                 <>
                   <p className="px-1 text-sm text-stone-500">Which pressing is it? Tap yours to add it and log the play.</p>
-                  <ul className={statList}>
+                  <ul className={listClass}>
                     {cards.map((c, i) => (
                       <li key={c.id}>
                         <RecordRow

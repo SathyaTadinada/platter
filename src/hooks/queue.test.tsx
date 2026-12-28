@@ -17,7 +17,7 @@ vi.mock('../lib/sync', () => ({ refreshReleases: api.refresh }))
 
 const session = { client: {}, session: { username: 'me' } }
 const sync = { sync: vi.fn() }
-vi.mock('./session', () => ({ useSession: () => session }))
+vi.mock('./session', () => ({ useSession: () => session, useStillSignedIn: () => () => true }))
 vi.mock('./sync', () => ({ useSync: () => sync }))
 // a new function on every render, as the real one is
 vi.mock('./cloud', () => ({ useCloud: () => ({ claim: async () => true }) }))

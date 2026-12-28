@@ -261,6 +261,8 @@ export function Screen({
   )
 }
 
+const wayOn = 'ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+
 // info: a note about the section, behind an (i) next to the title. Or the section shows more
 // itself: details is whether that's open, and the (i) toggles it.
 // link: a way on from the section (See all, someone's profile), at the end of its title. action: the
@@ -299,16 +301,12 @@ export function Section({
             </button>
           )}
           {link && (
-            <Link href={link.href} className="ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
+            <Link href={link.href} className={wayOn}>
               {link.label}
             </Link>
           )}
           {action && (
-            <button
-              type="button"
-              onClick={action.onClick}
-              className="ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
-            >
+            <button type="button" onClick={action.onClick} className={wayOn}>
               {action.label}
             </button>
           )}
@@ -332,13 +330,13 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   )
 }
 
+// a card of rows with lines between them
+export const listClass =
+  'divide-y divide-stone-200 overflow-clip rounded-2xl bg-white ring-1 ring-stone-200 dark:divide-stone-800 dark:bg-stone-900 dark:ring-stone-800'
+
 // Grouped list, like iOS settings
 export function List({ children }: { children: ReactNode }) {
-  return (
-    <ul className="divide-y divide-stone-200 overflow-clip rounded-2xl bg-white ring-1 ring-stone-200 dark:divide-stone-800 dark:bg-stone-900 dark:ring-stone-800">
-      {children}
-    </ul>
-  )
+  return <ul className={listClass}>{children}</ul>
 }
 
 // On the corner of an icon (in something relative): this way to what's waiting for an answer
@@ -555,7 +553,6 @@ export function Switch({
 }
 
 // The ::after pads the hit area out to 44px for fingers without changing the look
-// danger: turns red on hover, for buttons that delete, remove, or sign something out
 const iconClass =
   'relative rounded-full p-2 text-stone-700 after:absolute after:-inset-1 hover:bg-stone-900/8 active:bg-stone-900/8 disabled:opacity-40 max-[359px]:p-1.5 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10'
 
@@ -572,6 +569,7 @@ export function IconLink({ label, href, external, children }: { label: string; h
   )
 }
 
+// danger: turns red on hover, for buttons that delete, remove, or sign something out
 export function IconButton({
   label,
   children,
@@ -592,7 +590,6 @@ export function IconButton({
   )
 }
 
-// Goes back in history when there is somewhere to go, otherwise to a fallback
 // Back to the previous page in this tab, or to the fallback if there isn't one
 export function useBack(fallback?: string) {
   const [, navigate] = useLocation()

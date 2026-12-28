@@ -1,8 +1,8 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { formatLoan, lentFor, loanName, parseLoan } from '../lib/loans'
 import { Row } from './CopyDetails'
+import { SuggestInput } from './SuggestInput'
 import { toast } from './Toaster'
-import { inline } from './ui'
 
 // The Lent To field on a record page: who has it and for how long, or the name typed in like
 // any other field (saved with today's date, so the page can say how long it's been out)
@@ -19,7 +19,6 @@ export function LoanField({
   saved: boolean
   onSave: (v: string) => Promise<boolean> // whether it saved
 }) {
-  const id = useId()
   const [draft, setDraft] = useState('')
   const loan = parseLoan(value)
   const names = [...new Set(suggestions.map(loanName))]
@@ -52,27 +51,15 @@ export function LoanField({
           </button>
         </span>
       ) : (
-        <>
-          <input
-            aria-label={label}
-            value={draft}
-            placeholder="Add"
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={lend}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            list={names.length ? `${id}-names` : undefined}
-            autoComplete="off"
-            autoCapitalize="words"
-            className={inline}
-          />
-          {names.length > 0 && (
-            <datalist id={`${id}-names`}>
-              {names.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-          )}
-        </>
+        <SuggestInput
+          label={label}
+          value={draft}
+          suggestions={names}
+          onChange={setDraft}
+          onBlur={lend}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          autoCapitalize="words"
+        />
       )}
     </Row>
   )

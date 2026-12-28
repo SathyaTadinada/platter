@@ -22,9 +22,10 @@ import { QueueProvider } from './hooks/queue'
 import { SyncProvider } from './hooks/sync'
 import { useKeepPlayFields, usePlayFields, useTrimPlays } from './hooks/plays'
 import { setPlayFields } from './lib/plays'
+import { useSavedScroll } from './hooks/savedScroll'
 import { useNewRecordPrices } from './hooks/prices'
 import { loadPages, page } from './lib/page'
-import { rememberScroll, savedScroll, scroller, sectionFor, trackLocation } from './lib/nav'
+import { rememberScroll, sectionFor, trackLocation } from './lib/nav'
 import { signInWithOAuth } from './lib/signIn'
 import { Batch } from './screens/Batch'
 import { Results } from './screens/Results'
@@ -144,30 +145,24 @@ function Routes({ error }: { error?: string }) {
           {/* a record opened from someone's profile, read-only */}
           <Route path="/release/:id">
             {(p) => (
-              <CloudProvider>
-                <Visitor>
-                  <VisitorRelease id={p.id!} />
-                </Visitor>
-              </CloudProvider>
+              <Visitor>
+                <VisitorRelease id={p.id!} />
+              </Visitor>
             )}
           </Route>
           {/* a profile is for anyone with the link, signed in or not */}
           <Route path="/u/:username/people">
             {(p) => (
-              <CloudProvider>
-                <Visitor>
-                  <ProfilePeople username={p.username!} />
-                </Visitor>
-              </CloudProvider>
+              <Visitor>
+                <ProfilePeople username={p.username!} />
+              </Visitor>
             )}
           </Route>
           <Route path="/u/:username">
             {(p) => (
-              <CloudProvider>
-                <Visitor>
-                  <Profile key={p.username} username={p.username!} />
-                </Visitor>
-              </CloudProvider>
+              <Visitor>
+                <Profile key={p.username} username={p.username!} />
+              </Visitor>
             )}
           </Route>
           <Route>
@@ -241,21 +236,23 @@ function Routes({ error }: { error?: string }) {
 function Visitor({ children }: { children: ReactNode }) {
   const logo = useLogoSpin()
   return (
-    <div className="fixed inset-0 flex flex-col">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 pt-[env(safe-area-inset-top)] dark:border-stone-800 dark:bg-stone-950">
-        <Link href="/" className="flex min-h-14 items-center gap-2 text-xl font-bold tracking-tight" {...logo.hover}>
-          <Disc3 size={26} {...logo.disc} aria-hidden />
-          Platter
-        </Link>
-        <Link href="/" className={buttonClass('primary', 'min-h-9 px-4 text-sm')}>
-          Try Platter
-        </Link>
-      </header>
-      <PageArea>
-        <Slide />
-        {children}
-      </PageArea>
-    </div>
+    <CloudProvider>
+      <div className="fixed inset-0 flex flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 pt-[env(safe-area-inset-top)] dark:border-stone-800 dark:bg-stone-950">
+          <Link href="/" className="flex min-h-14 items-center gap-2 text-xl font-bold tracking-tight" {...logo.hover}>
+            <Disc3 size={26} {...logo.disc} aria-hidden />
+            Platter
+          </Link>
+          <Link href="/" className={buttonClass('primary', 'min-h-9 px-4 text-sm')}>
+            Try Platter
+          </Link>
+        </header>
+        <PageArea>
+          <Slide />
+          {children}
+        </PageArea>
+      </div>
+    </CloudProvider>
   )
 }
 
@@ -316,29 +313,7 @@ function Shell({ children }: { children: ReactNode }) {
   // Collection stays as it is behind a page opened from it, so going back is immediate
   const kept = useRef(false)
   kept.current = home || (kept.current && sectionFor(path) === 'collection')
-  useEffect(() => {
-    const el = scroller()
-    const target = savedScroll()
-    if (!el || el.scrollTop === target) return
-    el.scrollTo(0, 0)
-    if (!target) return
-    // the page may still be loading its content; keep trying for a moment
-    const until = Date.now() + 1000
-    // the browser would move the page along with whatever comes in above, like the room for its header
-    el.style.overflowAnchor = 'none'
-    let frame = 0
-    const tick = () => {
-      el.scrollTo(0, target)
-      if (Math.abs(el.scrollTop - target) > 1 && Date.now() < until) frame = requestAnimationFrame(tick)
-    }
-    tick()
-    const settled = setTimeout(() => (el.style.overflowAnchor = ''), 1000)
-    return () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(settled)
-      el.style.overflowAnchor = ''
-    }
-  }, [path])
+  useSavedScroll(path)
 
   return (
     // printed, it's just the page, running onto as many sheets as it needs

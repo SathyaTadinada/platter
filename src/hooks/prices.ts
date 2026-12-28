@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DiscogsClient } from '../api/discogs/client'
-import { useProfile } from '../hooks/discogsProfile'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { fetchContents, staleContents } from '../lib/contents'
@@ -12,6 +11,7 @@ import { dueOf } from '../lib/due'
 import { DISCOGS_MAX_AGE } from '../db/cache'
 import { backgroundHeld } from '../lib/task'
 import { isFresh, type PriceEntry } from '../lib/value'
+import { useProfile } from './discogsProfile'
 import { useSignedIn } from './session'
 
 // One price check at a time, shared by every screen, so it keeps going while
@@ -39,6 +39,16 @@ const set = (patch: Partial<CheckState>) => {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+type CatchUp = {
+  stage?: CheckState['stage']
+  due: { id: number; upkeep: boolean }[]
+  gets: (id: number) => { path: string; query?: Record<string, string> }[] // what it asks Discogs for
+  fetch: (id: number) => Promise<number> // how many requests it took
+  giveWay?: () => boolean // stop early for something more pressing
+}
+
+const SIGN_AHEAD = 20 // requests signed together, a little before they're made
+
 export async function checkPrices(client: DiscogsClient, releaseIds: number[], currency: string) {
   if (busy) {
     // added to any waiting already, so a smaller one (the stylus page's) doesn't replace a full one
@@ -58,69 +68,55 @@ export async function checkPrices(client: DiscogsClient, releaseIds: number[], c
       return !stopRequested
     }
     const bg = client.background
-    // signs the next few requests together, a little before they're made
-    const AHEAD = 20
-    const ahead = (i: number, gets: (id: number) => { path: string; query?: Record<string, string> }[], ids: number[]) =>
-      i % AHEAD === 0 ? bg.prepare(ids.slice(i, i + AHEAD).flatMap(gets)) : Promise.resolve()
-    // Looks up each of a list of things, one after another. Any that fail are tried again next time.
-    const catchUp = async (
-      stage: CheckState['stage'] | null, // null goes unseen,
-      due: { id: number; upkeep: boolean }[],
-      pathOf: (id: number) => string,
-      fetchOne: (id: number) => Promise<number>, // how many requests it took
-      giveWay = () => false,
-    ) => {
+    // Looks up each of a list of things, one after another. Without a stage it goes on unseen.
+    const catchUp = async ({ stage, due, gets, fetch, giveWay = () => false }: CatchUp) => {
       if (!due.length || stopRequested) return
       if (stage) set({ running: true, stage, done: 0, total: due.length, error: null })
       try {
-        const ids = due.map((d) => d.id)
         for (const [i, { id, upkeep }] of due.entries()) {
           if (giveWay() || !(await wait())) break
-          await ahead(i, (x) => [{ path: pathOf(x) }], ids)
-          const requests = await fetchOne(id)
+          if (i % SIGN_AHEAD === 0) await bg.prepare(due.slice(i, i + SIGN_AHEAD).flatMap((d) => gets(d.id)))
+          const requests = await fetch(id)
           if (stage) set({ done: state.done + 1 })
           await sleep(backgroundGapMs(client, upkeep) * requests)
         }
-      } catch {
-        // try again next time
+      } finally {
+        if (stage) set({ running: false })
       }
-      if (stage) set({ running: false })
     }
-    const release = (id: number) => `/releases/${id}`
+    const release = (id: number) => [{ path: `/releases/${id}` }]
+    // only prices say when they fail: the rest is tried again next time
+    const quietly = (work: Promise<void>) => work.catch(() => {})
+
     // original years first: there's one per album, and the collection's decades depend on them
-    await catchUp(
-      'years',
-      await staleMasters(),
-      (id) => `/masters/${id}`,
-      async (id) => (await fetchMasterYear(bg, id)).requests,
+    await quietly(
+      catchUp({
+        stage: 'years',
+        due: await staleMasters(),
+        gets: (id) => [{ path: `/masters/${id}` }],
+        fetch: async (id) => (await fetchMasterYear(bg, id)).requests,
+      }),
     )
     // then running times of played records, for stylus hours
-    await catchUp('lengths', await staleLengths(), release, (id) => fetchLength(bg, id).then(() => 1))
-    if (todo.length && !stopRequested) {
-      set({ running: true, stage: 'prices', done: 0, total: todo.length, error: null })
-      const ids = todo.map((t) => t.id)
-      for (const [i, { id, upkeep }] of todo.entries()) {
-        if (!(await wait())) break
-        await ahead(
-          i,
-          (r) => [{ path: `/marketplace/stats/${r}`, query: { curr_abbr: currency } }, { path: `/marketplace/price_suggestions/${r}` }],
-          ids,
-        )
-        const { requests } = await fetchPrice(bg, id, currency)
-        set({ done: state.done + 1 })
-        await sleep(backgroundGapMs(client, upkeep) * requests)
-      }
-      set({ running: false })
-    }
+    await quietly(catchUp({ stage: 'lengths', due: await staleLengths(), gets: release, fetch: (id) => fetchLength(bg, id).then(() => 1) }))
+    await catchUp({
+      stage: 'prices',
+      due: todo,
+      gets: (id) => [
+        { path: `/marketplace/stats/${id}`, query: { curr_abbr: currency } },
+        { path: `/marketplace/price_suggestions/${id}` },
+      ],
+      fetch: async (id) => (await fetchPrice(bg, id, currency)).requests,
+    })
     // last, what's on each record, so Collection can be searched by song and credit. It takes a request
-    // for every record, so it doesn't
-    // count as running, and prices asked for meanwhile go ahead of it.
-    await catchUp(
-      null,
-      await staleContents(),
-      release,
-      (id) => fetchContents(bg, id).then(() => 1),
-      () => pending !== null,
+    // for every record, so it doesn't count as running, and prices asked for meanwhile go ahead of it.
+    await quietly(
+      catchUp({
+        due: await staleContents(),
+        gets: release,
+        fetch: (id) => fetchContents(bg, id).then(() => 1),
+        giveWay: () => pending !== null,
+      }),
     )
   } catch (e) {
     set({ running: false, error: stopRequested ? null : (e as Error).message })

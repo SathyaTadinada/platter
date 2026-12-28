@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { Card, Section, Spinner } from '../components/ui'
+import { listClass, Card, Section, Spinner } from '../components/ui'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { usePriceBasis } from '../hooks/priceBasis'
@@ -14,7 +14,7 @@ import { useLibrary } from '../hooks/library'
 import { recordCollectionValue } from '../lib/pricing'
 import { valueLayout, type ValueKey } from '../lib/statsLayout'
 import { change, formatMoney, valueOf } from '../lib/value'
-import { ChartColumns, RecordRow, statCard, statList } from '../components/stats'
+import { ChartColumns, RecordRow, statCard } from '../components/stats'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { shortDate, type Money, type Valued } from './value/shared'
@@ -85,7 +85,7 @@ export function ValueStats() {
     ),
     top: valued.length > 0 && (
       <Section title="Most valuable">
-        <ul className={statList}>
+        <ul className={listClass}>
           {valued.slice(0, TOP).map(({ item, value }) => (
             <li key={item.instanceId}>
               <RecordRow item={item}>

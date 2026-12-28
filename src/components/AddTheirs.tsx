@@ -39,8 +39,7 @@ export function useAddTheirs(onAdded: () => void) {
   }
 }
 
-// Which of their details come too, when
-// they show some, and what to do about ones already in the collection, as an import asks.
+// Which of their details come too, when they show some, and what to do about ones already in the collection, as an import asks.
 function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdded: () => void; onClose: () => void }) {
   const from = picked.every((p) => p.from === picked[0].from) ? `${picked[0].from}’s` : 'their'
   const [copies, setCopies] = useState(false)

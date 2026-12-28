@@ -2,9 +2,9 @@ import { Heart } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useHouseholdNote } from '../components/HouseholdCopies'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { RecordRow, statList } from '../components/stats'
+import { RecordRow } from '../components/stats'
 import { toast } from '../components/Toaster'
-import { Empty, Notice, Screen, Spinner, useBack } from '../components/ui'
+import { listClass, Empty, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db, type WantItem } from '../db/db'
 import { useKept } from '../db/kept'
 import { checkPrices, useCurrency, useFreshPrices, usePriceCheck } from '../hooks/prices'
@@ -82,7 +82,7 @@ export function Wantlist() {
       ) : !wants.length ? (
         <Empty icon={Heart} title="Nothing on your wantlist" text="Tap the heart on a record to add it here." />
       ) : (
-        <ul className={statList}>
+        <ul className={listClass}>
           {sorted.map((w) => {
             const price = prices?.get(w.releaseId)
             return (

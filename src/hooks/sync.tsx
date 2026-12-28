@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 import { toast } from '../components/Toaster'
 import { getProfile } from '../api/discogs/endpoints'
 import { DiscogsError, type DiscogsClient } from '../api/discogs/client'
@@ -10,7 +10,7 @@ import { checkPrices, stopPriceCheck } from './prices'
 import { recheckSession } from '../lib/signIn'
 import { changedElsewhere, isStale, syncCollection, syncWants } from '../lib/sync'
 import { RETRY_AFTER, useOnReturn } from './onReturn'
-import { useSession } from './session'
+import { useSession, useStillSignedIn } from './session'
 import { useSendUnsent } from './unsent'
 
 type SyncState = { running: boolean; label: string; done: number; total: number; error: string | null }
@@ -30,15 +30,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const syncRef = useRef<(force?: boolean) => Promise<void>>(async () => {})
   const failures = useRef(0)
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
-  // who's signed in, or null once they've signed out, which a sync still on its way has to notice
-  const who = useRef<string | null>(null)
-  useLayoutEffect(() => {
-    who.current = session?.username ?? null
-    return () => {
-      who.current = null
-    }
-  }, [session?.username])
-  useSendUnsent(useCallback((username) => who.current === username, []))
+  const isSignedIn = useStillSignedIn()
+  useSendUnsent(isSignedIn)
 
   const sync = useCallback(
     // quiet: a forced one nobody asked for, so it says nothing if it fails
@@ -46,7 +39,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       // nothing goes to Discogs while it isn't accepting the sign-in
       if (!client || !session || session.expired || busy.current) return
       busy.current = true
-      const still = () => who.current === session.username
+      const still = () => isSignedIn(session.username)
       clearTimeout(retry.current)
       try {
         if (force || (await isStale('collectionSyncedAt'))) {
@@ -101,7 +94,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const looked = useRef(0)
   const catchUp = useCallback(async () => {
     if (!client || !session || session.expired) return
-    const still = () => who.current === session.username
+    const still = () => isSignedIn(session.username)
     const syncedAt = () => getSetting<number>('collectionSyncedAt')
     const before = await syncedAt()
     if (!still()) return

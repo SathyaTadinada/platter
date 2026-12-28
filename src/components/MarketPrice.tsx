@@ -2,7 +2,7 @@ import { shortGrade } from '../lib/format'
 import { ExternalLink as ExternalIcon } from 'lucide-react'
 import { useCurrency, usePrice } from '../hooks/prices'
 import { formatMoney } from '../lib/value'
-import { ExternalLink } from './ui'
+import { ExternalLink, listClass } from './ui'
 
 export function MarketPrice({ releaseId, mediaCondition }: { releaseId: number; mediaCondition?: string }) {
   const currency = useCurrency()
@@ -39,7 +39,7 @@ export function MarketPrice({ releaseId, mediaCondition }: { releaseId: number; 
     )
 
   return (
-    <div className="divide-y divide-stone-200 overflow-clip rounded-2xl bg-white ring-1 ring-stone-200 dark:divide-stone-800 dark:bg-stone-900 dark:ring-stone-800">
+    <div className={listClass}>
       <dl className="divide-y divide-stone-200 dark:divide-stone-800">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-3 px-4 py-2.5">

@@ -1,9 +1,10 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { CollectionField } from '../../api/discogs/types'
 import { DateInput } from '../../components/DateInput'
 import { kindOf, Row } from '../../components/CopyDetails'
 import { PriceInput } from '../../components/PriceInput'
 import { Select } from '../../components/Select'
+import { SuggestInput } from '../../components/SuggestInput'
 import { Sheet } from '../../components/Sheet'
 import { Button, inline, List } from '../../components/ui'
 import { useFieldSuggestions } from '../../hooks/useFields'
@@ -33,7 +34,6 @@ export function BulkEditSheet({
   onApply: (changes: Record<number, string>) => void
   onClose: () => void
 }) {
-  const id = useId()
   const [changes, setChanges] = useState<Record<number, string>>({})
   const [stores, locations] = useFieldSuggestions(matches, ['purchasedFrom', 'location'])
   const keyOf = (f: CollectionField) => matches?.find((m) => m.field?.id === f.id)?.spec.key
@@ -129,22 +129,7 @@ export function BulkEditSheet({
               const list = key === 'purchasedFrom' ? stores : key === 'location' ? locations : []
               return (
                 <Row key={f.id} label={f.name}>
-                  <input
-                    aria-label={f.name}
-                    value={value}
-                    placeholder={KEEP_LABEL}
-                    onChange={(e) => typed(f, e.target.value)}
-                    list={list.length ? `${id}-${f.id}` : undefined}
-                    autoComplete="off"
-                    className={inline}
-                  />
-                  {list.length > 0 && (
-                    <datalist id={`${id}-${f.id}`}>
-                      {list.map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
-                  )}
+                  <SuggestInput label={f.name} value={value} suggestions={list} placeholder={KEEP_LABEL} onChange={(v) => typed(f, v)} />
                 </Row>
               )
             }

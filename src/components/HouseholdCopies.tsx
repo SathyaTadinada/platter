@@ -5,8 +5,8 @@ import { useHousehold } from '../hooks/household'
 import { householdNote } from '../lib/household'
 import { HousemateCopy } from './HousemateCopy'
 import { Avatar } from './Profile'
-import { RecordRow, statList } from './stats'
-import { Section } from './ui'
+import { RecordRow } from './stats'
+import { listClass, Section } from './ui'
 
 // Your housemates' copies of a release and of its other pressings, each opening theirs. On your own
 // record's page (mine), the same pressing opens over it, since the page would be about the same record.
@@ -29,7 +29,7 @@ export function HouseholdCopies({
   if (!found.length) return null
   return (
     <Section title="In your household">
-      <ul className={statList}>
+      <ul className={listClass}>
         {found.map((i) => (
           <li key={`${i.owner} ${i.instanceId}`}>
             {mine && i.releaseId === releaseId ? (

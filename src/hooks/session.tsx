@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DiscogsClient } from '../api/discogs/client'
 import { getDemoFetch, isDemoLocal } from '../demo/registry'
 import { authFromSession } from '../auth/auth'
@@ -24,6 +24,13 @@ const refused: typeof fetch = async () =>
     headers: { 'Content-Type': 'application/json' },
   })
 
+function clientFor(session: Session, auth: Auth, onRejected: () => void) {
+  const demoFetch = session.kind === 'demo' ? getDemoFetch() : null
+  if (demoFetch) return new DiscogsClient(auth, demoFetch, undefined, undefined, undefined, isDemoLocal)
+  if (session.expired) return new DiscogsClient(auth, refused, undefined, undefined, undefined, () => true)
+  return new DiscogsClient(auth, watching(onRejected))
+}
+
 // Calls back when Discogs answers a request with 401, whatever asked for it
 const watching =
   (rejected: () => void): typeof fetch =>
@@ -39,17 +46,7 @@ export function SessionProvider({ initial, children }: { initial: Session | null
   useLayoutEffect(() => setAccentScope(!session ? 'none' : session.kind === 'demo' ? 'demo' : 'user'), [session])
   const value = useMemo(() => {
     const auth = session ? authFromSession(session) : null
-    const demoFetch = session?.kind === 'demo' ? getDemoFetch() : null
-    const client = auth
-      ? demoFetch
-        ? new DiscogsClient(auth, demoFetch, undefined, undefined, undefined, isDemoLocal)
-        : session?.expired
-          ? new DiscogsClient(auth, refused, undefined, undefined, undefined, () => true)
-          : new DiscogsClient(
-              auth,
-              watching(() => rejected.current()),
-            )
-      : null
+    const client = session && auth && clientFor(session, auth, () => rejected.current())
     return { session, auth, client, setSession }
   }, [session])
 
@@ -75,6 +72,19 @@ export function useSession() {
   const ctx = useContext(SessionContext)
   if (!ctx) throw new Error('useSession outside SessionProvider')
   return ctx
+}
+
+// Whether someone is still the one signed in, which work that takes a while checks before it saves anything
+export function useStillSignedIn() {
+  const { session } = useSession()
+  const who = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    who.current = session?.username ?? null
+    return () => {
+      who.current = null
+    }
+  }, [session?.username])
+  return useCallback((username: string) => who.current === username, [])
 }
 
 // For screens that only render when signed in

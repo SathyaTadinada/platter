@@ -3,6 +3,7 @@ import { Link } from 'wouter'
 import type { Release } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { songsOf } from '../lib/contents'
+import { plural } from '../lib/format'
 import { useOthersWith } from '../hooks/library'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
@@ -11,8 +12,8 @@ import { Identifiers } from './Identifiers'
 import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
 import { DiscogsCredit } from './ReleaseCardView'
-import { RecordRow, statList } from './stats'
-import { endsPage, Notice, Section, Spinner } from './ui'
+import { RecordRow } from './stats'
+import { listClass, endsPage, Notice, Section, Spinner } from './ui'
 
 export type Tag = { label: string; href?: string }
 
@@ -96,7 +97,7 @@ export function RecordLayout({
                 onClick={() => setViewing(true)}
                 className="relative mx-auto mt-3 block rounded-full bg-stone-900/5 px-3 py-1 text-xs font-medium text-stone-600 after:absolute after:-inset-y-2.5 hover:bg-stone-900/10 dark:bg-white/10 dark:text-stone-300 dark:hover:bg-white/15"
               >
-                {photos === 1 ? '1 photo' : `${photos} photos`}
+                {plural(photos, 'photo')}
               </button>
             )}
           </div>
@@ -187,7 +188,7 @@ export function YourCopies({
   if (!items.length) return null
   return (
     <Section title={title}>
-      <ul className={statList}>
+      <ul className={listClass}>
         {items.map((o) => (
           <li key={o.instanceId}>
             <RecordRow

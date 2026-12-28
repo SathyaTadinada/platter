@@ -1,10 +1,10 @@
-import { useId } from 'react'
 import type { CollectionField } from '../api/discogs/types'
 import { useFieldSuggestions } from '../hooks/useFields'
 import { Row } from './CopyDetails'
 import { DateInput } from './DateInput'
 import { PriceInput } from './PriceInput'
 import { Select } from './Select'
+import { SuggestInput } from './SuggestInput'
 import { fieldFor, type FieldKey, type FieldMatch } from '../lib/fields'
 import type { Metadata } from '../lib/metadata'
 import { inline, List } from './ui'
@@ -21,7 +21,6 @@ type Props = {
 // Condition, purchase details, location, and notes. Fields the user hasn't set
 // up on Discogs either fall back to Notes (marked) or aren't shown.
 export function MetadataForm({ value, onChange, matches, parts = ['conditions', 'price', 'date', 'store', 'location', 'notes'] }: Props) {
-  const id = useId()
   const [stores, locations] = useFieldSuggestions(matches, ['purchasedFrom', 'location'])
   const field = (k: FieldKey) => (matches ? fieldFor(matches, k) : null)
   const notes = field('notes')
@@ -77,20 +76,7 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
         )}
         {shown('store') && (
           <Row label={label('Purchased From', 'purchasedFrom')}>
-            <input
-              aria-label="Purchased from"
-              value={value.store ?? ''}
-              onChange={(e) => set('store', e.target.value)}
-              list={`${id}-stores`}
-              autoComplete="off"
-              placeholder="Add"
-              className={inline}
-            />
-            <datalist id={`${id}-stores`}>
-              {stores.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
+            <SuggestInput label="Purchased from" value={value.store ?? ''} suggestions={stores} onChange={(v) => set('store', v)} />
           </Row>
         )}
         {shown('location') && (
@@ -103,22 +89,7 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
                 options={[{ value: '', label: 'None' }, ...loc.options]}
               />
             ) : (
-              <>
-                <input
-                  aria-label="Location"
-                  value={value.location ?? ''}
-                  onChange={(e) => set('location', e.target.value)}
-                  list={`${id}-locations`}
-                  autoComplete="off"
-                  placeholder="Add"
-                  className={inline}
-                />
-                <datalist id={`${id}-locations`}>
-                  {locations.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
-              </>
+              <SuggestInput label="Location" value={value.location ?? ''} suggestions={locations} onChange={(v) => set('location', v)} />
             )}
           </Row>
         )}

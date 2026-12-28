@@ -1,5 +1,5 @@
 import { Check, Minus, Plus } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CollectionField, Folder } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { useFieldSuggestions } from '../hooks/useFields'
@@ -11,6 +11,7 @@ import { DateInput } from './DateInput'
 import { inline, List } from './ui'
 import { LoanField } from './LoanField'
 import { Select } from './Select'
+import { SuggestInput } from './SuggestInput'
 
 type Kind = 'select' | 'price' | 'date' | 'count' | 'notes' | 'loan' | 'text'
 
@@ -103,7 +104,6 @@ export function Field({
   onSave: (v: string) => Promise<boolean> | void // whether it saved, for the tick
   quiet?: boolean // for forms that save later
 }) {
-  const id = useId()
   const [draft, setDraft] = useState(value)
   const [saved, setSaved] = useState(false)
   const notesRef = useRef<HTMLTextAreaElement>(null)
@@ -251,24 +251,14 @@ export function Field({
     default:
       return (
         <Row label={field.name} saved={saved}>
-          <input
-            aria-label={field.name}
+          <SuggestInput
+            label={field.name}
             value={draft}
-            placeholder="Add"
-            onChange={(e) => setDraft(e.target.value)}
+            suggestions={suggestions}
+            onChange={setDraft}
             onBlur={() => commitOnBlur(draft.trim())}
             onKeyDown={blurOnEnter}
-            list={suggestions.length ? `${id}-s` : undefined}
-            autoComplete="off"
-            className={inline}
           />
-          {suggestions.length > 0 && (
-            <datalist id={`${id}-s`}>
-              {suggestions.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          )}
         </Row>
       )
   }

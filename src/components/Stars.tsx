@@ -1,5 +1,6 @@
 import { Star } from 'lucide-react'
 import { useState } from 'react'
+import { plural } from '../lib/format'
 
 export function Stars({ value, onChange, size = 22 }: { value: number; onChange?: (n: number) => void; size?: number }) {
   if (!onChange) {
@@ -27,7 +28,7 @@ function EditableStars({ value, onChange, size }: { value: number; onChange: (n:
           type="button"
           role="radio"
           aria-checked={value === n}
-          aria-label={`${n} star${n > 1 ? 's' : ''}`}
+          aria-label={plural(n, 'star')}
           onMouseEnter={() => setHover(n)}
           // clicking the current rating clears it
           onClick={() => onChange(value === n ? 0 : n)}

@@ -6,12 +6,11 @@ import { recordHref } from '../lib/household'
 import { shown, type LayoutStore } from '../lib/statsLayout'
 import type { MonthTotal } from '../lib/value'
 import { Cover } from './Cover'
+import { listClass } from './ui'
 
 // Bits shared by Stats, Your year, and the same on someone's profile
 
 export const statCard = 'rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
-// a card of rows with lines between them
-export const statList = `divide-y divide-stone-200 overflow-clip dark:divide-stone-800 ${statCard}`
 export const pct = (n: number, of: number) => `${of > 0 ? Math.max(2, (n / of) * 100) : 0}%`
 
 type RowItem = Pick<LibraryItem, 'instanceId' | 'title' | 'artist' | 'cover' | 'thumb' | 'owner'> & { releaseId?: number }
@@ -109,7 +108,7 @@ export function Tile({ label, value }: { label: string; value: number | string }
 // Records with a figure on the right, like "12 plays"
 export function RecordList({ rows }: { rows: { item: RowItem; href?: string; right: string }[] }) {
   return (
-    <ul className={statList}>
+    <ul className={listClass}>
       {rows.map(({ item, href, right }) => (
         <li key={item.instanceId}>
           <RecordRow item={item} href={href}>
@@ -123,7 +122,7 @@ export function RecordList({ rows }: { rows: { item: RowItem; href?: string; rig
 
 export function TopArtists({ artists, text }: { artists: { name: string; count: number }[]; text: (n: number) => string }) {
   return (
-    <ol className={statList}>
+    <ol className={listClass}>
       {artists.map((a, i) => (
         <li key={a.name} className="flex items-center gap-3 px-4 py-3 text-sm">
           <span className="w-4 text-stone-500 tabular-nums">{i + 1}</span>
@@ -140,7 +139,7 @@ export type Highlight = { label: string; value: string; record?: { item: RowItem
 // Your year's highlights: plain facts, and ones about a record that open it
 export function Highlights({ facts }: { facts: Highlight[] }) {
   return (
-    <ul className={statList}>
+    <ul className={listClass}>
       {facts.map(({ label, value, record }) =>
         record ? (
           <li key={label}>

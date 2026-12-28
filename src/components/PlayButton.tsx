@@ -12,11 +12,10 @@ import { Menu, MenuArrow } from './Menu'
 function usePlaySummary(item: LibraryItem) {
   const plays = useListening()
   const row = (item.owner ? plays?.theirs : plays?.rows)?.find((r) => r.item.instanceId === item.instanceId)
-  return row?.count
-    ? `Played ${row.count === 1 ? 'once' : `${row.count} times`}${row.last ? `, last ${dayAgo(row.last)}` : ''}`
-    : row?.last
-      ? `Last played ${dayAgo(row.last)}`
-      : 'No plays yet'
+  const last = row?.last && dayAgo(row.last)
+  if (!row?.count) return last ? `Last played ${last}` : 'No plays yet'
+  const times = row.count === 1 ? 'once' : `${row.count} times`
+  return `Played ${times}${last ? `, last ${last}` : ''}`
 }
 
 export function PlaySummary({ item, className }: { item: LibraryItem; className?: string }) {

@@ -2,6 +2,8 @@ import type { LibraryItem } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { checkPrices, usePriceCheck } from '../hooks/prices'
 
+const STAGES = { years: 'Getting album years', lengths: 'Getting record lengths', prices: 'Getting prices' }
+
 // Sorting by value only works for records with a recent price
 export function PriceCoverage({ items, prices, currency }: { items: LibraryItem[]; prices: Map<number, unknown>; currency: string }) {
   const { client } = useSignedIn()
@@ -15,8 +17,7 @@ export function PriceCoverage({ items, prices, currency }: { items: LibraryItem[
         <>
           <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent text-stone-500" />
           <span className="tabular-nums">
-            {check.stage === 'years' ? 'Getting album years' : check.stage === 'lengths' ? 'Getting record lengths' : 'Getting prices'} ·{' '}
-            {check.done} of {check.total}
+            {STAGES[check.stage]} · {check.done} of {check.total}
           </span>
         </>
       ) : (
