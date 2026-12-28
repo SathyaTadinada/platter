@@ -52,7 +52,7 @@ export function PasswordAlone({ onClose, onSaved }: { onClose: () => void; onSav
       }
     >
       <form className="space-y-4 py-2" onSubmit={save}>
-        <p className="text-sm text-stone-600 dark:text-stone-300">Saves your Discogs sign-in, encrypted so only your password opens it.</p>
+        <p className="text-sm text-stone-600 dark:text-stone-300">Sign in to Platter with just your password, no Discogs login needed.</p>
         <input value={cloud.username} readOnly autoComplete="username" className="hidden" aria-hidden />
         <PasswordInput
           label="Your Platter password"

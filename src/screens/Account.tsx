@@ -323,7 +323,6 @@ function SignedIn() {
                 <Row
                   icon={<LogIn size={20} />}
                   label="Sign in without Discogs"
-                  detail="With your password"
                   trailing={
                     <Switch
                       label="Sign in without Discogs"
