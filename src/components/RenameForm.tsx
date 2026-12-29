@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button } from './ui'
+import { Button, smallFieldClass } from './ui'
 
 // Renames something in its own row of a list. what: what the field holds, never "name", since Safari offers contacts
 // to any field that mentions one.
@@ -32,12 +32,12 @@ export function RenameForm({
         autoComplete="off"
         maxLength={maxLength}
         autoFocus
-        className="min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 sm:w-auto sm:flex-1 dark:border-stone-700"
+        className={`${smallFieldClass} sm:w-auto sm:flex-1`}
       />
-      <Button type="submit" className="min-h-10 flex-1 sm:flex-none">
+      <Button type="submit" size="sm" className="flex-1 sm:flex-none">
         Save
       </Button>
-      <Button variant="ghost" className="min-h-10 flex-1 sm:flex-none" onClick={onCancel}>
+      <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" onClick={onCancel}>
         Cancel
       </Button>
     </form>

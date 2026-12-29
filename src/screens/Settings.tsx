@@ -20,7 +20,7 @@ import {
 import { useRef, useState } from 'react'
 import { useInstallPrompt } from '../components/InstallHint'
 import { ProfileLink } from '../components/Profile'
-import { endsPage, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
+import { endsPage, IconButton, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { useCloud, useYourPage } from '../hooks/cloud'
@@ -167,15 +167,9 @@ export function Settings() {
                         : 'Not updated yet'
                 }
                 trailing={
-                  <button
-                    type="button"
-                    aria-label="Update now"
-                    disabled={sync.running}
-                    onClick={() => sync.refresh()}
-                    className="rounded-full p-2 text-stone-600 hover:bg-stone-100 disabled:opacity-40 dark:text-stone-300 dark:hover:bg-stone-800"
-                  >
+                  <IconButton label="Update now" disabled={sync.running} onClick={() => sync.refresh()}>
                     <RefreshCw size={20} className={sync.running ? 'animate-spin' : ''} />
-                  </button>
+                  </IconButton>
                 }
               />
               <Row icon={<Boxes size={20} />} label="Crates" value={crates !== undefined ? String(crates) : undefined} href="/crates" />

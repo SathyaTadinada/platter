@@ -243,7 +243,7 @@ function Visitor({ children }: { children: ReactNode }) {
             <Disc3 size={26} {...logo.disc} aria-hidden />
             Platter
           </Link>
-          <Link href="/" className={buttonClass('primary', 'min-h-9 px-4 text-sm')}>
+          <Link href="/" className={buttonClass('primary', '', 'sm')}>
             Try Platter
           </Link>
         </header>

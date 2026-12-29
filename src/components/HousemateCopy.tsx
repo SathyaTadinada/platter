@@ -73,12 +73,7 @@ export function HousemateCopy({ owner, copyId, mine, onClose }: { owner: string;
                     Same as yours
                   </span>
                 ) : (
-                  <input
-                    type="checkbox"
-                    checked={on(o)}
-                    onChange={(e) => setChanged({ ...changed, [o.key]: e.target.checked })}
-                    className="size-5 shrink-0"
-                  />
+                  <input type="checkbox" checked={on(o)} onChange={(e) => setChanged({ ...changed, [o.key]: e.target.checked })} />
                 )}
               </label>
             </li>

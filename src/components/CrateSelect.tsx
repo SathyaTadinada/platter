@@ -5,7 +5,7 @@ import { useSignedIn } from '../hooks/session'
 import { invalidateCollectionMeta } from '../hooks/useCollectionMeta'
 import { Select } from './Select'
 import { modal, useModal } from './Sheet'
-import { Button, Notice } from './ui'
+import { Button, fieldClass, Notice } from './ui'
 
 const NEW = '__new'
 
@@ -102,7 +102,7 @@ export function NewCrateDialog({ onClose, onCreated }: { onClose: () => void; on
             placeholder="e.g. Jazz"
             aria-label="New crate"
             autoComplete="off"
-            className="min-h-11 w-full rounded-xl border border-stone-300 bg-transparent px-3 text-base dark:border-stone-700"
+            className={fieldClass}
           />
           {error && <Notice tone="error">{error}</Notice>}
           <div className="grid grid-cols-2 gap-2">

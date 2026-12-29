@@ -55,7 +55,7 @@ export function LastScanned() {
       <IconButton label={`Take ${title} back out`} onClick={() => last.id !== undefined && db.queue.delete(last.id)}>
         <Undo2 size={20} />
       </IconButton>
-      <Link href="/batch" className={buttonClass('primary', 'min-h-9 shrink-0 px-3 text-sm')}>
+      <Link href="/batch" className={buttonClass('primary', 'shrink-0', 'sm')}>
         Review {waiting}
       </Link>
     </div>

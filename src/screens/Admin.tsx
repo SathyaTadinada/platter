@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Redirect } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Menu } from '../components/Menu'
-import { List, Notice, Row, Screen, SearchField, Section, Spinner, cardClass, headerButton } from '../components/ui'
+import { List, Notice, Row, Screen, SearchField, Section, Spinner, cardClass, HeaderButton } from '../components/ui'
 import { Sheet } from '../components/Sheet'
 import { useCloud } from '../hooks/cloud'
 import { CloudError, whyNot, type Badge, type Member } from '../lib/cloudApi'
@@ -165,10 +165,10 @@ export function Admin() {
       width={members ? 'wide' : 'full'}
       actions={
         members && (
-          <button type="button" onClick={() => setManaging({ startNew: false })} className={`${headerButton} flex`}>
+          <HeaderButton onClick={() => setManaging({ startNew: false })}>
             <Award size={20} aria-hidden />
             Badges
-          </button>
+          </HeaderButton>
         )
       }
     >

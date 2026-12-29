@@ -144,7 +144,7 @@ export function AddForm({
           {options.map((o) => {
             const on = picked.has(o.key)
             return (
-              <ToggleChip key={o.key} size="sm" on={on} onClick={() => pick([o.key], !on)}>
+              <ToggleChip key={o.key} on={on} onClick={() => pick([o.key], !on)}>
                 {o.label}
               </ToggleChip>
             )

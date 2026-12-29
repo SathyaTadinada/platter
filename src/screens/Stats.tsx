@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { CalendarRange, Share, SlidersHorizontal } from 'lucide-react'
 import { ChartsSheet } from '../components/ChartsSheet'
 import { CollectionShare } from '../components/ShareSheet'
-import { IconButton, Screen, Segmented, headerButton } from '../components/ui'
+import { IconButton, Screen, Segmented, HeaderButton } from '../components/ui'
 import { ListeningStats } from './Listening'
 import { ValueStats } from './Value'
 import { toTop } from '../lib/nav'
@@ -53,10 +53,10 @@ export function Stats() {
           <IconButton label="Your year" className="sm:hidden" onClick={() => navigate('/stats/year')}>
             <CalendarRange size={20} />
           </IconButton>
-          <button type="button" onClick={() => navigate('/stats/year')} className={`${headerButton} hidden sm:flex`}>
+          <HeaderButton onClick={() => navigate('/stats/year')} className="hidden sm:flex">
             <CalendarRange size={20} aria-hidden />
             Your year
-          </button>
+          </HeaderButton>
           <IconButton label="Choose charts" onClick={() => setChoosing(true)}>
             <SlidersHorizontal size={20} />
           </IconButton>

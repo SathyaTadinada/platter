@@ -139,7 +139,7 @@ export function Search() {
                       href="/scan?mode=single"
                       aria-label="Scan the barcode"
                       title="Scan the barcode"
-                      className={buttonClass('secondary', 'w-12 shrink-0 px-0')}
+                      className={buttonClass('secondary', 'w-12 shrink-0 px-0!')}
                     >
                       <ScanBarcode size={20} aria-hidden />
                     </Link>

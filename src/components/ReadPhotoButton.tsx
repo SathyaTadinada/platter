@@ -59,7 +59,7 @@ export function ReadPhotoButton({
       <>
         <Button
           variant="secondary"
-          className="w-12 shrink-0 px-0"
+          className="w-12 shrink-0 px-0!"
           aria-label={status ? `${status}…` : label}
           title={label}
           disabled={Boolean(status)}

@@ -2,7 +2,7 @@ import { Database, Headphones, Image, Layers, Radio, RefreshCw, SlidersHorizonta
 import { useState, type ReactNode } from 'react'
 import type { Category } from '../../../worker/categories'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { ExpandRow, howMany, List, Notice, Row, Section, Switch } from '../../components/ui'
+import { ExpandRow, howMany, IconButton, List, Notice, Row, Section, Switch } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { useEdits } from '../../hooks/useEdits'
 import { timeAgo } from '../../lib/time'
@@ -50,16 +50,9 @@ export function Sync({ attempt, error }: { attempt: Attempt; error: string | nul
               <span className="block">Sync this device</span>
               {status && <span className="block text-sm text-stone-500">{status}</span>}
             </div>
-            <button
-              type="button"
-              aria-label="Sync now"
-              title="Sync now"
-              disabled={cloud.running}
-              onClick={() => cloud.syncNow()}
-              className="rounded-full p-2 text-stone-600 hover:bg-stone-100 disabled:opacity-40 dark:text-stone-300 dark:hover:bg-stone-800"
-            >
+            <IconButton label="Sync now" disabled={cloud.running} onClick={() => cloud.syncNow()}>
               <RefreshCw size={20} className={cloud.running ? 'animate-spin' : ''} />
-            </button>
+            </IconButton>
             <Switch label="Sync this device" checked onChange={() => attempt(cloud.leave)} />
           </li>
         </List>

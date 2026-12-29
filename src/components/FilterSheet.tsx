@@ -2,7 +2,7 @@ import { Star } from 'lucide-react'
 import { useState } from 'react'
 import type { FacetOption, Facets, Filters } from '../lib/library'
 import { Sheet } from './Sheet'
-import { Button } from './ui'
+import { Button, FilterChip } from './ui'
 import { plural } from '../lib/format'
 
 type Props = { facets: Facets; filters: Filters; count: number; onChange: (f: Filters) => void; onClose: () => void }
@@ -96,25 +96,14 @@ export function Group({
         {shown.map((o) => {
           const on = o.value === selected
           return (
-            <button
+            <FilterChip
               key={o.value}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onPick(o.value)}
+              label={o.label}
+              count={o.count}
+              on={on}
               disabled={!on && o.count === 0}
-              className={`rounded-full px-3 py-1.5 text-sm transition-colors disabled:opacity-40 ${
-                on
-                  ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
-                  : 'bg-stone-100 text-stone-800 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'
-              }`}
-            >
-              {o.label} {/* set apart so a number value and its count don't run together */}
-              <span
-                className={`ml-0.5 rounded-full px-1.5 text-xs tabular-nums ${on ? 'bg-white/20' : 'bg-stone-200 text-stone-600 dark:bg-stone-700 dark:text-stone-300'}`}
-              >
-                {o.count}
-              </span>
-            </button>
+              onClick={() => onPick(o.value)}
+            />
           )
         })}
         {options.length > SHOW && (

@@ -5,7 +5,7 @@ import type { Identifier, SearchResult } from '../api/discogs/types'
 import { useSignedIn } from '../hooks/session'
 import { confidence, rankByRunout, runoutCandidates, type Ranked, type RunoutResult } from '../lib/runout'
 import { canTakePhoto, ReadPhotoButton } from './ReadPhotoButton'
-import { Card } from './ui'
+import { Card, fieldClass, IconButton } from './ui'
 
 const SIDE_NAMES = ['Side A', 'Side B', 'Side C', 'Side D']
 
@@ -85,17 +85,16 @@ export function RunoutPanel({
     <Card className="mb-4 space-y-3">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Match by runout</p>
-        <button
-          type="button"
-          aria-label="Close"
+        <IconButton
+          label="Close"
+          className="-my-1.5 -mr-2"
           onClick={() => {
             setOpen(false)
             onRanked(null)
           }}
-          className="-mr-2 rounded-full p-1.5 hover:bg-stone-100 dark:hover:bg-stone-800"
         >
-          <X size={18} />
-        </button>
+          <X size={20} />
+        </IconButton>
       </div>
       {sides.map((v, i) => (
         <label key={i} className="block">
@@ -107,7 +106,7 @@ export function RunoutPanel({
             autoComplete="off"
             spellCheck={false}
             placeholder={i === 0 ? 'e.g. PB 41447 A2' : undefined}
-            className="min-h-11 w-full rounded-xl border border-stone-300 bg-transparent px-3 font-mono text-base dark:border-stone-700"
+            className={`${fieldClass} font-mono`}
           />
         </label>
       ))}

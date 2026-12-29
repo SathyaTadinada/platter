@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
 import { PlatterSignIn } from '../components/PlatterSignIn'
-import { Button, Card, ExternalLink, Notice } from '../components/ui'
+import { Button, Card, ExternalLink, fieldClass, Notice } from '../components/ui'
 import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { signInWithToken, tokenProblem } from '../lib/signIn'
@@ -163,7 +163,7 @@ function TokenForm({ onCancel }: { onCancel: () => void }) {
           placeholder="Paste your token"
           aria-label="Personal access token"
           autoFocus
-          className="min-h-12 w-full rounded-xl border border-stone-300 bg-transparent px-3 dark:border-stone-700"
+          className={fieldClass}
         />
         {error && <Notice tone="error">{error}</Notice>}
         <div className="grid grid-cols-2 gap-2">

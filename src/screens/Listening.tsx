@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { ChartColumns, MonthBars, RecordList, Tile } from '../components/stats'
-import { buttonClass, Card, Notice, Section, Spinner } from '../components/ui'
+import { Button, buttonClass, Card, Notice, Section, Spinner } from '../components/ui'
 import { useListening, usePlayFields } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
 import { discogsCollection, plural } from '../lib/format'
@@ -97,10 +97,10 @@ export function ListeningStats() {
         {stats.dusty.length > 0 && <RecordList rows={stats.dusty.slice(0, TOP).map((r) => ({ item: r.item, right: dayAgo(r.last!) }))} />}
         <div className="flex items-center justify-between gap-3 px-1">
           <p className="text-sm text-stone-500">{stats.never.length > 0 && `${stats.never.length} never played`}</p>
-          <button type="button" onClick={() => setPicking(true)} className={buttonClass('secondary', 'min-h-9 shrink-0 px-3 text-sm')}>
+          <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setPicking(true)}>
             <Dices size={16} aria-hidden />
             Pick one
-          </button>
+          </Button>
         </div>
         {picking && (
           <PlayPicker

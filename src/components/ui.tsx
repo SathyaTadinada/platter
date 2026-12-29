@@ -34,16 +34,28 @@ const variants: Record<Variant, string> = {
   danger: 'bg-red-600 text-white active:bg-red-600/80',
 }
 
-export const buttonClass = (variant: Variant = 'primary', extra = '') =>
-  `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition-colors disabled:opacity-40 ${variants[variant]} ${extra}`
+// sm sits beside other things: in a header, a row, or a card. A min-h or px in extra loses to the ones
+// here, so a new size goes in this list.
+type Size = 'sm' | 'md'
+const sizes: Record<Size, string> = { sm: 'min-h-10 px-3.5 text-sm', md: 'min-h-12 px-4 text-base' }
 
-export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return <button type="button" className={buttonClass(variant, className)} {...props} />
+export const buttonClass = (variant: Variant = 'primary', extra = '', size: Size = 'md') =>
+  `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:opacity-40 ${sizes[size]} ${variants[variant]} ${extra}`
+
+export function Button({
+  variant,
+  size,
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
+  return <button type="button" className={buttonClass(variant, className, size)} {...props} />
 }
 
-// A text field in a form
-export const fieldClass =
-  'min-h-12 w-full rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900 read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400'
+// A text field in a form, and a shorter one that goes beside sm buttons
+const fieldLook =
+  'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900 read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400'
+export const fieldClass = `min-h-12 ${fieldLook}`
+export const smallFieldClass = `min-h-10 ${fieldLook}`
 
 export function ExternalLink({ children, className = '', ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
   // The last word and the icon stay on one line, so the icon never wraps on its own
@@ -333,9 +345,18 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <div className={`${cardClass} p-4 shadow-sm ${className}`}>{children}</div>
 }
 
-// a button with words in a page's header
-export const headerButton =
-  'items-center gap-2 rounded-full px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 active:bg-stone-200 dark:text-stone-300 dark:hover:bg-stone-800 dark:active:bg-stone-800'
+// A button with words in a page's header. danger: red, for one that clears or deletes.
+export function HeaderButton({ danger, className = 'flex', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
+        danger ? 'text-red-600 dark:text-red-400' : 'text-stone-700 dark:text-stone-300'
+      } ${className}`}
+      {...props}
+    />
+  )
+}
 
 // a bar of buttons that stays at the bottom while the page scrolls
 export const floatingBar = 'mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700'
@@ -457,23 +478,13 @@ export function howMany(on: string[], all: string[]): string {
 
 // A chip that's picked or not: a plus while it's off, a tick once it's on, so it keeps its width and
 // the ones around it don't move when it's tapped
-export function ToggleChip({
-  on,
-  onClick,
-  size = 'md',
-  children,
-}: {
-  on: boolean
-  onClick: () => void
-  size?: 'sm' | 'md'
-  children: ReactNode
-}) {
+export function ToggleChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full text-sm font-medium ${size === 'sm' ? 'min-h-8 pr-3 pl-2.5' : 'min-h-9 pr-3.5 pl-3'} ${
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full pr-3.5 pl-3 text-sm font-medium ${
         on
           ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
           : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50 dark:bg-stone-900 dark:ring-stone-800 dark:hover:bg-stone-800'
@@ -481,6 +492,42 @@ export function ToggleChip({
     >
       {on ? <Check size={14} aria-hidden /> : <Plus size={14} aria-hidden className="text-stone-400" />}
       {children}
+    </button>
+  )
+}
+
+// A choice that narrows a list down, with how many it leaves
+export function FilterChip({
+  label,
+  count,
+  on,
+  disabled,
+  onClick,
+}: {
+  label: string
+  count: number
+  on: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-40 ${
+        on
+          ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
+          : 'bg-stone-200 text-stone-800 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'
+      }`}
+    >
+      {label} {/* set apart so a number value and its count don't run together */}
+      <span
+        className={`rounded-full px-1.5 text-xs tabular-nums ${on ? 'bg-white/20' : 'bg-white/70 text-stone-600 dark:bg-white/10 dark:text-stone-300'}`}
+      >
+        {count}
+      </span>
     </button>
   )
 }

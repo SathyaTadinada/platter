@@ -64,7 +64,7 @@ export function Report() {
             <Printer size={20} />
           </IconButton>
           <span className="hidden sm:block">
-            <Button variant="secondary" onClick={() => window.print()} className="min-h-9 px-3 text-sm">
+            <Button variant="secondary" onClick={() => window.print()} size="sm">
               <Printer size={18} aria-hidden />
               Print or save as PDF
             </Button>

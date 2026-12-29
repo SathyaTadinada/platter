@@ -1,3 +1,4 @@
+import { FilterChip } from '../../components/ui'
 import type { ReleaseCard } from '../../lib/format'
 import type { Ownership } from '../../lib/ownership'
 
@@ -31,22 +32,7 @@ export function ShowFilter({
       {options.map(([k, label]) => {
         const n = count(k)
         if (!n && k !== value) return null
-        const on = k === value
-        return (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(k)}
-            className={`rounded-full px-3 py-1.5 text-sm transition-colors ${
-              on
-                ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
-                : 'bg-stone-200 text-stone-800 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'
-            }`}
-          >
-            {label} <span className={on ? 'opacity-70' : 'text-stone-500'}>{n}</span>
-          </button>
-        )
+        return <FilterChip key={k} label={label} count={n} on={k === value} onClick={() => onChange(k)} />
       })}
     </div>
   )

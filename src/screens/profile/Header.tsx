@@ -62,11 +62,11 @@ export function ProfileHeader({
 
   // in the same place as Follow on anyone else's
   const action = follow ? (
-    <Button variant={follow.state === 'none' ? 'primary' : 'secondary'} className="min-h-9 px-4 text-sm" onClick={follow.onClick}>
+    <Button variant={follow.state === 'none' ? 'primary' : 'secondary'} size="sm" onClick={follow.onClick}>
       {follow.state === 'accepted' ? 'Following' : follow.state === 'pending' ? 'Requested' : 'Follow'}
     </Button>
   ) : mine ? (
-    <Button variant="secondary" className="min-h-9 px-4 text-sm" onClick={() => setEditing(true)}>
+    <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
       Edit profile
     </Button>
   ) : null

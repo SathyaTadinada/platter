@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { searchReleases } from '../api/discogs/endpoints'
 import type { SearchResult } from '../api/discogs/types'
@@ -10,7 +9,7 @@ import type { Ranked } from '../lib/runout'
 import { DiscogsCredit, ReleaseCardView } from './ReleaseCardView'
 import { RunoutMatch, RunoutPanel } from './RunoutPanel'
 import { Sheet } from './Sheet'
-import { Notice, Spinner } from './ui'
+import { Notice, SearchField, Spinner } from './ui'
 
 // Pick the right release for a batch item: from its barcode matches, or by searching
 export function ResolveSheet({ item, onPick, onClose }: { item: QueueItem; onPick: (r: SearchResult) => void; onClose: () => void }) {
@@ -54,15 +53,8 @@ export function ResolveSheet({ item, onPick, onClose }: { item: QueueItem; onPic
       background="page"
       bodyClassName="space-y-3 px-4 py-4"
     >
-      <form onSubmit={search} className="relative">
-        <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500" aria-hidden />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search Discogs: artist, title, catalog number"
-          aria-label="Search Discogs"
-          className="min-h-11 w-full rounded-xl border border-stone-300 bg-white pr-3 pl-10 dark:border-stone-700 dark:bg-stone-900"
-        />
+      <form onSubmit={search}>
+        <SearchField label="Search Discogs" value={q} onChange={setQ} placeholder="Search Discogs: artist, title, catalog number" />
       </form>
       {busy && <Spinner label="Searching" />}
       {error && <Notice tone="error">{error}</Notice>}

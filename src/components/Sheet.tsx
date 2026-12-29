@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { leaveCopy } from '../lib/motion'
 import { dimStatusBar, resetStatusBar } from '../lib/statusBar'
+import { IconButton } from './ui'
 
 const widths = { md: 'sm:max-w-md', lg: 'sm:max-w-lg', xl: 'sm:max-w-xl', '3xl': 'sm:max-w-3xl' }
 // "page" is the app's own background, so cards inside stand out from it
@@ -142,14 +143,9 @@ export function Sheet({
           <h2 id={titleId} className="min-w-0 flex-1 text-lg font-bold">
             {title}
           </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="relative -mr-2 shrink-0 rounded-full p-2 after:absolute after:-inset-1 hover:bg-stone-100 dark:hover:bg-stone-800"
-          >
+          <IconButton label="Close" className="-mr-2 shrink-0" onClick={onClose}>
             <X size={20} />
-          </button>
+          </IconButton>
         </div>
         <div className={`min-h-0 flex-auto overflow-y-auto overscroll-contain ${bodyClassName}`}>{children}</div>
         {footer && (

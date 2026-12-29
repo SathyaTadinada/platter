@@ -5,11 +5,9 @@ import { BADGE_ICON, BadgePill, BADGE_SWATCH } from '../../components/BadgePill'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu } from '../../components/Menu'
 import { Sheet } from '../../components/Sheet'
-import { Button, IconButton, List, Notice } from '../../components/ui'
+import { Button, IconButton, List, Notice, smallFieldClass } from '../../components/ui'
 import { statusOf, whyNot, type Badge, type Member } from '../../lib/cloudApi'
 import { plural } from '../../lib/format'
-
-const field = 'min-h-10 w-full min-w-0 rounded-lg border border-stone-300 bg-transparent px-3 dark:border-stone-700'
 
 const arrow =
   'rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100'
@@ -107,7 +105,7 @@ function BadgeForm({
           autoComplete="off"
           maxLength={30}
           autoFocus
-          className={`${field} flex-1`}
+          className={`${smallFieldClass} flex-1`}
         />
         <BadgePill badge={{ ...look, label: name || 'Preview' }} />
       </div>
@@ -150,10 +148,10 @@ function BadgeForm({
         })}
       </div>
       <div className="flex gap-2">
-        <Button type="submit" className="min-h-10 flex-1 sm:flex-none" disabled={!name}>
+        <Button type="submit" size="sm" className="flex-1 sm:flex-none" disabled={!name}>
           {action}
         </Button>
-        <Button variant="ghost" className="min-h-10 flex-1 sm:flex-none" onClick={onCancel}>
+        <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" onClick={onCancel}>
           Cancel
         </Button>
       </div>

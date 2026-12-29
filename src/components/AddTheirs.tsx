@@ -117,7 +117,7 @@ function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdd
               {kinds.map(([k, label]) => {
                 const on = chosen.has(k)
                 return (
-                  <ToggleChip key={k} size="sm" on={on} onClick={() => toggle([k], !on)}>
+                  <ToggleChip key={k} on={on} onClick={() => toggle([k], !on)}>
                     {label}
                   </ToggleChip>
                 )

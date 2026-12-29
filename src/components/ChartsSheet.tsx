@@ -142,7 +142,7 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
                     }`}
                   >
                     <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3">
-                      <input type="checkbox" checked={on} onChange={() => store.set(toggle(layout, k))} className="size-5 shrink-0" />
+                      <input type="checkbox" checked={on} onChange={() => store.set(toggle(layout, k))} />
                       <span className={on ? '' : 'text-stone-500'}>{label[k]}</span>
                     </label>
                     <button

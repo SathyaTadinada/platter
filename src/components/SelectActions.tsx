@@ -1,13 +1,13 @@
+import { HeaderButton } from './ui'
+
 // In a page's header while records on it are being picked
 export function SelectActions({ allOn, onAll, onDone }: { allOn: boolean; onAll: () => void; onDone: () => void }) {
   return (
     <>
-      <button type="button" onClick={onAll} className="rounded-lg px-2 py-1.5 text-sm font-medium">
-        {allOn ? 'Select none' : 'Select all'}
-      </button>
-      <button type="button" onClick={onDone} className="rounded-lg px-2 py-1.5 text-sm font-semibold">
+      <HeaderButton onClick={onAll}>{allOn ? 'Select none' : 'Select all'}</HeaderButton>
+      <HeaderButton onClick={onDone} className="flex font-semibold!">
         Done
-      </button>
+      </HeaderButton>
     </>
   )
 }

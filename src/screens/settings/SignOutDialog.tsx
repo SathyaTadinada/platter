@@ -73,7 +73,7 @@ export function SignOutDialog({
         </p>
         {unsent && <Notice tone="error">Your latest changes couldn’t be sent. If you sign out now, you’ll lose them.</Notice>}
         {onlyHere && (
-          <Button variant="secondary" className="min-h-10 w-full text-sm" disabled={backedUp} onClick={onBackUp}>
+          <Button variant="secondary" size="sm" className="w-full" disabled={backedUp} onClick={onBackUp}>
             {backedUp ? <Check size={16} aria-hidden /> : <Download size={16} aria-hidden />}
             {backedUp ? 'Backed up' : 'Back up first'}
           </Button>

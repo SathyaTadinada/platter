@@ -5,7 +5,7 @@ import type { Release } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { chooseCover, resetCover } from '../lib/covers'
 import { Sheet } from './Sheet'
-import { Button, Spinner } from './ui'
+import { Button, IconButton, Spinner } from './ui'
 import { ZoomImage } from './ZoomImage'
 
 const round = 'rounded-full bg-stone-100 p-2 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700'
@@ -37,14 +37,9 @@ export function PhotosSheet({
       title={current ? `${open! + 1} of ${images.length}` : 'Photos'}
       before={
         current && (
-          <button
-            type="button"
-            aria-label="All photos"
-            onClick={() => setOpen(null)}
-            className="-ml-2 rounded-full p-2 hover:bg-stone-100 dark:hover:bg-stone-800"
-          >
+          <IconButton label="All photos" className="-ml-2" onClick={() => setOpen(null)}>
             <ChevronLeft size={20} />
-          </button>
+          </IconButton>
         )
       }
       onClose={onClose}
@@ -83,12 +78,12 @@ export function PhotosSheet({
             )}
             {own &&
               (isCover(current.uri) ? (
-                <span className="inline-flex min-h-9 items-center gap-1.5 px-3 text-sm font-medium text-stone-500">
+                <span className="inline-flex min-h-10 items-center gap-1.5 px-3.5 text-sm font-medium text-stone-500">
                   <Check size={16} aria-hidden />
                   Cover
                 </span>
               ) : (
-                <Button variant="secondary" className="min-h-9 px-3 text-sm" onClick={() => chooseCover(own, current.uri, current.uri150)}>
+                <Button variant="secondary" size="sm" onClick={() => chooseCover(own, current.uri, current.uri150)}>
                   Use as cover
                 </Button>
               ))}

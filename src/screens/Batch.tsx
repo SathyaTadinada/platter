@@ -9,7 +9,7 @@ import { useProfile } from '../hooks/discogsProfile'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { ResolveSheet } from '../components/ResolveSheet'
 import { liftStatus } from '../components/StatusBar'
-import { Button, buttonClass, Empty, floatingBar, List, Notice, Screen, Section } from '../components/ui'
+import { Button, buttonClass, Empty, floatingBar, HeaderButton, List, Notice, Screen, Section } from '../components/ui'
 import { db, getSetting, setSetting, type QueueItem } from '../db/db'
 import { useKept, useKeptState } from '../db/kept'
 import { useCrateChoice } from '../hooks/crate'
@@ -113,18 +113,10 @@ export function Batch() {
 
   const actions = items?.length ? (
     <>
-      {groups.added.length > 0 && (
-        <button type="button" onClick={() => clear('added')} className="rounded-lg px-2 py-1.5 text-sm font-medium">
-          Clear added
-        </button>
-      )}
-      <button
-        type="button"
-        onClick={() => setConfirmClear(true)}
-        className="rounded-lg px-2 py-1.5 text-sm font-medium text-red-600 dark:text-red-400"
-      >
+      {groups.added.length > 0 && <HeaderButton onClick={() => clear('added')}>Clear added</HeaderButton>}
+      <HeaderButton danger onClick={() => setConfirmClear(true)}>
         Clear all
-      </button>
+      </HeaderButton>
     </>
   ) : null
 
@@ -281,13 +273,7 @@ export function Batch() {
             )}
             {readyWanted > 0 && (
               <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={dropWants}
-                  onChange={(e) => setDropWants(e.target.checked)}
-                  disabled={adding}
-                  className="size-4"
-                />
+                <input type="checkbox" checked={dropWants} onChange={(e) => setDropWants(e.target.checked)} disabled={adding} />
                 Remove {readyWanted === 1 ? 'it' : `the ${readyWanted}`} from my wantlist
               </label>
             )}
