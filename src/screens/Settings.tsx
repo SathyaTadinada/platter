@@ -54,6 +54,8 @@ export function Settings() {
   const sync = useSync()
   const basis = usePriceBasis()
   const [leaving, setLeaving] = useState(false)
+  // kept here so the dialog still says so when it's opened again
+  const [backedUp, setBackedUp] = useState(false)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const install = useInstallPrompt()
@@ -106,7 +108,17 @@ export function Settings() {
 
   return (
     <Screen title="Settings" width="wide">
-      {leaving && <SignOutDialog onlyHere={onlyHere} onBackUp={exportBackup} onCancel={() => setLeaving(false)} />}
+      {leaving && (
+        <SignOutDialog
+          onlyHere={onlyHere}
+          backedUp={backedUp}
+          onBackUp={async () => {
+            await exportBackup()
+            setBackedUp(true)
+          }}
+          onCancel={() => setLeaving(false)}
+        />
+      )}
       <div className={`lg:grid lg:grid-cols-2 lg:gap-x-8 ${endsPage}`}>
         <div>
           <Section title="Account">

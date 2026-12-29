@@ -13,10 +13,12 @@ const SEND_WAIT = 15_000
 // onlyHere: there's something in this browser that's nowhere else, so it offers a backup
 export function SignOutDialog({
   onlyHere,
+  backedUp,
   onBackUp,
   onCancel,
 }: {
   onlyHere: boolean
+  backedUp: boolean
   onBackUp: () => Promise<void>
   onCancel: () => void
 }) {
@@ -26,7 +28,6 @@ export function SignOutDialog({
   // the latest changes couldn't be sent, and signing out would lose them
   const [unsent, setUnsent] = useState(false)
   const [everything, setEverything] = useState(false)
-  const [backedUp, setBackedUp] = useState(false)
 
   // Whether everything that's only here has gone where it belongs: changes to Discogs, and with sync on,
   // the rest to Platter's server, which this device then leaves
@@ -72,15 +73,7 @@ export function SignOutDialog({
         </p>
         {unsent && <Notice tone="error">Your latest changes couldn’t be sent. If you sign out now, you’ll lose them.</Notice>}
         {onlyHere && (
-          <Button
-            variant="secondary"
-            className="min-h-10 w-full text-sm"
-            disabled={backedUp}
-            onClick={async () => {
-              await onBackUp()
-              setBackedUp(true)
-            }}
-          >
+          <Button variant="secondary" className="min-h-10 w-full text-sm" disabled={backedUp} onClick={onBackUp}>
             {backedUp ? <Check size={16} aria-hidden /> : <Download size={16} aria-hidden />}
             {backedUp ? 'Backed up' : 'Back up first'}
           </Button>
