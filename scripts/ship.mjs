@@ -1,12 +1,15 @@
 // Checks main, pushes and deploys it, then waits for the live site and CI.
 // `npm run ship -- --dry-run` stops before anything leaves this computer.
+// `npm run ship -- --one-step` is for when the live site is too broken to read, which the usual way needs.
 import { readFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { release } from './release.mjs'
 import { all, checks, main, quiet, run } from './run.mjs'
 
 const SITE = 'https://platter.tadinada.com/'
 const LIMIT = 5 * 60_000
 const dryRun = process.argv.includes('--dry-run')
+const oneStep = process.argv.includes('--one-step')
 
 const bundle = (html) => html.match(/assets\/index-[\w-]+\.js/)?.[0]
 
@@ -20,6 +23,8 @@ async function until(what, ask) {
   }
   throw new Error(`Gave up waiting for ${what}`)
 }
+
+const deploy = (name, folder) => run(name, `npx wrangler deploy --assets "${folder}"`)
 
 async function live() {
   const built = bundle(readFileSync('dist/index.html', 'utf8'))
@@ -49,5 +54,5 @@ main(async () => {
   if (dryRun) return void (await run('deploy (dry run)', 'npx wrangler deploy --dry-run'))
 
   await run('push', 'git push origin main')
-  await all([run('deploy', 'npx wrangler deploy').then(live), ci(commit)])
+  await all([(oneStep ? deploy('deploy', 'dist') : release(SITE, 'dist', deploy)).then(live), ci(commit)])
 })
