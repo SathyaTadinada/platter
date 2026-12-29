@@ -39,7 +39,7 @@ export function WhosePill({
           <span className="hidden max-w-32 truncate sm:inline">{label}</span>
         </>
       }
-      items={choices.map((c, i) => ({ label: c.label, count: counts?.[i], checked: c.whose === whose, onSelect: () => onChange(c.whose) }))}
+      items={choices.map((c, i) => ({ label: c.label, note: counts?.[i], checked: c.whose === whose, onSelect: () => onChange(c.whose) }))}
     />
   )
 }

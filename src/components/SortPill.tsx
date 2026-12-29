@@ -35,12 +35,8 @@ export function SortPill({
         items={sorts.map((s) => ({
           label: s.label,
           checked: s.key === sort,
-          checkedMark: (
-            <span className="flex items-center gap-1.5 text-xs text-stone-500">
-              {s.order[reversed ? 1 : 0]}
-              <SortArrow sort={s.key} reversed={reversed} className="text-accent" />
-            </span>
-          ),
+          note: s.key === sort ? s.order[reversed ? 1 : 0] : undefined,
+          checkedMark: <SortArrow sort={s.key} reversed={reversed} />,
           onSelect: () => onChange(s.key, s.key === sort ? !reversed : false),
         }))}
       />
@@ -58,7 +54,7 @@ export function SortPill({
 }
 
 // Which way a sort runs: high to low, or low to high (A to Z)
-function SortArrow({ sort, reversed, className = 'shrink-0' }: { sort: SortKey; reversed: boolean; className?: string }) {
+function SortArrow({ sort, reversed }: { sort: SortKey; reversed: boolean }) {
   const Icon = descending(sort, reversed) ? ArrowDownWideNarrow : ArrowUpNarrowWide
-  return <Icon size={16} className={className} aria-hidden />
+  return <Icon size={16} className="shrink-0" aria-hidden />
 }

@@ -2,6 +2,7 @@ import { Check, ChevronDown, MoreHorizontal } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
+// note: small gray text at the end, with room after it for the tick so they all line up
 // checkedMark: shown on the checked item in place of the tick, e.g. which way a sort runs
 export type MenuItem = {
   label: string
@@ -9,8 +10,8 @@ export type MenuItem = {
   onSelect: () => void
   disabled?: boolean
   checked?: boolean
+  note?: ReactNode
   checkedMark?: ReactNode
-  count?: number // at the end, with room after it for the tick so they all line up
   danger?: boolean
 }
 
@@ -163,9 +164,14 @@ export function Menu({
             >
               {item.icon && <span className={item.danger ? '' : 'text-stone-500'}>{item.icon}</span>}
               <span className="flex-1">{item.label}</span>
-              {item.count !== undefined && <span className="text-stone-500 tabular-nums">{item.count}</span>}
-              {item.count !== undefined && !item.checked && <span className="w-4" aria-hidden />}
-              {item.checked && (item.checkedMark ?? <Check size={16} className="text-accent" aria-hidden />)}
+              {(item.note !== undefined || item.checked) && (
+                <span className="flex items-center gap-1.5 text-xs text-stone-500 tabular-nums">
+                  {item.note}
+                  <span className="w-4 text-accent" aria-hidden>
+                    {item.checked && (item.checkedMark ?? <Check size={16} />)}
+                  </span>
+                </span>
+              )}
             </button>
           ))}
         </div>
