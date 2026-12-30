@@ -70,6 +70,7 @@ export function demoCloudApi(): CloudApi {
   let who: Who = 'public'
   let details: string[] = []
   let reserved = 2 // from the top of the sample wantlist
+  const freed = new Set<number>()
   // an invitation to try a household with. Accepting it brings in a housemate's records.
   let home: HouseholdState = {
     members: [],
@@ -172,11 +173,12 @@ export function demoCloudApi(): CloudApi {
     setGifts: async (on) => ({ gifts: on }),
     reservedGifts: async () => {
       await pause()
-      return { releases: (await db.wants.limit(reserved).toArray()).map((w) => w.releaseId) }
+      return { releases: (await db.wants.limit(reserved).toArray()).map((w) => w.releaseId).filter((id) => !freed.has(id)) }
     },
-    clearGifts: async () => {
+    clearGifts: async (release) => {
       await pause()
-      reserved = 0
+      if (release) freed.add(release)
+      else reserved = 0
       return {}
     },
     setDetails: async (next) => {

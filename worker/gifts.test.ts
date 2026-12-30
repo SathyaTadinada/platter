@@ -44,6 +44,11 @@ it('says nothing to the owner until they ask', async () => {
   expect(await seen()).toBe(before)
   await expect(gifts(db, 'sam', ben, id)).rejects.toMatchObject({ status: 404 })
   expect(await reserved(db, id)).toEqual({ releases: [2] })
+  await reserve(db, 'sam', keyOf(1), ana)
+  // one that whoever made it can't undo anymore, open to someone else again
+  await clearReserved(db, id, 2)
+  expect(await reserved(db, id)).toEqual({ releases: [1] })
+  await reserve(db, 'sam', keyOf(2), ben)
   await clearReserved(db, id)
   expect(await reserved(db, id)).toEqual({ releases: [] })
 })

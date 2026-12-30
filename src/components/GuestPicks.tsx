@@ -9,7 +9,7 @@ import { usePolling } from '../hooks/polling'
 import { statusOf, whyNot, type CloudApi } from '../lib/cloudApi'
 import { forgetGuests, guestLink, guestSheet, guestsNow, parseGuests, showGuests, subscribeGuests, type GuestSession } from '../lib/guests'
 import { recordHref } from '../lib/household'
-import { qr } from '../lib/qr'
+import { LOGO, qr } from '../lib/qr'
 import { Cover } from './Cover'
 import { Sheet } from './Sheet'
 import { copyText, toast } from './Toaster'
@@ -165,6 +165,8 @@ const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'n
 function Code({ session }: { session: GuestSession }) {
   const link = guestLink(session.code)
   const squares = useMemo(() => qr(link), [link])
+  const middle = squares ? (squares.length - LOGO) / 2 : 0
+  const covered = (n: number) => n >= middle && n < middle + LOGO
   return (
     <div className="space-y-4 text-center">
       {squares && (
@@ -176,7 +178,11 @@ function Code({ session }: { session: GuestSession }) {
           shapeRendering="crispEdges"
           className="mx-auto w-full max-w-64 rounded-2xl bg-white ring-1 ring-stone-200"
         >
-          <path d={squares.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join('')} fill="#000" />
+          <path
+            d={squares.flatMap((row, y) => row.map((on, x) => (on && !(covered(x) && covered(y)) ? `M${x} ${y}h1v1h-1z` : ''))).join('')}
+            fill="#000"
+          />
+          <Disc3 x={middle + 0.5} y={middle + 0.5} size={LOGO - 1} strokeWidth={2.25} shapeRendering="auto" className="text-accent-700" />
         </svg>
       )}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">

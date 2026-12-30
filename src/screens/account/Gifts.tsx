@@ -1,9 +1,9 @@
-import { Eye, Gift } from 'lucide-react'
+import { Eye, Gift, X } from 'lucide-react'
 import { useState } from 'react'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Sheet } from '../../components/Sheet'
 import { RecordRow } from '../../components/stats'
-import { Button, Empty, Row, Spinner, Switch } from '../../components/ui'
+import { Button, Empty, IconButton, Row, Spinner, Switch } from '../../components/ui'
 import { db, type WantItem } from '../../db/db'
 import { useCloud } from '../../hooks/cloud'
 
@@ -14,6 +14,7 @@ type Step = 'ask' | 'show' | 'clear'
 export function GiftRows({ onError }: { onError: (e: unknown) => void }) {
   const cloud = useCloud()
   const [step, setStep] = useState<Step | null>(null)
+  const [one, setOne] = useState<WantItem | null>(null) // which to clear, when it's not all of them
   const [found, setFound] = useState<WantItem[] | null>(null)
 
   const close = () => {
@@ -32,6 +33,15 @@ export function GiftRows({ onError }: { onError: (e: unknown) => void }) {
     } catch (e) {
       fail(e)
     }
+  }
+
+  async function clear() {
+    if (!one) close()
+    else {
+      setFound((f) => f && f.filter((w) => w !== one))
+      setStep('show')
+    }
+    await cloud.api!.clearGifts(one?.releaseId).catch(fail)
   }
 
   return (
@@ -53,7 +63,7 @@ export function GiftRows({ onError }: { onError: (e: unknown) => void }) {
           onClose={close}
           footer={
             found?.length ? (
-              <Button variant="destructive" className="w-full" onClick={() => setStep('clear')}>
+              <Button variant="destructive" className="w-full" onClick={() => (setOne(null), setStep('clear'))}>
                 Clear reservations
               </Button>
             ) : undefined
@@ -66,18 +76,23 @@ export function GiftRows({ onError }: { onError: (e: unknown) => void }) {
           ) : (
             <ul className="divide-y divide-stone-200 dark:divide-stone-800">
               {found.map((w) => (
-                <li key={w.releaseId}>
-                  <RecordRow
-                    item={{
-                      instanceId: 0,
-                      cover: undefined,
-                      thumb: w.thumb,
-                      title: w.title ?? `Release ${w.releaseId}`,
-                      artist: w.artist ?? '',
-                    }}
-                    href={`/release/${w.releaseId}`}
-                    detail={w.artist}
-                  />
+                <li key={w.releaseId} className="flex items-center pr-2">
+                  <div className="min-w-0 flex-1">
+                    <RecordRow
+                      item={{
+                        instanceId: 0,
+                        cover: undefined,
+                        thumb: w.thumb,
+                        title: w.title ?? `Release ${w.releaseId}`,
+                        artist: w.artist ?? '',
+                      }}
+                      href={`/release/${w.releaseId}`}
+                      detail={w.artist}
+                    />
+                  </div>
+                  <IconButton label={`Clear the reservation for ${w.title ?? 'this record'}`} onClick={() => (setOne(w), setStep('clear'))}>
+                    <X size={20} />
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -86,15 +101,12 @@ export function GiftRows({ onError }: { onError: (e: unknown) => void }) {
       )}
       {step === 'clear' && (
         <ConfirmDialog
-          title="Clear reservations?"
+          title={one ? `Clear the reservation for ${one.title ?? 'this record'}?` : 'Clear reservations?'}
           action="Clear"
-          onConfirm={() => {
-            close()
-            cloud.api!.clearGifts().catch(onError)
-          }}
+          onConfirm={clear}
           onCancel={() => setStep('show')}
         >
-          Whoever made them won’t be told.
+          {one ? 'Someone else can reserve it then. Whoever has it now won’t be told.' : 'Whoever made them won’t be told.'}
         </ConfirmDialog>
       )}
     </>

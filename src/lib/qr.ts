@@ -1,6 +1,9 @@
 // QR codes for short links, as squares to draw. Only what those need: bytes, error correction M (15% can be
 // covered or smudged), and sizes 1 to 6, which hold up to 106 characters.
 
+// squares across the middle a logo can cover, few enough for the code to be read without them
+export const LOGO = 7
+
 // by size: blocks, data bytes in each, and error correction bytes in each
 const SIZES = [
   [1, 16, 10],

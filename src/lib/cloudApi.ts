@@ -228,7 +228,7 @@ export type CloudApi = ProfileReader & {
   setAbout(about: About): Promise<About>
   setGifts(on: boolean): Promise<{ gifts: boolean }>
   reservedGifts(): Promise<{ releases: number[] }> // yours, which spoils them
-  clearGifts(): Promise<unknown>
+  clearGifts(release?: number): Promise<unknown>
   // guest picks, opened on this device
   startGuests(): Promise<{ code: string; until: number }>
   sendGuestRecords(page: number, records: GuestRecord[]): Promise<unknown>
@@ -303,7 +303,7 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     setAbout: (about) => c('profile-about', { about }),
     setGifts: (on) => c('profile-gifts', { on }),
     reservedGifts: () => c('gifts-reserved'),
-    clearGifts: () => c('gifts-clear'),
+    clearGifts: (release) => c('gifts-clear', { release }),
     startGuests: () => c('guest-start'),
     sendGuestRecords: (page, records) => c('guest-records', { page, records }),
     guestRequests: () => c('guest-requests'),

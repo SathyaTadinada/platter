@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
-import { qr } from './qr'
+import { LOGO, qr } from './qr'
 
 // drawn 4 pixels to a square, with the light edge a reader looks for
 function draw(grid: boolean[][]) {
@@ -23,6 +23,17 @@ it('can be read back, at every size', async () => {
     const [hit] = await readBarcodes(draw(qr(text)!), { formats: ['QRCode'] })
     expect(hit?.text).toBe(text)
     expect(hit.ecLevel).toBe('M')
+  }
+  // with a logo over the middle, whether a camera takes it for dark or light. A guest link is 57 long, or
+  // about 75 on a preview.
+  for (const length of [57, 75]) {
+    for (const dark of [true, false]) {
+      const grid = qr('x'.repeat(length))!
+      const from = (grid.length - LOGO) / 2
+      for (let y = from; y < from + LOGO; y++) grid[y].fill(dark, from, from + LOGO)
+      const [hit] = await readBarcodes(draw(grid), { formats: ['QRCode'] })
+      expect(hit?.text).toBe('x'.repeat(length))
+    }
   }
   expect(qr('x'.repeat(107))).toBeNull()
 })

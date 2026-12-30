@@ -125,6 +125,8 @@ export async function reserved(db: DB, account: string, now = Date.now()): Promi
   return { releases: results.map((r) => r.release_id) }
 }
 
-export async function clearReserved(db: DB, account: string) {
-  await db.prepare('DELETE FROM gifts WHERE account = ?1').bind(account).run()
+// All of them, or only one, for when whoever reserved it can't take it back (a new phone, or a cleared browser)
+export async function clearReserved(db: DB, account: string, release?: unknown) {
+  const one = release === undefined ? null : parseRelease(release)
+  await db.prepare('DELETE FROM gifts WHERE account = ?1 AND (?2 IS NULL OR release_id = ?2)').bind(account, one).run()
 }
