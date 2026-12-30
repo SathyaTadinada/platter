@@ -12,6 +12,8 @@ import {
   subscribeSide,
   type SideTimer as Timer,
 } from '../lib/sideTimer'
+import { buzz } from '../lib/haptics'
+import { Haptic } from './Haptic'
 import { Sheet } from './Sheet'
 import { Button, IconButton, Segmented } from './ui'
 
@@ -38,8 +40,11 @@ export function SideTimer() {
   useEffect(() => {
     if (gone) setOpen(false)
   }, [gone])
+  const over = Boolean(status && status.left <= 0)
+  useEffect(() => {
+    if (over) buzz('over')
+  }, [over])
   if (!timer || !status) return null
-  const over = status.left <= 0
   return (
     <div className="flex justify-center px-4">
       <div
@@ -57,6 +62,7 @@ export function SideTimer() {
             : status.next
               ? `Flip to side ${status.next}`
               : `Side ${status.side} is over`}
+          <Haptic />
         </button>
         {over ? (
           <button type="button" aria-label="Stop the side timer" onClick={stopSide} className={pillButton}>

@@ -130,13 +130,13 @@ export function PlayPicker({
       bodyClassName="p-5"
       footer={
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => next()} disabled={rows.length < 2 || busy}>
+          <Button haptic variant="secondary" onClick={() => next()} disabled={rows.length < 2 || busy}>
             <Dices size={18} aria-hidden />
             Roll again
           </Button>
           {/* not until there's a pick, so the button and its arrow come in as one */}
           <div className={`flex ${pick || (listening && !rows.length) ? '' : 'invisible'}`}>
-            <Button onClick={() => putOn()} disabled={!pick || busy} className={`min-w-0 flex-1 ${split ? 'rounded-r-none' : ''}`}>
+            <Button haptic onClick={() => putOn()} disabled={!pick || busy} className={`min-w-0 flex-1 ${split ? 'rounded-r-none' : ''}`}>
               <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
               Play it
             </Button>

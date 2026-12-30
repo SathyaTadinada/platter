@@ -1,3 +1,4 @@
+import { buzz } from '../lib/haptics'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ReadConfirmer } from './confirm'
 import { readPref, writePref } from '../lib/prefs'
@@ -136,13 +137,13 @@ export function useScanner(
             const now = performance.now()
             if (!continuousRef.current) {
               stopped = true
-              navigator.vibrate?.(40)
+              buzz('found')
               onCodeRef.current(code)
               return
             }
             if (code !== last.code || now - last.at > REPEAT_GAP) {
               last = { code, at: now }
-              navigator.vibrate?.(40)
+              buzz('found')
               onCodeRef.current(code)
               confirmer.reset()
               timer = window.setTimeout(() => loop(decode), PAUSE_AFTER_READ)

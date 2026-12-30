@@ -59,6 +59,10 @@
   --color-accent-600: #d97706;
   --color-accent-700: #b45309;
 }
+/* a button that's off shouldn't tick */
+:disabled > .haptic {
+  pointer-events: none;
+}
 [data-accent='orange'] {
   --color-accent-50: #fff7ed;
   --color-accent-100: #ffedd5;

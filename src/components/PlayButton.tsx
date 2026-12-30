@@ -1,3 +1,4 @@
+import { Haptic } from './Haptic'
 import { ChevronRight, Disc3 } from 'lucide-react'
 import { useState } from 'react'
 import type { Track } from '../api/discogs/types'
@@ -81,10 +82,11 @@ export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tra
           type="button"
           disabled={busy}
           onClick={() => log(item)}
-          className={`inline-flex min-h-10 items-center gap-2 text-sm font-semibold active:scale-95 ${pill} ${split ? 'rounded-l-full pr-3 pl-4' : 'rounded-full px-4'}`}
+          className={`relative inline-flex min-h-10 items-center gap-2 text-sm font-semibold active:scale-95 ${pill} ${split ? 'rounded-l-full pr-3 pl-4' : 'rounded-full px-4'}`}
         >
           <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
           Log a play
+          <Haptic />
         </button>
         <SidesMenu
           format={item.format}

@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react'
 import { useState } from 'react'
 import { plural } from '../lib/format'
+import { Haptic } from './Haptic'
 
 export function Stars({ value, onChange, size = 22 }: { value: number; onChange?: (n: number) => void; size?: number }) {
   if (!onChange) {
@@ -41,6 +42,7 @@ function EditableStars({ value, onChange, size }: { value: number; onChange: (n:
             className={hover && n <= hover && n > value ? 'opacity-60' : ''}
             aria-hidden
           />
+          <Haptic />
         </button>
       ))}
     </div>

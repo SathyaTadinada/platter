@@ -1,12 +1,15 @@
 import { Check, MonitorSmartphone, Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Segmented, cardClass } from '../../components/ui'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Haptic } from '../../components/Haptic'
+import { Segmented, Switch, cardClass } from '../../components/ui'
 import { ACCENTS, getAccent, setAccent, type AccentId } from '../../lib/accent'
+import { hapticsOn, hasHaptics, setHaptics, subscribeHaptics } from '../../lib/haptics'
 import { getTheme, setTheme, type Theme } from '../../lib/theme'
 
 export function Appearance() {
   const [accent, setLocal] = useState<AccentId>(getAccent)
   const [theme, setThemeLocal] = useState<Theme>(getTheme)
+  const haptics = useSyncExternalStore(subscribeHaptics, hapticsOn)
   // changed on another device
   useEffect(() => {
     const update = () => {
@@ -45,15 +48,22 @@ export function Appearance() {
               setAccent(a.id)
               setLocal(a.id)
             }}
-            className={`flex aspect-square w-full items-center justify-center rounded-full bg-accent hover:scale-105 ${
+            className={`relative flex aspect-square w-full items-center justify-center rounded-full bg-accent hover:scale-105 ${
               accent === a.id ? 'ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-white dark:ring-offset-stone-900' : ''
             }`}
             data-accent={a.id}
           >
             {accent === a.id && <Check size={18} strokeWidth={3} className="text-accent-fg" aria-hidden />}
+            <Haptic />
           </button>
         ))}
       </div>
+      {hasHaptics && (
+        <div className="flex items-center justify-between gap-3">
+          Haptics
+          <Switch label="Haptics" checked={haptics} onChange={setHaptics} />
+        </div>
+      )}
     </div>
   )
 }

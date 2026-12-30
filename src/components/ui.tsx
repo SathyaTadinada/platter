@@ -1,3 +1,4 @@
+import { Haptic } from './Haptic'
 import { backLabel, backTarget, noteBack, rememberTitle, subscribeNav } from '../lib/nav'
 import {
   Check,
@@ -45,10 +46,17 @@ export const buttonClass = (variant: Variant = 'primary', extra = '', size: Size
 export function Button({
   variant,
   size,
-  className,
+  className = '',
+  haptic,
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
-  return <button type="button" className={buttonClass(variant, className, size)} {...props} />
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; haptic?: boolean }) {
+  return (
+    <button type="button" className={buttonClass(variant, `${haptic ? 'relative' : ''} ${className}`, size)} {...props}>
+      {children}
+      {haptic && <Haptic />}
+    </button>
+  )
 }
 
 // A text field in a form, and a shorter one that goes beside sm buttons
@@ -489,7 +497,7 @@ export function ToggleChip({ on, onClick, children }: { on: boolean; onClick: ()
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full pr-3.5 pl-3 text-sm font-medium ${
+      className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full pr-3.5 pl-3 text-sm font-medium ${
         on
           ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
           : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50 dark:bg-stone-900 dark:ring-stone-800 dark:hover:bg-stone-800'
@@ -497,6 +505,7 @@ export function ToggleChip({ on, onClick, children }: { on: boolean; onClick: ()
     >
       {on ? <Check size={14} aria-hidden /> : <Plus size={14} aria-hidden className="text-stone-400" />}
       {children}
+      <Haptic />
     </button>
   )
 }
@@ -521,7 +530,7 @@ export function FilterChip({
       aria-pressed={on}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-40 ${
+      className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-40 ${
         on
           ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
           : 'bg-stone-200 text-stone-800 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'
@@ -533,6 +542,7 @@ export function FilterChip({
       >
         {count}
       </span>
+      <Haptic />
     </button>
   )
 }
@@ -570,12 +580,13 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-[min(0.875rem,4.2vw)] leading-5'} ${
+          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'relative inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-[min(0.875rem,4.2vw)] leading-5'} ${
             value === o.value ? 'bg-white shadow-sm dark:bg-stone-950' : 'text-stone-600 dark:text-stone-400'
           }`}
         >
           {o.icon}
           {o.label}
+          <Haptic />
         </button>
       ))}
     </div>
@@ -609,6 +620,7 @@ export function Switch({
       <span
         className={`inline-block size-6 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-5.5' : 'translate-x-0.5'}`}
       />
+      <Haptic />
     </button>
   )
 }
