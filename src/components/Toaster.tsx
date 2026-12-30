@@ -1,5 +1,6 @@
 import { CircleCheck, TriangleAlert, X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
+import { buzz } from '../lib/haptics'
 import { still } from '../lib/motion'
 
 type Toast = {
@@ -61,6 +62,7 @@ export function toast(message: string, opts: { tone?: Toast['tone']; action?: To
   const t: Toast = { id: nextId++, message, tone, action: opts.action }
   for (const old of toasts.slice(0, -2)) remove(old.id)
   toasts = [...toasts, t]
+  if (tone === 'error') buzz('error')
   emit()
   // longer when there's something to read or tap
   timers.set(t.id, { left: tone === 'error' || t.action ? 10_000 : 5_000, started: 0, hover: false, focus: false })

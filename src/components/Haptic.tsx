@@ -20,7 +20,7 @@ export function Haptic({ silent }: { silent?: boolean }) {
     <label
       aria-hidden
       className={`haptic absolute inset-x-0 -inset-y-1 z-10 ${silent ? 'pointer-events-none' : ''}`}
-      onClick={() => buzz()}
+      onClick={() => buzz('tap')}
     >
       {ticks && <input ref={quiet} type="checkbox" tabIndex={-1} className="pointer-events-none absolute size-px opacity-0" />}
     </label>
