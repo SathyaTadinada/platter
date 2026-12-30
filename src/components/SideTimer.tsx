@@ -22,6 +22,31 @@ const minutes = (seconds: number, about?: boolean) =>
 
 const pillButton = 'relative ml-1 rounded-full p-1.5 text-stone-300 after:absolute after:-inset-1.5'
 
+// The screen would turn off before a side is over. The browser lets go of it whenever Platter isn't showing,
+// so it's asked for again on coming back.
+function useScreenOn(on: boolean) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | undefined
+    let done = false
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return
+      // turned down on low battery, which is fine
+      navigator.wakeLock.request('screen').then(
+        (l) => (done ? void l.release() : (lock = l)),
+        () => {},
+      )
+    }
+    ask()
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      done = true
+      document.removeEventListener('visibilitychange', ask)
+      void lock?.release()
+    }
+  }, [on])
+}
+
 // What's left of the side that's on, and what to do when it's over. Tapping the time opens it to put it right,
 // since it only knows when the play was logged.
 export function SideTimer() {
@@ -44,6 +69,7 @@ export function SideTimer() {
   useEffect(() => {
     if (over) buzz('over')
   }, [over])
+  useScreenOn(running && !over)
   if (!timer || !status) return null
   return (
     <div className="flex justify-center px-4">
