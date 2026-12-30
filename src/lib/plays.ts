@@ -6,6 +6,7 @@ import { newUid } from '../db/capture'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
 import { oneTabAtATime } from './lock'
+import { turning } from './anniversaries'
 import { fieldFor, type FieldMatch } from './fields'
 import { wholePlays } from './sides'
 import { rememberLength } from './stylus'
@@ -29,7 +30,10 @@ export type Play = {
   // only some sides were played: which, and how long they run (for the stylus)
   sides?: string[]
   seconds?: number
+  note?: string
 }
+
+export const NOTE_MAX = 500
 
 export type PlayedSides = Required<Pick<Play, 'sides' | 'seconds'>>
 
@@ -210,7 +214,8 @@ export async function logPlay(item: LibraryItem, ids: PlayFields, now = Date.now
 
 // The play count on Discogs has the last word. Where it's lower than the plays logged here
 // (turned down on a record page, or on Discogs itself), plays go so the two agree: noticed ones first,
-// since a play logged on another device can arrive after this one noticed it, then the newest. An empty count is left alone: the field may have been added after those plays.
+// since a play logged on another device can arrive after this one noticed it, then the newest, and any
+// with a note last. An empty count is left alone: the field may have been added after those plays.
 // Plays logged after this device last synced the collection are left alone: with cloud sync they can
 // come from another device before the count on Discogs reaches here.
 export async function trimPlays(
@@ -234,7 +239,8 @@ export async function trimPlays(
   for (const [instanceId, list] of each) {
     const most = limit.get(instanceId)!
     const newest = [...list].reverse()
-    const left = [...newest.filter((p) => p.noticed), ...newest.filter((p) => !p.noticed)]
+    const plain = newest.filter((p) => !p.note)
+    const left = [...plain.filter((p) => p.noticed), ...plain.filter((p) => !p.noticed), ...newest.filter((p) => p.note)]
     while (wholePlays(left).length > most) extra.push(left.shift()!.id!)
   }
   if (extra.length) await db.plays.bulkDelete(extra)
@@ -255,14 +261,23 @@ export async function undoPlay(play: Play, ids: PlayFields) {
       const values: Record<number, string> = {}
       if (ids.count !== undefined && counted) {
         const left = Number(item.fields[ids.count]) - counted
-        values[ids.count] = left > 0 ? String(left) : (saved.before.count ?? '')
+        // back to what was there, unless the count was turned down since and that's higher
+        values[ids.count] = left > 0 ? String(left) : Number(saved.before.count) > 0 ? '' : (saved.before.count ?? '')
       }
-      if (ids.last !== undefined && !later) values[ids.last] = saved.before.last ?? ''
+      // a date changed since is left alone
+      if (ids.last !== undefined && !later && item.fields[ids.last] === localDate(saved.at)) {
+        const previous = others.findLast((p) => p.at < play.at)
+        values[ids.last] = saved.before.last ?? (previous ? localDate(previous.at) : '')
+      }
       await editCopy(item.instanceId, { fields: values })
     }
     if (later) await db.plays.update(later.id!, { before: saved.before })
     await db.plays.delete(play.id!)
   })
+}
+
+export async function notePlay(play: Play, note: string) {
+  await db.plays.update(play.id!, { note: note.trim() || undefined })
 }
 
 // Sends plays waiting for ListenBrainz and Last.fm. Recent ones wait a little, in case they get
@@ -315,12 +330,13 @@ export function scheduleScrobbles(client: DiscogsClient) {
 }
 
 // Something to put on: any record can come up, but ones not played in a while (or ever) come
-// up more often than ones played this week. Ones already offered this time are skipped while
+// up more often than ones played this week, and an album's anniversary makes it likelier still. Ones already offered this time are skipped while
 // there are others left.
 export function pickToPlay(rows: Listening[], offered: Set<number>, rand = Math.random, now = Date.now()) {
   const fresh = rows.filter((r) => !offered.has(r.item.instanceId))
   const pool = fresh.length ? fresh : rows
   const weight = (r: Listening) => {
+    if (turning(r.item, now)) return 8 // its anniversary is this week
     if (!r.last) return r.count ? 2 : 4
     const days = Math.max(0, (now - r.last) / DAY)
     return 0.25 + Math.min(days, 365) / 90

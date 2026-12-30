@@ -1,4 +1,5 @@
-import { Disc3 } from 'lucide-react'
+import { ChevronRight, Disc3 } from 'lucide-react'
+import { useState } from 'react'
 import type { Track } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { useListening, useLogPlay } from '../hooks/plays'
@@ -7,19 +8,21 @@ import { discsOf, hasSides, sidesOf } from '../lib/sides'
 import { recordSeconds } from '../lib/stylus'
 import { dayAgo } from '../lib/time'
 import { Menu, MenuArrow } from './Menu'
+import { PlaysSheet } from './PlaysSheet'
 
 // "Played 3 times, last yesterday"
 function usePlaySummary(item: LibraryItem) {
   const plays = useListening()
   const row = (item.owner ? plays?.theirs : plays?.rows)?.find((r) => r.item.instanceId === item.instanceId)
+  const count = row?.count ?? 0
   const last = row?.last && dayAgo(row.last)
-  if (!row?.count) return last ? `Last played ${last}` : 'No plays yet'
-  const times = row.count === 1 ? 'once' : `${row.count} times`
-  return `Played ${times}${last ? `, last ${last}` : ''}`
+  if (!count) return { count, text: last ? `Last played ${last}` : 'No plays yet' }
+  const times = count === 1 ? 'once' : `${count} times`
+  return { count, text: `Played ${times}${last ? `, last ${last}` : ''}` }
 }
 
 export function PlaySummary({ item, className }: { item: LibraryItem; className?: string }) {
-  return <p className={className}>{usePlaySummary(item)}</p>
+  return <p className={className}>{usePlaySummary(item).text}</p>
 }
 
 // A menu for logging only some of a record's sides, so the stylus and scrobbles count what was actually
@@ -68,7 +71,8 @@ const pill = 'bg-stone-900 text-white transition-colors disabled:opacity-40 dark
 // The whole record in one tap, or some of its sides from the menu
 export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tracklist?: Track[]; failed?: boolean }) {
   const { log, busy } = useLogPlay()
-  const summary = usePlaySummary(item)
+  const { count, text } = usePlaySummary(item)
+  const [listing, setListing] = useState(false)
   const split = hasSides(item.format, tracklist)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -91,7 +95,20 @@ export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tra
           className="min-h-10 rounded-r-full pr-3 pl-2"
         />
       </div>
-      <span className="text-sm text-stone-500">{summary}</span>
+      {count ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setListing(true)}
+          className="-my-2 inline-flex min-h-10 items-center gap-0.5 text-left text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+        >
+          {text}
+          <ChevronRight size={16} className="shrink-0" aria-hidden />
+        </button>
+      ) : (
+        <span className="text-sm text-stone-500">{text}</span>
+      )}
+      {listing && <PlaysSheet item={item} count={count} onClose={() => setListing(false)} />}
     </div>
   )
 }

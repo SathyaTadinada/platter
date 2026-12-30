@@ -105,6 +105,30 @@ describe('undoPlay', () => {
   })
 })
 
+describe('taking back an older play', () => {
+  const ids = { count: 8, last: 9 }
+  const put = (fields: Record<number, string>) =>
+    db.collection.put({ instanceId: 1, releaseId: 10, folderId: 1, fields } as unknown as LibraryItem)
+  const fields = async () => (await db.collection.get(1))!.fields
+
+  beforeEach(async () => {
+    await db.plays.clear()
+    await db.plays.bulkAdd([play(1, day('2026-10-01')), play(1, day('2026-10-10'))])
+  })
+
+  it('goes back to the date of the one before it', async () => {
+    await put({ 8: '2', 9: '2026-10-10' })
+    await undoPlay((await db.plays.orderBy('at').last())!, ids)
+    expect(await fields()).toEqual({ 8: '1', 9: '2026-10-01' })
+  })
+
+  it('leaves a date that was changed since', async () => {
+    await put({ 8: '5', 9: '2026-12-01' })
+    await undoPlay((await db.plays.orderBy('at').last())!, ids)
+    expect(await fields()).toEqual({ 8: '4', 9: '2026-12-01' })
+  })
+})
+
 describe('sides logged one at a time', () => {
   const HOUR = 60 * 60 * 1000
   const start = day('2026-12-20')
@@ -153,6 +177,12 @@ describe('trimPlays', () => {
     // turned down to 1 on Discogs; record 2's count was cleared to 0
     expect(await trimPlays([item(1, { 8: '1' }), item(2, { 8: '0' })], ids)).toBe(3)
     expect((await db.plays.toArray()).map((p) => [p.instanceId, p.at])).toEqual([[1, day('2026-10-01')]])
+  })
+
+  it('keeps one with a note over one without', async () => {
+    await db.plays.bulkAdd([play(1, day('2026-10-01')), { ...play(1, day('2026-10-10')), note: 'With Sam' }])
+    await trimPlays([item(1, { 8: '1' })], ids)
+    expect((await db.plays.toArray()).map((p) => p.note)).toEqual(['With Sam'])
   })
 
   it('leaves plays newer than the last collection sync alone', async () => {

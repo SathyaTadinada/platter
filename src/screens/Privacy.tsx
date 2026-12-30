@@ -5,7 +5,7 @@ import { REPO } from '../lib/repo'
 
 // The privacy policy, in full. About has the short version. Whatever Platter's server starts to keep,
 // or stops keeping, belongs here too, with a new date.
-const UPDATED = 'December 27, 2026'
+const UPDATED = 'December 30, 2026'
 const CONTACT = 'privacy@tadinada.com'
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -72,7 +72,7 @@ export function Privacy() {
                 ['Your devices', 'each one’s name, type, and when it was last used.'],
                 [
                   'What you sync',
-                  'plays, value history, covers you picked, the batch, settings, recent searches, and scrobbling connections. You can switch these off, which deletes them from the server.',
+                  'plays and your notes on them, value history, covers you picked, the batch, settings, recent searches, and scrobbling connections. You can switch these off, which deletes them from the server.',
                 ],
                 ['Album details', 'album years, record lengths, and barcodes for records you’ve come across. These always sync.'],
                 [
