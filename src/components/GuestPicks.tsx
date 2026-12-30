@@ -143,7 +143,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
                   <IconButton label={`Not now, ${i.title}`} onClick={() => answer(i.instanceId, 'dismissed')}>
                     <X size={20} />
                   </IconButton>
-                  <Button size="sm" disabled={busy} onClick={() => play(i)}>
+                  <Button haptic size="sm" disabled={busy} onClick={() => play(i)}>
                     <Disc3 size={16} aria-hidden />
                     <span>
                       Play<span className="sr-only"> {i.title}</span>

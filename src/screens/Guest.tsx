@@ -188,6 +188,7 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
           footer={
             !answered ? (
               <Button
+                haptic
                 className="w-full"
                 disabled={busy}
                 onClick={() => change(picked, () => reader.askGuest(code, picked.id), `You asked for ${picked.title}`)}
@@ -196,6 +197,7 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
               </Button>
             ) : answered.mine && answered.state === 'waiting' ? (
               <Button
+                haptic
                 variant="secondary"
                 className="w-full"
                 disabled={busy}

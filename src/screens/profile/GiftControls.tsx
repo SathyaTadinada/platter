@@ -47,6 +47,7 @@ export function giftOn(
     mark: mine && `Yours until ${day(mine.until)}`,
     under: (
       <Button
+        haptic
         variant="secondary"
         size="sm"
         className="mt-2 w-full"
