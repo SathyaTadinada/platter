@@ -4,6 +4,7 @@ import {
   parseSide,
   pauseSide,
   playSide,
+  fillLengths,
   resumeSide,
   sideNow,
   sideStatus,
@@ -44,8 +45,11 @@ it('can be paused, and corrected', () => {
   expect(sideStatus(now(), 52 * MIN)?.left).toBe(18 * 60)
 })
 
-it('only times sides with every length known', () => {
+it('makes do with missing lengths, but not without any', () => {
   expect(timedSides(lp, ['B'])).toEqual([{ side: 'B', seconds: 1200 }])
-  expect(timedSides([...lp, track('B2')])).toEqual([])
+  expect(timedSides([...lp, track('B2')], ['B'])).toEqual([{ side: 'B', seconds: 1960, about: true }])
+  const album = [{ ...track('7', '4:00'), title: 'Rock ’n’ Roll' }]
+  expect(timedSides(fillLengths([{ ...track('A1'), title: "Rock 'N' Roll" }], album), ['A'])).toEqual([{ side: 'A', seconds: 240 }])
+  expect(timedSides([track('A1')])).toEqual([])
   expect(timedSides([track('1', '3:00')])).toEqual([])
 })

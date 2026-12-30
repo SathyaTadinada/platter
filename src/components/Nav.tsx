@@ -67,7 +67,7 @@ export function BottomNav() {
             <Link
               {...targetOf(section)}
               aria-current={isCurrent(section) ? 'page' : undefined}
-              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] leading-4 font-medium ${
                 isCurrent(section) ? 'text-accent' : 'text-stone-500'
               }`}
             >

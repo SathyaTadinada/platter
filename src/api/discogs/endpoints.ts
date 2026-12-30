@@ -14,6 +14,7 @@ import type {
   Release,
   SearchParams,
   SearchResponse,
+  Track,
   UserProfile,
   WantsPage,
 } from './types'
@@ -38,7 +39,8 @@ export const getRelease = (c: DiscogsClient, id: number, { photos = false } = {}
 // The one saved from last time, if there is one, without asking Discogs
 export const savedRelease = (id: number) => readCatalog<Release>(`catalog:${buildUrl(`/releases/${id}`)}`, false)
 
-export const getMaster = (c: DiscogsClient, id: number) => c.get<{ id: number; year?: number; main_release?: number }>(`/masters/${id}`)
+export const getMaster = (c: DiscogsClient, id: number) =>
+  c.get<{ id: number; year?: number; main_release?: number; tracklist?: Track[] }>(`/masters/${id}`)
 
 export const getOwnedInstances = (c: DiscogsClient, username: string, releaseId: number) =>
   c.get<CollectionPage>(`${u(username)}/collection/releases/${releaseId}`)

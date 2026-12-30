@@ -37,8 +37,8 @@ export function Device({
     <li className="flex min-h-13 items-center gap-3 py-2 pr-2 pl-4">
       <Icon size={20} className="shrink-0 text-stone-500" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="truncate">{shown}</p>
-        <p className="truncate text-sm text-stone-500">
+        <p className="line-clamp-2">{shown}</p>
+        <p className="line-clamp-2 text-sm text-stone-500">
           {device.current ? 'This device' : `Last used ${timeAgo(device.lastSeenAt ?? device.createdAt)}`}
         </p>
       </div>

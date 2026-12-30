@@ -168,7 +168,7 @@ const grades = (media?: string, sleeve?: string) => [media, sleeve].map((g) => (
 function Total({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className={`${cardClass} p-3 print:p-2 print:ring-stone-300`}>
-      <p className="text-xl font-bold tabular-nums">{value}</p>
+      <p className="text-[min(1.25rem,5vw)] font-bold tabular-nums">{value}</p>
       <p className="text-xs text-stone-500">{label}</p>
       {note && <p className="hidden text-xs text-stone-500 print:block">{note}</p>}
     </div>

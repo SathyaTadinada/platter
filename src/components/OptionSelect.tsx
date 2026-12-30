@@ -35,7 +35,7 @@ export function OptionSelect({
         aria-label={`${label}, ${shown}`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={`${inline} truncate ${quiet ? 'font-normal text-stone-500' : ''}`}
+        className={`${inline} ${quiet ? 'font-normal text-stone-500' : ''}`}
       >
         {shown}
       </button>

@@ -36,7 +36,7 @@ export function Stylus() {
   const currency = useCurrency()
   const check = usePriceCheck()
   const { change } = useHousehold()
-  const [editing, setEditing] = useState<'now' | number | null>(null) // or which past one
+  const [editing, setEditing] = useState<'now' | Past | null>(null)
   const data = useKept(
     'stylus',
     async () => {
@@ -47,8 +47,7 @@ export function Stylus() {
         db.lengths.toArray(),
         staleLengths(),
       ])
-      // a shared one is only its date and lifespan; the rest is about your own
-      const settings: StylusSettings = shared ? { since: shared.fitted ?? undefined, lifespan: shared.lifespan } : yours
+      const settings: StylusSettings = shared ? { since: shared.fitted ?? undefined, lifespan: shared.lifespan, ...shared.details } : yours
       // yours come from the log here, so one just logged is in already
       const known = new Map(lengths.map((l) => [l.releaseId, l]))
       const you = stylusUse(plays, known, settings.since)
@@ -58,7 +57,23 @@ export function Stylus() {
         settings,
         shared: Boolean(shared),
         use,
-        past: (settings.past ?? []).map((p) => ({ ...p, hours: stylusUse(plays, known, p.since, p.until).hours })),
+        past: [
+          ...(settings.past ?? []).map((p, index) => ({
+            ...p,
+            index,
+            hours: (shared?.people ?? []).reduce(
+              (sum, person) => sum + daysUse(person.days, p.since, p.until).hours,
+              stylusUse(plays, known, p.since, p.until).hours,
+            ),
+          })),
+          // yours from before you shared one, with only your hours
+          ...(shared ? (yours.past ?? []) : []).map((p, index) => ({
+            ...p,
+            index,
+            before: yours,
+            hours: stylusUse(plays, known, p.since, p.until).hours,
+          })),
+        ],
         people: people.length ? [{ name: 'You', ...you }, ...people] : [],
         missing: missing.length,
       }
@@ -75,20 +90,25 @@ export function Stylus() {
   }, [missing, currency, client, check.running, check.error, session.expired])
 
   if (!data) return null
-  const { settings, use, people, past } = data
+  const { settings, use, people } = data
+  const past: (Past & { hours: number })[] = [...data.past].sort((a, b) => b.until - a.until)
   const share = Math.min(1, use.hours / settings.lifespan)
   const over = use.hours >= settings.lifespan
-  const rate = (price: number | undefined, h: number) => {
-    const n = perHour(price, h)
-    return n && currency ? `${formatMoney(n, currency)} an hour` : undefined
+  const rate = (s: Pick<StylusSettings, 'price' | 'currency'>, h: number) => {
+    const n = perHour(s.price, h)
+    const money = s.currency ?? currency
+    return n && money ? `${formatMoney(n, money)} an hour` : undefined
   }
+
+  const cost = rate(settings, use.hours)
 
   // whether it was saved. A shared one is changed for everyone.
   async function save(s: StylusSettings) {
     if (!data?.shared) await saveStylusSettings(s)
     else {
       try {
-        await change((api) => api.saveStylus({ settings: { fitted: s.since ?? null, lifespan: s.lifespan } }))
+        const { since, lifespan, name, price, currency, past } = s
+        await change((api) => api.saveStylus({ settings: { fitted: since ?? null, lifespan, details: { name, price, currency, past } } }))
       } catch (e) {
         toast(whyNot(e), { tone: 'error' })
         return false
@@ -97,21 +117,29 @@ export function Stylus() {
     return true
   }
 
-  async function changePast(change: (list: PastStylus[]) => PastStylus[]) {
-    if (await save({ ...settings, past: change(settings.past ?? []) })) setEditing(null)
+  async function changePast(p: Past, to?: Edited) {
+    const from = p.before ?? settings
+    const list = (from.past ?? []).flatMap((s, i) => (i !== p.index ? [s] : to ? [{ ...s, ...to }] : []))
+    if (p.before) await saveStylusSettings({ ...from, past: list })
+    else if (!(await save({ ...from, past: list }))) return
+    setEditing(null)
   }
 
   async function fitted() {
     const before = settings
     const today = dayStart(localDate(Date.now()))
-    if (await save(data?.shared ? { ...settings, since: today } : fitNew(settings, today)))
-      toast('Counting from today', { action: { label: 'Undo', onClick: () => void save(before) } })
+    if (await save(fitNew(settings, today))) toast('Counting from today', { action: { label: 'Undo', onClick: () => void save(before) } })
   }
 
   return (
     <Section title="Stylus">
       <div className={`${cardClass} p-4`}>
-        {settings.name && <p className="mb-1 truncate text-sm font-medium">{settings.name}</p>}
+        {(settings.name || cost) && (
+          <div className="mb-1 flex justify-between gap-3 text-sm">
+            <p className="min-w-0 truncate font-medium">{settings.name}</p>
+            <p className="shrink-0 text-stone-500 tabular-nums">{cost}</p>
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-3">
           <p>
             <span className="text-2xl font-bold tabular-nums">{hours(use.hours)}</span>{' '}
@@ -144,7 +172,7 @@ export function Stylus() {
               ? `Past ${settings.lifespan.toLocaleString()} hours`
               : `${Math.round(settings.lifespan - use.hours).toLocaleString()} of ${settings.lifespan.toLocaleString()} hours left`}
           </p>
-          <p className="tabular-nums">{[plural(use.plays, 'play'), rate(settings.price, use.hours)].filter(Boolean).join(' · ')}</p>
+          <p className="tabular-nums">{plural(use.plays, 'play')}</p>
         </div>
         {people.length > 0 && (
           <ul className="mt-3 space-y-1 border-t border-stone-200 pt-3 text-sm dark:border-stone-800">
@@ -158,11 +186,11 @@ export function Stylus() {
         )}
         {past.length > 0 && (
           <ul className="mt-3 border-t border-stone-200 pt-2 text-sm dark:border-stone-800" aria-label="Past styli">
-            {past.map((p, i) => (
-              <li key={p.until}>
+            {past.map((p) => (
+              <li key={`${p.before ? 'yours' : ''} ${p.index}`}>
                 <button
                   type="button"
-                  onClick={() => setEditing(i)}
+                  onClick={() => setEditing(p)}
                   className="-mx-2 flex w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50"
                 >
                   <span className="min-w-0">
@@ -174,7 +202,7 @@ export function Stylus() {
                   </span>
                   <span className="shrink-0 text-right text-stone-500 tabular-nums">
                     <span className="block">{hours(p.hours)} hours</span>
-                    {rate(p.price, p.hours) && <span className="block text-xs">{rate(p.price, p.hours)}</span>}
+                    {rate(p, p.hours) && <span className="block text-xs">{rate(p, p.hours)}</span>}
                   </span>
                 </button>
               </li>
@@ -193,18 +221,17 @@ export function Stylus() {
           <StylusSheet
             stylus={settings}
             lifespan={settings.lifespan}
-            shared={data.shared}
             onSave={async (s, lifespan) => {
               if (await save({ ...settings, ...s, lifespan })) setEditing(null)
             }}
             onClose={() => setEditing(null)}
           />
         )}
-        {typeof editing === 'number' && settings.past?.[editing] && (
+        {editing && editing !== 'now' && (
           <StylusSheet
-            stylus={settings.past[editing]}
-            onSave={(s) => changePast((list) => list.map((p, i) => (i === editing ? { ...p, ...s } : p)))}
-            onRemove={() => changePast((list) => list.filter((_, i) => i !== editing))}
+            stylus={editing}
+            onSave={(s) => changePast(editing, s)}
+            onRemove={() => changePast(editing)}
             onClose={() => setEditing(null)}
           />
         )}
@@ -213,24 +240,26 @@ export function Stylus() {
   )
 }
 
-type Edited = Pick<PastStylus, 'since' | 'name' | 'price'> & { until?: number }
+type Edited = Partial<PastStylus>
+// where it is in its list. before: your own settings, for one of yours from before you shared a stylus
+type Past = PastStylus & { index: number; before?: StylusSettings }
 
 // The one that's on, or (with onRemove) a past one
 function StylusSheet({
   stylus,
   lifespan: before,
-  shared,
   onSave,
   onRemove,
   onClose,
 }: {
   stylus: Edited
   lifespan?: number
-  shared?: boolean
   onSave: (s: Edited, lifespan: number) => void
   onRemove?: () => void
   onClose: () => void
 }) {
+  const yours = useCurrency()
+  const currency = stylus.currency ?? yours
   const day = (t?: number) => (t ? localDate(t) : '')
   const [since, setSince] = useState(day(stylus.since))
   const [until, setUntil] = useState(day(stylus.until))
@@ -241,7 +270,9 @@ function StylusSheet({
   const valid = onRemove ? Boolean(until) && (!since || since <= until) : Number.isInteger(hoursSet) && hoursSet > 0
   const edited: Edited = {
     since: since ? dayStart(since) : undefined,
-    ...(!shared && { name: name.trim() || undefined, price: Number(price) || undefined }),
+    name: name.trim() || undefined,
+    price: Number(price) || undefined,
+    currency: Number(price) ? currency : undefined,
     ...(onRemove && until && { until: dayStart(until) }),
   }
   return (
@@ -268,19 +299,17 @@ function StylusSheet({
       }
     >
       <List>
-        {!shared && (
-          <Row label="Model">
-            <input
-              aria-label="Model"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={60}
-              autoComplete="off"
-              placeholder="Add"
-              className={inline}
-            />
-          </Row>
-        )}
+        <Row label="Model">
+          <input
+            aria-label="Model"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={60}
+            autoComplete="off"
+            placeholder="Add"
+            className={inline}
+          />
+        </Row>
         <Row label="Fitted on">
           <DateInput value={since} onChange={setSince} label="Fitted on" placeholder="Not set" />
         </Row>
@@ -302,11 +331,9 @@ function StylusSheet({
             </label>
           </Row>
         )}
-        {!shared && (
-          <Row label="Price">
-            <PriceInput aria-label="Price" value={price} onChange={setPrice} />
-          </Row>
-        )}
+        <Row label="Price">
+          <PriceInput aria-label="Price" value={price} onChange={setPrice} currency={currency} />
+        </Row>
       </List>
     </Sheet>
   )

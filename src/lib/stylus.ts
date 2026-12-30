@@ -15,8 +15,8 @@ import { localDate } from './time'
 // and checked monthly, like album years.
 
 export type RecordLength = { releaseId: number; seconds: number; estimated: boolean; at: number }
-// name: which one it is. price: what it cost, in the account's currency.
-type Details = { since?: number; name?: string; price?: number }
+// name: which one it is. price: what it cost, in currency.
+type Details = { since?: number; name?: string; price?: number; currency?: string }
 export type PastStylus = Details & { until: number }
 export type StylusSettings = Details & { lifespan: number; past?: PastStylus[] } // lifespan in hours, past newest first
 
@@ -65,9 +65,10 @@ export function stylusDays(plays: Parameters<typeof stylusUse>[0], lengths: Para
   return days
 }
 
-export function daysUse(days: StylusDays, since = 0) {
+export function daysUse(days: StylusDays, since = 0, until?: number) {
   const from = localDate(since)
-  const counted = Object.entries(days).flatMap(([day, use]) => (day >= from ? [use] : []))
+  const to = until === undefined ? undefined : localDate(until)
+  const counted = Object.entries(days).flatMap(([day, use]) => (day >= from && (!to || day < to) ? [use] : []))
   return { hours: counted.reduce((sum, [s]) => sum + s, 0) / 3600, plays: counted.reduce((sum, [, n]) => sum + n, 0) }
 }
 

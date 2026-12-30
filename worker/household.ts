@@ -37,7 +37,10 @@ export type HouseholdState = {
   sharing: Sharing
 }
 export type StylusDays = Record<string, [seconds: number, plays: number]> // by day, "2026-12-25"
-export type StylusSet = { fitted: number | null; lifespan: number }
+// price is in currency, since people in a household can use different ones. until is when it was replaced.
+type StylusInfo = { name?: string; price?: number; currency?: string }
+export type StylusDetails = StylusInfo & { past?: (StylusInfo & { since?: number; until: number })[] }
+export type StylusSet = { fitted: number | null; lifespan: number; details?: StylusDetails }
 export type HouseholdStylus = StylusSet & { people: { username: string; days: StylusDays }[] } // the others who share it
 export type HouseholdRow = { key: string; value: string | null }
 
@@ -440,16 +443,17 @@ const SHARERS = `SELECT s.account FROM household_stylus s JOIN household_members
 export async function stylus(db: DB, me: string): Promise<HouseholdStylus> {
   const { results } = await db
     .prepare(
-      `SELECT s.account, a.name, s.days, s.fitted, s.lifespan FROM household_stylus s JOIN accounts a ON a.id = s.account
+      `SELECT s.account, a.name, s.days, s.fitted, s.lifespan, s.details FROM household_stylus s JOIN accounts a ON a.id = s.account
        WHERE s.account IN (${SHARERS}) ORDER BY a.name`,
     )
     .bind(me)
-    .all<{ account: string; name: string; days: string; fitted: number | null; lifespan: number }>()
+    .all<{ account: string; name: string; days: string; fitted: number | null; lifespan: number; details: string }>()
   const mine = results.find((r) => r.account === me)
   if (!mine) throw new SyncError(404, 'Not sharing a stylus')
   return {
     fitted: mine.fitted,
     lifespan: mine.lifespan,
+    details: JSON.parse(mine.details) as StylusDetails,
     people: results.filter((r) => r !== mine).map((r) => ({ username: r.name, days: JSON.parse(r.days) as StylusDays })),
   }
 }
@@ -464,15 +468,42 @@ function parseDays(x: unknown): StylusDays {
   return Object.fromEntries(days)
 }
 
+const MAX_PAST = 100
+
+function parseInfo({ name, price, currency }: Record<string, unknown>): StylusInfo {
+  const ok =
+    (name === undefined || (typeof name === 'string' && name.length <= 60)) &&
+    (price === undefined || (typeof price === 'number' && price > 0 && price < 1e9)) &&
+    (currency === undefined || (typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)))
+  if (!ok) throw new SyncError(400, 'Bad stylus')
+  return { name, price, currency } as StylusInfo
+}
+
+function parseStylusDetails(x: unknown): StylusDetails {
+  if (typeof x !== 'object' || !x) throw new SyncError(400, 'Bad stylus')
+  const { past, ...now } = x as Record<string, unknown>
+  if (past === undefined) return parseInfo(now)
+  if (!Array.isArray(past) || past.length > MAX_PAST) throw new SyncError(400, 'Bad stylus')
+  return {
+    ...parseInfo(now),
+    past: past.map((p: Record<string, unknown> | null) => {
+      const { since, until } = p ?? {}
+      if (!whole(until, 1e14) || (since !== undefined && !whole(since, until as number))) throw new SyncError(400, 'Bad stylus')
+      return { ...parseInfo(p!), since: since as number | undefined, until: until as number }
+    }),
+  }
+}
+
+// details is left out by a version of the app from before they were shared
 function parseStylus(x: unknown): StylusSet {
-  const { fitted = null, lifespan } = (x ?? {}) as Partial<StylusSet>
+  const { fitted = null, lifespan, details } = (x ?? {}) as Partial<StylusSet>
   if ((fitted !== null && !whole(fitted, 1e14)) || !whole(lifespan, 1e6) || !lifespan) throw new SyncError(400, 'Bad stylus')
-  return { fitted, lifespan }
+  return { fitted, lifespan, details: details === undefined ? undefined : parseStylusDetails(details) }
 }
 
 // on: starts or stops sharing. Someone starting takes on the stylus the others already share, and theirs
 // is used when nobody does. days: what they've played, which only changes a stylus still shared, so
-// another device can't turn it back on. settings alone: a new stylus or another lifespan, for everyone.
+// another device can't turn it back on. settings alone: a new stylus or a change to it, for everyone.
 export async function saveStylus(db: DB, me: string, input: { on?: unknown; days?: unknown; settings?: unknown }, now = Date.now()) {
   if (input.on === false) {
     await db.prepare('DELETE FROM household_stylus WHERE account = ?1').bind(me).run()
@@ -480,13 +511,13 @@ export async function saveStylus(db: DB, me: string, input: { on?: unknown; days
   }
   const later = 'MAX(household_stylus.updated_at + 1, ?2)' // it has to change for the others to notice
   if (input.days === undefined) {
-    const { fitted, lifespan } = parseStylus(input.settings)
+    const { fitted, lifespan, details } = parseStylus(input.settings)
     const r = await db
       .prepare(
-        `UPDATE household_stylus SET fitted = ?3, lifespan = ?4, updated_at = ${later}
+        `UPDATE household_stylus SET fitted = ?3, lifespan = ?4, details = COALESCE(?5, details), updated_at = ${later}
          WHERE account IN (${SHARERS}) AND EXISTS (SELECT 1 FROM household_stylus WHERE account = ?1)`,
       )
-      .bind(me, now, fitted, lifespan)
+      .bind(me, now, fitted, lifespan, details ? JSON.stringify(details) : null)
       .run()
     if (!r.meta.changes) throw new SyncError(404, 'Not sharing a stylus')
     return
@@ -496,17 +527,21 @@ export async function saveStylus(db: DB, me: string, input: { on?: unknown; days
     await db.prepare(`UPDATE household_stylus SET days = ?3, updated_at = ${later} WHERE account = ?1`).bind(me, now, days).run()
     return
   }
-  const { fitted, lifespan } =
-    (await db.prepare(`SELECT fitted, lifespan FROM household_stylus WHERE account IN (${SHARERS}) LIMIT 1`).bind(me).first<StylusSet>()) ??
-    parseStylus(input.settings)
+  const theirs = await db
+    .prepare(`SELECT fitted, lifespan, details FROM household_stylus WHERE account IN (${SHARERS}) LIMIT 1`)
+    .bind(me)
+    .first<{ fitted: number | null; lifespan: number; details: string }>()
+  const own = theirs ? undefined : parseStylus(input.settings)
+  const { fitted, lifespan } = theirs ?? own!
+  const details = theirs?.details ?? JSON.stringify(own?.details ?? {})
   const r = await db
     .prepare(
-      `INSERT INTO household_stylus (account, days, fitted, lifespan, updated_at)
-       SELECT ?1, ?3, ?4, ?5, ?2 WHERE EXISTS (SELECT 1 FROM household_members m JOIN household_members y
+      `INSERT INTO household_stylus (account, days, fitted, lifespan, details, updated_at)
+       SELECT ?1, ?3, ?4, ?5, ?6, ?2 WHERE EXISTS (SELECT 1 FROM household_members m JOIN household_members y
          ON y.household = m.household AND y.account <> m.account WHERE m.account = ?1)
        ON CONFLICT (account) DO UPDATE SET days = excluded.days, updated_at = ${later}`,
     )
-    .bind(me, now, days, fitted, lifespan)
+    .bind(me, now, days, fitted, lifespan, details)
     .run()
   if (!r.meta.changes) throw new SyncError(409, 'Nobody to share with')
 }

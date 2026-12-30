@@ -186,8 +186,9 @@ async function yourDays() {
 }
 
 export async function startStylus(api: CloudApi) {
-  const [{ days, mark }, { since, lifespan }] = await Promise.all([yourDays(), stylusSettings()])
-  await api.saveStylus({ on: true, days, settings: { fitted: since ?? null, lifespan } })
+  // ones from before stay yours: nobody else was on them
+  const [{ days, mark }, { since, lifespan, name, price, currency }] = await Promise.all([yourDays(), stylusSettings()])
+  await api.saveStylus({ on: true, days, settings: { fitted: since ?? null, lifespan, details: { name, price, currency } } })
   await setSetting(STYLUS_SENT, mark)
 }
 

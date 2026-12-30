@@ -262,7 +262,7 @@ it('counts a shared stylus for everyone who turns it on, until they stop or leav
   await db.lengths.put({ releaseId: 10, seconds: 1800, estimated: false, at: 1 })
   await play(1)
   await play(2)
-  await saveStylusSettings({ since: day(1), lifespan: 800 })
+  await saveStylusSettings({ since: day(1), lifespan: 800, name: 'Ortofon', price: 90, currency: 'EUR', past: [{ until: day(1) }] })
   await startStylus(ana.api)
   expect(await pull(ana.api)).toMatchObject({ fitted: day(1), lifespan: 800, people: [] })
   await expect(ben.api.householdStylus()).rejects.toMatchObject({ status: 404 }) // not his to see yet
@@ -272,6 +272,7 @@ it('counts a shared stylus for everyone who turns it on, until they stop or leav
   expect(await ben.api.householdStylus()).toEqual({
     fitted: day(1),
     lifespan: 800,
+    details: { name: 'Ortofon', price: 90, currency: 'EUR' }, // not the one she had before
     people: [{ username: 'ana', days: { '2026-06-01': [1800, 1], '2026-06-02': [1800, 1] } }],
   })
   expect((await pull(ana.api))!.people[0].days).toEqual({ '2026-06-03': [3600, 1] })
@@ -279,9 +280,14 @@ it('counts a shared stylus for everyone who turns it on, until they stop or leav
   // another play goes up, and a new stylus is new for both
   await play(4)
   await publishStylus(ana.api, await ana.api.household())
-  await ben.api.saveStylus({ settings: { fitted: day(4), lifespan: 1000 } })
+  const past = [{ name: 'Ortofon', since: day(1), until: day(4) }]
+  await ben.api.saveStylus({ settings: { fitted: day(4), lifespan: 1000, details: { name: 'Shure', past } } })
   expect((await ben.api.householdStylus()).people[0].days).toHaveProperty('2026-06-04')
-  expect(await pull(ana.api)).toMatchObject({ fitted: day(4), lifespan: 1000 })
+  expect(await pull(ana.api)).toMatchObject({ fitted: day(4), lifespan: 1000, details: { name: 'Shure', past } })
+  // an older app doesn't send the rest, which stays
+  await ben.api.saveStylus({ settings: { fitted: day(4), lifespan: 900 } })
+  expect(await pull(ana.api)).toMatchObject({ lifespan: 900, details: { name: 'Shure' } })
+  await expect(ben.api.saveStylus({ settings: { fitted: 1, lifespan: 1, details: { price: -1 } } })).rejects.toMatchObject({ status: 400 })
 
   // turned off, so another device can't send more, and it's gone from here
   await ana.api.saveStylus({ on: false })

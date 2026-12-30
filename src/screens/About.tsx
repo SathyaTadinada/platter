@@ -29,7 +29,7 @@ const PRIVACY: { icon: ReactNode; title: string; text: ReactNode }[] = [
   {
     icon: <Cloud size={20} />,
     title: 'Platter account',
-    text: 'An account stores your plays, value history, covers, batch, settings, and scrobbling connections on Platter’s server so they sync between devices. It also lets you share a profile, and your records and stylus hours with your household. To get back in, log in with Discogs, or use a password or passkey that keeps your Discogs sign-in, encrypted so only that opens it.',
+    text: 'An account stores your plays, value history, covers, batch, settings, and scrobbling connections on Platter’s server so they sync between devices. It also lets you share a profile, and your records and stylus with your household. To get back in, log in with Discogs, or use a password or passkey that keeps your Discogs sign-in, encrypted so only that opens it.',
   },
   {
     icon: <Plug size={20} />,
@@ -79,7 +79,11 @@ export function About() {
 
       <Section title="Source">
         <p className="text-sm">
-          The code is on GitHub at <ExternalLink href={REPO}>github.com/SathyaTadinada/platter</ExternalLink> under the MIT license.
+          The code is on GitHub at{' '}
+          <ExternalLink href={REPO} className="break-words">
+            github.com/SathyaTadinada/platter
+          </ExternalLink>{' '}
+          under the MIT license.
         </p>
       </Section>
 

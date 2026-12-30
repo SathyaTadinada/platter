@@ -81,7 +81,7 @@ export function Privacy() {
                 ],
                 [
                   'Your household',
-                  'who’s in it, your records apart from crates you hide, and the details and stylus hours you choose to share. Your records are sent when you invite someone or join, and only people in the household can see them.',
+                  'who’s in it, your records apart from crates you hide, and the details you choose to share. If you share a stylus, that’s your hours on it, its model, its price, and the ones before it. Your records are sent when you invite someone or join, and only people in the household can see them.',
                 ],
               ]}
             />

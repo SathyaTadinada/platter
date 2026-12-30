@@ -388,9 +388,9 @@ function StylusRow({ state, onError }: { state: HouseholdState; onError: (e: unk
   return (
     <Row
       icon={<Disc3 size={20} />}
-      label="Stylus hours"
+      label="Stylus"
       detail={detail}
-      trailing={<Switch label="Stylus hours" checked={on} disabled={next !== null || (unsynced && !on)} onChange={set} />}
+      trailing={<Switch label="Stylus" checked={on} disabled={next !== null || (unsynced && !on)} onChange={set} />}
     />
   )
 }

@@ -66,9 +66,14 @@ export function PriceInput({
   onChange,
   className = '',
   placeholder = 'Add',
+  currency: given,
   ...props
-}: { value: string; onChange: (v: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
-  const currency = useProfile()?.curr_abbr ?? 'USD'
+}: { value: string; currency?: string; onChange: (v: string) => void } & Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange'
+>) {
+  const yours = useProfile()?.curr_abbr ?? 'USD'
+  const currency = given ?? yours
   const style = useMemo(() => priceStyle(currency), [currency])
   const [raw, setRaw] = useState<string | null>(null) // the number, while editing
   const ref = useRef<HTMLInputElement>(null)

@@ -1,6 +1,6 @@
 import type { Track } from '../api/discogs/types'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
-import { sidesOf } from './sides'
+import { isTrack, sidesOf } from './sides'
 import { recordSeconds } from './stylus'
 
 // How long the side that's on has left, going by its tracks' lengths. For a device left open by the
@@ -10,7 +10,7 @@ const NOW = 'platter.side'
 
 export type SideTimer = {
   play: string
-  sides: { side: string; seconds: number }[]
+  sides: { side: string; seconds: number; about?: true }[] // about: some of its lengths are a guess
   on: number // which of them is playing
   at: number // since when, moved when it's paused or corrected
   paused?: number // when it was
@@ -23,10 +23,21 @@ export function setSideTimer(on: boolean) {
   stopSide()
 }
 
-// The sides to time, or none when Discogs doesn't have every length: a guess would say to flip too soon
+const plain = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+// The lengths this pressing doesn't have, from the album's own tracklist
+export function fillLengths(tracklist: Track[], album: Track[]): Track[] {
+  const known = new Map(album.filter((t) => t.duration).map((t) => [plain(t.title), t.duration]))
+  return tracklist.map((t) => (t.duration ? t : { ...t, duration: known.get(plain(t.title)) ?? '' }))
+}
+
+export const missesLengths = (tracklist: Track[] = []) => tracklist.some((t) => isTrack(t) && !t.duration)
+
+// The sides to time. Tracks without a length count as the average of the rest. None when no track has one.
 export function timedSides(tracklist: Track[] = [], played?: string[]): SideTimer['sides'] {
   const sides = (played ?? sidesOf(tracklist)).map((side) => ({ side, ...recordSeconds(tracklist, [side]) }))
-  return sides.some((s) => s.estimated || !s.seconds) ? [] : sides.map(({ side, seconds }) => ({ side, seconds }))
+  if (sides.some((s) => !s.seconds) || !tracklist.some((t) => t.duration)) return []
+  return sides.map(({ side, seconds, estimated }) => ({ side, seconds, ...(estimated && { about: true as const }) }))
 }
 
 const save = (t: SideTimer) => writePref(NOW, JSON.stringify(t))
@@ -58,11 +69,11 @@ export function correctSide(t: SideTimer, seconds: number, now = Date.now()) {
 const STALE = 30 * 60
 const STALE_PAUSED = 6 * 60 * 60
 
-export function sideStatus(t: SideTimer, now = Date.now()): { side: string; left: number; next?: string } | undefined {
-  const { side, seconds } = t.sides[t.on]
+export function sideStatus(t: SideTimer, now = Date.now()): { side: string; left: number; next?: string; about?: true } | undefined {
+  const { side, seconds, about } = t.sides[t.on]
   const left = seconds - ((t.paused ?? now) - t.at) / 1000
   if (left < -STALE || (t.paused && now - t.paused > STALE_PAUSED * 1000)) return undefined
-  return { side, left: Math.max(0, left), next: t.sides[t.on + 1]?.side }
+  return { side, left: Math.max(0, left), next: t.sides[t.on + 1]?.side, ...(about && { about }) }
 }
 
 export const sideNow = () => readPref(NOW)

@@ -228,10 +228,9 @@ export function Screen({
         backdrop ? 'bg-stone-50/70 dark:bg-stone-950/70' : 'bg-stone-50/95 dark:bg-stone-950/95'
       }`}
     >
-      {/* as wide as the content below, so the actions end where it does. The gaps stay the same size when the
-          iPhone's text is bigger, which leaves the room to the title. */}
+      {/* as wide as the content below, so the actions end where it does. */}
       <div className={container}>
-        <div className={`${widths[width]} flex min-h-14 items-center gap-1 [--spacing:4px] lg:min-h-16`}>
+        <div className={`${widths[width]} flex min-h-14 items-center gap-1 lg:min-h-16`}>
           {back && (
             <button
               type="button"
@@ -256,7 +255,7 @@ export function Screen({
         </div>
       </div>
       {toolbar && (
-        <div className={`${container} pb-3 [--spacing:4px]`}>
+        <div className={`${container} pb-3`}>
           <div className={widths[width]}>{toolbar}</div>
         </div>
       )}
@@ -402,17 +401,18 @@ export function Row({ icon, label, detail, value, trailing, href, onClick, dange
           {dot && <Dot />}
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <p className={`truncate ${danger ? 'text-red-600 dark:text-red-400' : ''}`}>{label}</p>
-        {detail && <p className="truncate text-sm text-stone-500">{detail}</p>}
+      {/* a control that doesn’t fit beside its label goes under it */}
+      <div className={`flex-1 ${trailing ? 'min-w-min' : 'min-w-0 wrap-anywhere'}`}>
+        <p className={`line-clamp-2 ${danger ? 'text-red-600 dark:text-red-400' : ''}`}>{label}</p>
+        {detail && <p className="line-clamp-2 text-sm text-stone-500">{detail}</p>}
       </div>
       {value && <span className="shrink-0 text-sm text-stone-500">{value}</span>}
-      {trailing}
+      {trailing && <span className="ml-auto flex shrink-0 items-center">{trailing}</span>}
       {href && <End size={outside ? 16 : 18} className="shrink-0 text-stone-400" aria-hidden />}
     </>
   )
   // a setting, not text to copy, so dragging across a list doesn't sweep the rows up
-  const cls = 'flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left select-none'
+  const cls = `flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left select-none ${trailing ? 'flex-wrap' : ''}`
   const interactive = 'hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800'
   return (
     <li>
@@ -461,7 +461,7 @@ export function ExpandRow({
         className="flex min-h-13 w-full items-center gap-3 px-4 py-2.5 text-left select-none hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800"
       >
         {icon && <span className="shrink-0 text-stone-500">{icon}</span>}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="min-w-0 flex-1">{label}</span>
         {value && <span className="min-w-0 truncate text-sm text-stone-500">{value}</span>}
         <ChevronDown size={18} aria-hidden className={`shrink-0 text-stone-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
@@ -570,7 +570,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-sm'} ${
+          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-[min(0.875rem,4.2vw)] leading-5'} ${
             value === o.value ? 'bg-white shadow-sm dark:bg-stone-950' : 'text-stone-600 dark:text-stone-400'
           }`}
         >

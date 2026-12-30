@@ -1,25 +1,27 @@
-// What each condition means, in short. Discogs grades records and sleeves on the same scale.
+// What each condition means, in short, going by Discogs' own guide (the Goldmine standard):
+// https://support.discogs.com/hc/en-us/articles/360001566193-How-To-Grade-Items
+// It describes G+ and G together, and F and P.
 const MEDIA: Record<string, string> = {
-  M: 'Never played, and may still be sealed',
+  M: 'Perfect, and never played',
   NM: 'Looks and sounds new',
-  'VG+': 'A few light marks, but still sounds great',
-  VG: 'Scratches you can hear in the quiet parts',
-  'G+': 'Noisy, but plays without skipping',
-  G: 'Very noisy, but still plays through',
-  F: 'Badly scratched, and probably skips',
-  P: 'Cracked, badly warped, or won’t play through',
+  'VG+': 'Light marks that don’t affect the sound',
+  VG: 'Light scratches you can hear in the quiet parts',
+  'G+': 'Scratched and noisy, but doesn’t skip',
+  G: 'More worn than G+, but still doesn’t skip',
+  F: 'Damaged, and skips or repeats',
+  P: 'Cracked or badly warped, and may not play at all',
 }
 
 const SLEEVE: Record<string, string> = {
-  M: 'No wear at all',
-  NM: 'Looks new, with no creases or splits',
-  'VG+': 'A little wear on the edges or corners',
-  VG: 'Some ring wear, creases, or writing',
-  'G+': 'Worn, with seams starting to split',
-  G: 'Split seams, tape, or heavy writing',
-  F: 'Torn or stained, but in one piece',
-  P: 'Falling apart',
-  Generic: 'A plain sleeve, not the original',
+  M: 'Perfect, with no wear at all',
+  NM: 'Looks new, with no creases or split seams',
+  'VG+': 'A little wear, like a bent corner or a small split',
+  VG: 'More wear, or some writing, tape, or stickers',
+  'G+': 'Split seams, with ring wear, writing, or tape',
+  G: 'More worn than G+, but still holds together',
+  F: 'Badly torn, stained, or water damaged',
+  P: 'Falling apart, and barely holds the record',
+  Generic: 'A plain or company sleeve, not made for this release',
 }
 
 // "Near Mint (NM or M-)" is "Near Mint" and "NM"

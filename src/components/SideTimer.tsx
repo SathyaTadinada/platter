@@ -15,7 +15,8 @@ import {
 import { Sheet } from './Sheet'
 import { Button, IconButton, Segmented } from './ui'
 
-const minutes = (seconds: number) => (seconds < 30 ? 'less than a minute' : `${Math.round(seconds / 60)} min`)
+const minutes = (seconds: number, about?: boolean) =>
+  seconds < 30 ? 'less than a minute' : `${about ? 'about ' : ''}${Math.round(seconds / 60)} min`
 
 const pillButton = 'relative ml-1 rounded-full p-1.5 text-stone-300 after:absolute after:-inset-1.5'
 
@@ -52,7 +53,7 @@ export function SideTimer() {
           className={`relative py-2 tabular-nums after:absolute after:-inset-y-1.5 after:inset-x-0 ${over && status.next ? 'text-accent-400' : ''}`}
         >
           {!over
-            ? `Side ${status.side} · ${minutes(status.left)} left`
+            ? `Side ${status.side} · ${minutes(status.left, status.about)} left`
             : status.next
               ? `Flip to side ${status.next}`
               : `Side ${status.side} is over`}
@@ -71,12 +72,24 @@ export function SideTimer() {
           </button>
         )}
       </div>
-      {open && <TimerSheet timer={timer} side={status.side} left={status.left} onClose={() => setOpen(false)} />}
+      {open && <TimerSheet timer={timer} side={status.side} left={status.left} about={status.about} onClose={() => setOpen(false)} />}
     </div>
   )
 }
 
-function TimerSheet({ timer, side, left, onClose }: { timer: Timer; side: string; left: number; onClose: () => void }) {
+function TimerSheet({
+  timer,
+  side,
+  left,
+  about,
+  onClose,
+}: {
+  timer: Timer
+  side: string
+  left: number
+  about?: boolean
+  onClose: () => void
+}) {
   return (
     <Sheet
       title="Side timer"
@@ -113,7 +126,7 @@ function TimerSheet({ timer, side, left, onClose }: { timer: Timer; side: string
         <IconButton label="One minute less" onClick={() => correctSide(timer, -60)} disabled={left <= 0}>
           <Minus size={20} />
         </IconButton>
-        <p className="text-2xl font-bold tracking-tight tabular-nums">{minutes(left)} left</p>
+        <p className="text-2xl font-bold tracking-tight tabular-nums">{minutes(left, about).replace(/^./, (c) => c.toUpperCase())} left</p>
         <IconButton label="One minute more" onClick={() => correctSide(timer, 60)} disabled={left >= timer.sides[timer.on].seconds}>
           <Plus size={20} />
         </IconButton>
