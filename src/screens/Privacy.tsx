@@ -54,6 +54,10 @@ export function Privacy() {
               If you log in with Discogs, Platter’s server signs each request. For that it gets your Discogs sign-in and the address being
               requested, and it doesn’t store or log either one. Photos you scan are read on your device and never uploaded.
             </p>
+            <p>
+              If you reserve a gift from someone’s wantlist, Platter’s server keeps which record it is, and a scrambled form of a random
+              code from your browser, so you can undo it there. It doesn’t keep who you are, even if you have an account.
+            </p>
           </Part>
 
           <Part title="With a Platter account">
@@ -105,6 +109,10 @@ export function Privacy() {
               items={[
                 ['Other people', 'only what you show on your profile or share with your household.'],
                 [
+                  'Gifts you reserve',
+                  'visitors to that profile see that the record is taken. Its owner can choose to see that too, and nobody is told who took it.',
+                ],
+                [
                   'Whoever runs Platter',
                   'can read what’s on the server, apart from a Discogs sign-in kept with your password or passkey, but only does to keep it working or to help you. Scrobbling connections are encrypted in the database. Platter’s admins can see your username, ways to sign in, devices, and last visit.',
                 ],
@@ -142,6 +150,7 @@ export function Privacy() {
               items={[
                 ['Your account', 'until you delete it. Accounts aren’t deleted for being unused.'],
                 ['Your household’s records', 'until you leave. An invitation nobody answers ends after 14 days.'],
+                ['Gifts you reserve', 'until you undo it or 90 days pass. The owner can also clear them.'],
                 ['Backups', 'Cloudflare can restore the database for up to 7 days, so anything deleted is gone for good after that.'],
                 [
                   'This browser',

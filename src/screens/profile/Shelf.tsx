@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { SearchField, Button, Empty } from '../../components/ui'
 import { SortPill } from '../../components/SortPill'
 import { SHELF_SORTS } from '../../lib/profile'
@@ -16,12 +17,14 @@ export function Shelf({
   hrefOf,
   picked,
   onPick,
+  extras,
 }: {
   published: Published
   searchLabel: string
   hrefOf: (record: ShelfRecord) => string
   picked: Set<string> | null // null when not picking any
   onPick: (key: string) => void
+  extras?: (record: ShelfRecord) => { mark?: ReactNode; under?: ReactNode } // over a record's cover, and under its title
 }) {
   const { rows, records, more, load, loading, loadingRest, order, setOrder, searching } = published
   const total = rows?.length ?? 0
@@ -70,11 +73,21 @@ export function Shelf({
         />
       )}
       <ul className={coverGrid}>
-        {records.map((r) => (
-          <li key={r.key} className="min-w-0">
-            <CoverTile item={r.item} href={hrefOf(r)} selected={picked?.has(r.key)} onSelect={picked ? () => onPick(r.key) : undefined} />
-          </li>
-        ))}
+        {records.map((r) => {
+          const { mark, under } = extras?.(r) ?? {}
+          return (
+            <li key={r.key} className="min-w-0">
+              <CoverTile
+                item={r.item}
+                href={hrefOf(r)}
+                mark={mark}
+                selected={picked?.has(r.key)}
+                onSelect={picked ? () => onPick(r.key) : undefined}
+              />
+              {under}
+            </li>
+          )
+        })}
       </ul>
       {more && !loadingRest && (
         <Button variant="secondary" className="mt-4 w-full" disabled={loading} onClick={() => load(more)}>

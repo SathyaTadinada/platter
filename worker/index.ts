@@ -158,7 +158,7 @@ async function act(req: Request, env: Env, db: DB, action: string): Promise<unkn
     await limit(env.SYNC_LIMITER, ipKey(req))
     // signed in, the viewer is known: enough for a Followers profile, and for blocks
     const viewer = typeof input.device === 'string' ? await deviceAccount(db, input.device).catch(() => null) : null
-    return PUBLIC[action]({ db, input, viewer })
+    return PUBLIC[action]({ db, input, viewer, limitWrites: () => limit(env.AUTH_LIMITER, `visitor:${ipKey(req)}`) })
   }
 
   if (Object.hasOwn(ENTRY, action)) {

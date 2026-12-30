@@ -25,6 +25,7 @@ import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { useEdits } from '../../hooks/useEdits'
 import type { Follows } from '../../lib/cloudApi'
 import { peopleLink, type FollowList } from './Connections'
+import { GiftRows } from './Gifts'
 
 // What a profile can show. Stats leaves out prices, and Your year what was spent.
 const SHOWS: { id: ProfileSection; label: string; Icon: LucideIcon }[] = [
@@ -213,11 +214,12 @@ export function ProfileShows({ onError }: { onError: (e: unknown) => void }) {
           )
         })}
       </List>
-      {/* what else goes with each record, while the collection is on the profile, set apart the way
+      {/* what else goes with the collection and the wantlist while they're on the profile, set apart the way
           Synced data is under Sync */}
-      {cloud.sections.collection === 'public' && (
+      {(cloud.sections.collection === 'public' || cloud.sections.wantlist === 'public') && (
         <List>
-          <CopyChoices details={cloud.details} onChange={edit} onError={onError} />
+          {cloud.sections.collection === 'public' && <CopyChoices details={cloud.details} onChange={edit} onError={onError} />}
+          {cloud.sections.wantlist === 'public' && <GiftRows onError={onError} />}
         </List>
       )}
     </Section>

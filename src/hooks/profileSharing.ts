@@ -21,6 +21,7 @@ export function useProfileSharing(api: CloudApi | null) {
   const [details, setDetailsState] = useState<string[]>([])
   const [about, setAboutState] = useState<About>(EMPTY_ABOUT)
   const [who, setWhoState] = useState<Who>('private')
+  const [gifts, setGiftsState] = useState(false)
   const [hidden, setHidden] = useState(false)
   // the same as the state, for share() to read without waiting on a render
   const shared = useRef<Sections>({})
@@ -77,7 +78,7 @@ export function useProfileSharing(api: CloudApi | null) {
       clearTimeout(timer)
       api
         .profileSettings()
-        .then(({ sections: saved, who: found, hidden: down, details: picked = [], ...rest }) => {
+        .then(({ sections: saved, who: found, hidden: down, details: picked = [], gifts: reserving = false, ...rest }) => {
           if (stopped) return
           const loaded = { ...EMPTY_ABOUT, ...rest }
           playing.current = loaded.playing
@@ -89,6 +90,7 @@ export function useProfileSharing(api: CloudApi | null) {
           setSectionsState(saved)
           setWhoState(found)
           setHidden(down)
+          setGiftsState(reserving)
           window.removeEventListener('online', load)
           // what's changed since it was last open
           within(SOON)
@@ -134,6 +136,10 @@ export function useProfileSharing(api: CloudApi | null) {
       chosen.current = saved
       setDetailsState(saved)
       await share()
+    },
+    gifts,
+    setGifts: async (on: boolean) => {
+      if (api) setGiftsState((await api.setGifts(on)).gifts)
     },
     about,
     setAbout: async (next: About): Promise<{ published: Promise<void> }> => {

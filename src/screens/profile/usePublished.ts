@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Section } from '../../../worker/profile'
-import { statusOf, whyNot, type ProfileHead } from '../../lib/cloudApi'
+import { statusOf, whyNot, type Gifts, type ProfileHead } from '../../lib/cloudApi'
 import type { SortKey } from '../../lib/library'
 import { rememberPage, savedPage } from '../../lib/nav'
 import { arrangeShelf, type ProfileItem } from '../../lib/profile'
@@ -17,7 +17,7 @@ type Order = { text: string; sort: SortKey; reversed: boolean }
 const NEWEST: Order = { text: '', sort: 'added', reversed: false }
 
 // what coming back to a profile finds as it was left
-type Kept = { head: ProfileHead; section: Section | null; loaded: Loaded | null; order: Order }
+type Kept = { head: ProfileHead; section: Section | null; loaded: Loaded | null; order: Order; gifts: Gifts | null }
 
 // What someone's devices have published: who they are, and one section at a time, a page at a time
 export function usePublished(username: string) {
@@ -28,12 +28,14 @@ export function usePublished(username: string) {
   const [section, setSection] = useState<Section | null>(saved?.section ?? null)
   const [loaded, setLoaded] = useState<Loaded | null>(saved?.loaded ?? null)
   const [order, setOrder] = useState(saved?.order ?? NEWEST)
+  // while reserving any (see useGifts)
+  const [gifts, setGifts] = useState<Gifts | null>(saved?.gifts ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (head) rememberPage({ head, section, loaded, order } satisfies Kept)
-  }, [head, section, loaded, order])
+    if (head) rememberPage({ head, section, loaded, order, gifts } satisfies Kept)
+  }, [head, section, loaded, order, gifts])
 
   const loadHead = useCallback(async () => {
     try {
@@ -89,6 +91,7 @@ export function usePublished(username: string) {
     setSection(next)
     setLoaded(null)
     setOrder(NEWEST)
+    setGifts(null)
   }
 
   const { rows, more } = loaded && loaded.section === section ? loaded : { rows: null, more: null }
@@ -124,6 +127,8 @@ export function usePublished(username: string) {
     records,
     order,
     setOrder,
+    gifts,
+    setGifts,
     searching,
     loadingRest,
     loadHead,

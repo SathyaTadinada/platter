@@ -62,6 +62,9 @@ export type CloudCtx = {
   about: About
   // published: done once the profile shows it, for what goes up with the rest (the record last played)
   setAbout: (about: About) => Promise<{ published: Promise<void> }>
+  // whether visitors can reserve what's on the wantlist
+  gifts: boolean
+  setGifts: (on: boolean) => Promise<void>
   hidden: boolean // hidden by an admin
   waysIn: () => Promise<WaysIn> // whether this Discogs user has an account, and its ways in
   syncNow: () => Promise<void>

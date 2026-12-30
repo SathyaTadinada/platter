@@ -11,6 +11,7 @@ import type { Category } from '../../worker/categories'
 import type { Login } from '../../worker/confirm'
 import type { DeviceInfo } from '../../worker/devices'
 import type { Person } from '../../worker/follow'
+import type { Gifts } from '../../worker/gifts'
 import type { HouseholdRow, HouseholdState, HouseholdStylus, Sharing, StylusDays, StylusSet } from '../../worker/household'
 import type { KeptLogin } from '../../worker/keptLogin'
 import type { PasskeyInfo } from '../../worker/passkeys'
@@ -18,6 +19,7 @@ import type { Found, ProfileHead, ProfileRow, Section, Sections, Who } from '../
 import type { Kind } from '../db/capture'
 import { deviceKind, deviceName } from './deviceName'
 import { noteRecords } from './seenRecords'
+import { visitorToken } from './visitor'
 
 export type { About, Pinned, SetupSlot } from '../../worker/about'
 export type { Member } from '../../worker/admin'
@@ -25,6 +27,7 @@ export type { Badge } from '../../worker/badges'
 export type { Login } from '../../worker/confirm'
 export type { DeviceInfo } from '../../worker/devices'
 export type { Person } from '../../worker/follow'
+export type { Gifts } from '../../worker/gifts'
 export type { HouseholdRow, HouseholdState, HouseholdStylus, Housemate, Sharing, StylusDays } from '../../worker/household'
 export type { PasskeyInfo } from '../../worker/passkeys'
 export type { Found, ProfileHead, ProfileRow } from '../../worker/profile'
@@ -123,6 +126,10 @@ export type ProfileReader = {
   searchProfiles(q: string): Promise<{ found: Found[] }>
   // more: how many aren't named, since their own profiles can't be found
   profilePeople(username: string, list: 'followers' | 'following'): Promise<{ people: Person[]; more: number }>
+  // what's reserved on a wantlist, and changing what this browser has
+  gifts(username: string): Promise<Gifts>
+  reserveGift(username: string, key: string): Promise<Gifts>
+  takeBackGift(username: string, release: number): Promise<Gifts>
 }
 
 // this browser, as the account's device list shows it
@@ -143,6 +150,9 @@ const readerFor = (c: Call): ProfileReader => ({
   profileItem: (username, key) => c<{ key: string; value: string }>('profile-item', { username, key }).then(noted),
   searchProfiles: (q) => c('profile-search', { q }),
   profilePeople: (username, list) => c('profile-people', { username, list }),
+  gifts: (username) => c('gifts', { username, visitor: visitorToken() }),
+  reserveGift: (username, key) => c('gift-reserve', { username, key, visitor: visitorToken() }),
+  takeBackGift: (username, release) => c('gift-take-back', { username, release, visitor: visitorToken() }),
 })
 
 // Getting in, before there's a device key
@@ -197,10 +207,14 @@ export type CloudApi = ProfileReader & {
       who: Who
       hidden: boolean
       details?: string[]
+      gifts?: boolean
     } & Partial<About>
   >
   setDetails(details: string[]): Promise<{ details: string[] }>
   setAbout(about: About): Promise<About>
+  setGifts(on: boolean): Promise<{ gifts: boolean }>
+  reservedGifts(): Promise<{ releases: number[] }> // yours, which spoils them
+  clearGifts(): Promise<unknown>
   setSections(sections: Sections): Promise<{ sections: Sections }>
   setWho(who: Who): Promise<{ who: Who }>
   publishProfile(rows: ProfileRow[]): Promise<{ saved: number }>
@@ -267,6 +281,9 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     setWho: (who) => c('profile-who', { who }),
     setDetails: (details) => c('profile-details', { details }),
     setAbout: (about) => c('profile-about', { about }),
+    setGifts: (on) => c('profile-gifts', { on }),
+    reservedGifts: () => c('gifts-reserved'),
+    clearGifts: () => c('gifts-clear'),
     publishProfile: (rows) => c('profile-publish', { rows }),
     sweepProfile: (section, before) => c('profile-sweep', { section, before }),
     unpublishProfile: (section, keys) => c('profile-unpublish', { section, keys }),

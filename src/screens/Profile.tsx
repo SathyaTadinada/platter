@@ -20,6 +20,8 @@ import { StatsView, YearView } from './profile/Summaries'
 import { OwnRecords } from './profile/recordHref'
 import { Shelf } from './profile/Shelf'
 import { useFollow } from './profile/useFollow'
+import { GiftBar, giftOn } from './profile/GiftControls'
+import { useGifts } from './profile/useGifts'
 import { usePublished, type Row } from './profile/usePublished'
 
 const LABELS: Record<ProfileSection, string> = { collection: 'Collection', wantlist: 'Wantlist', stats: 'Stats', year: 'Your year' }
@@ -51,6 +53,7 @@ export function Profile({ username }: { username: string }) {
   const { session } = useSession()
   const cloud = useCloud()
   const following = useFollow(head, { onChange: published.loadHead, onBlocked: back })
+  const reserving = useGifts(username, published)
   const tabs = useStuckTabs()
 
   // records picked to add to your own collection, by their row; null when not picking
@@ -99,6 +102,7 @@ export function Profile({ username }: { username: string }) {
   const about: ProfileAbout = head.about ? JSON.parse(head.about) : {}
   const mine = head.username === session?.username.toLowerCase()
   const demo = session?.kind === 'demo'
+  const giftable = head.gifts && !mine && section === 'wantlist' && !!rows?.length
   // someone else's records can be picked out and added to yours
   const pickable = !!session && !mine && section === 'collection' && !!rows?.length
   const picking = pickable && picked
@@ -215,6 +219,7 @@ export function Profile({ username }: { username: string }) {
           {/* with tabs above, they already say which section this is */}
           <Section title={section && head.sections.length === 1 ? LABELS[section] : undefined}>
             {error && <Notice tone="error">{error}</Notice>}
+            {giftable && <GiftBar username={head.username} reserving={reserving} />}
             {!rows ? (
               loading ? (
                 <Spinner />
@@ -233,6 +238,7 @@ export function Profile({ username }: { username: string }) {
               <YearView years={rows.map((r) => JSON.parse(r.value) as ProfileYear)} />
             ) : (
               <Shelf
+                extras={giftable ? ({ key, item }) => giftOn(reserving, key, item) : undefined}
                 published={published}
                 searchLabel={`Search ${head.username}’s ${LABELS[section].toLowerCase()}`}
                 // yours open as your own record, and theirs as the release, with their copy on it when they show one

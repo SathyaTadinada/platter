@@ -253,6 +253,9 @@ function Visitor({ children }: { children: ReactNode }) {
           <Slide />
           {children}
         </PageArea>
+        <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30">
+          <Toaster />
+        </div>
       </div>
     </CloudProvider>
   )
