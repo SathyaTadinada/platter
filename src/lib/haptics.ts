@@ -22,12 +22,9 @@ export function subscribeHaptics(fn: () => void) {
   }
 }
 
-const LENGTHS = {
-  tap: 15,
-  found: 40, // a barcode was read, while looking at the record and not the screen
-}
+const TAP = 15 // ms, about as light as an iPhone's
 
 // Android only. On an iPhone it does nothing.
-export function buzz(kind: keyof typeof LENGTHS) {
-  if (vibrates && hapticsOn()) navigator.vibrate(LENGTHS[kind])
+export function buzz() {
+  if (vibrates && hapticsOn()) navigator.vibrate(TAP)
 }
