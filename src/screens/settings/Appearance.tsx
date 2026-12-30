@@ -54,7 +54,7 @@ export function Appearance() {
             data-accent={a.id}
           >
             {accent === a.id && <Check size={18} strokeWidth={3} className="text-accent-fg" aria-hidden />}
-            <Haptic />
+            <Haptic silent={accent === a.id} />
           </button>
         ))}
       </div>

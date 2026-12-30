@@ -12,7 +12,6 @@ import {
   subscribeSide,
   type SideTimer as Timer,
 } from '../lib/sideTimer'
-import { buzz } from '../lib/haptics'
 import { Haptic } from './Haptic'
 import { Sheet } from './Sheet'
 import { Button, IconButton, Segmented } from './ui'
@@ -66,9 +65,6 @@ export function SideTimer() {
     if (gone) setOpen(false)
   }, [gone])
   const over = Boolean(status && status.left <= 0)
-  useEffect(() => {
-    if (over) buzz('over')
-  }, [over])
   useScreenOn(running && !over)
   if (!timer || !status) return null
   return (

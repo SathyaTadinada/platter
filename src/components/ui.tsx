@@ -586,7 +586,7 @@ export function Segmented<T extends string>({
         >
           {o.icon}
           {o.label}
-          <Haptic />
+          <Haptic silent={value === o.value} />
         </button>
       ))}
     </div>
