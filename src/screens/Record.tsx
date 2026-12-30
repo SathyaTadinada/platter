@@ -131,7 +131,7 @@ export function Record({ id }: { id: string }) {
       back={back}
       width="wide"
       backdrop={item.cover ?? item.thumb}
-      actions={<ShareButton url={url} title={`${item.artist} – ${item.title}`} />}
+      actions={<ShareButton label="Share the Discogs link" url={url} title={`${item.artist} – ${item.title}`} />}
     >
       <RecordLayout
         releaseId={item.releaseId}

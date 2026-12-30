@@ -1,5 +1,5 @@
 import { Disc3, SearchX } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Asked, GuestRecord, GuestState } from '../../worker/guests'
 import { Cover } from '../components/Cover'
 import { DiscogsCredit } from '../components/ReleaseCardView'
@@ -46,7 +46,9 @@ const says = ({ state, mine }: Asked) =>
 function Records({ code, reader }: { code: string; reader: GuestReader }) {
   const [records, setRecords] = useState<GuestRecord[] | null>(null)
   const [state, setState] = useState<GuestState | null>(null)
-  const [over, setOver] = useState(false)
+  // closed: the code is a printed one, so it's good again once guest picks opens
+  const [ended, setEnded] = useState<'over' | 'closed' | null>(null)
+  const until = useRef(0) // tells one session from the next
   const [error, setError] = useState<Error | null>(null)
   const [tries, setTries] = useState(0)
   const [q, setQ] = useState('')
@@ -66,12 +68,15 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
         more = next.more
         setRecords([...all])
         setState(next)
+        until.current = next.until
+        setEnded(null)
       }
     }
     setError(null)
     load().catch((e: unknown) => {
       if (gone) return
-      if (statusOf(e) === 404) setOver(true)
+      const status = statusOf(e)
+      if (status === 404 || status === 412) setEnded(status === 404 ? 'over' : 'closed')
       else setError(new Error(whyNot(e)))
     })
     return () => {
@@ -80,15 +85,21 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
   }, [reader, code, tries])
 
   const asked = useMemo(() => new Map(state?.asked.map((a) => [a.record, a])), [state])
+  // opened again since, maybe with other records
+  const take = useCallback((next: GuestState) => {
+    if (next.until === until.current) setState(next)
+    else setTries((n) => n + 1)
+  }, [])
   const look = useCallback(
     () =>
-      reader.guestState(code).then(setState, (e: unknown) => {
-        if (statusOf(e) === 404) setOver(true)
+      reader.guestState(code).then(take, (e: unknown) => {
+        const status = statusOf(e)
+        if (status === 404 || status === 412) setEnded(status === 404 ? 'over' : 'closed')
       }),
-    [reader, code],
+    [reader, code, take],
   )
   const waiting = state?.asked.some((a) => a.mine && a.state === 'waiting')
-  usePolling(records && !over ? look : undefined, waiting ? LOOK : null)
+  usePolling((records && !ended) || ended === 'closed' ? look : undefined, waiting || ended === 'closed' ? LOOK : null)
 
   const byId = useMemo(() => new Map(records?.map((r) => [r.id, r])), [records])
   const found = useMemo(
@@ -106,11 +117,11 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
   async function change(record: GuestRecord, ask: () => Promise<GuestState>, done?: string) {
     setBusy(true)
     try {
-      setState(await ask())
+      take(await ask())
       if (done) toast(done, { tone: 'success' })
     } catch (e) {
       const status = statusOf(e)
-      if (status === 404) setOver(true)
+      if (status === 404 || status === 412) setEnded(status === 404 ? 'over' : 'closed')
       else if (status === 409) toast(`Someone already asked for ${record.title}.`)
       else if (status === 422) toast('You can ask for three at a time.', { tone: 'error' })
       else if (status === 423) toast('That’s all the requests for now.', { tone: 'error' })
@@ -122,7 +133,7 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
     }
   }
 
-  if (over) return <Empty icon={Disc3} title="This has ended" />
+  if (ended) return <Empty icon={Disc3} title={ended === 'over' ? 'This has ended' : 'Guest picks isn’t open right now'} />
   if (!records) return error ? <LoadError error={error} onRetry={() => setTries((n) => n + 1)} /> : <Spinner />
   const yours = state?.asked.filter((a) => a.mine && byId.has(a.record)) ?? []
   const answered = picked && asked.get(picked.id)

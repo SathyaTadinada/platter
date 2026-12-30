@@ -218,6 +218,8 @@ export function demoCloudApi(): CloudApi {
     guestRequests: async () => (await guests()).requests(),
     answerGuest: async (record, state) => (await guests()).answer(record, state),
     endGuests: async () => (await guests()).end(),
+    guestCode: async () => ({ code: (await guests()).DEMO_CODE }),
+    replaceGuestCode: async () => ({ code: (await guests()).DEMO_CODE }),
     follow: async () => ({ status: 'accepted' }),
     unfollow: nothing,
     respondFollow: nothing,

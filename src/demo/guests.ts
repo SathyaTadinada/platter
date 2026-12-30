@@ -43,7 +43,8 @@ export const answer = (record: number, state: 'played' | 'dismissed') =>
   void (asked = asked.map((a) => (a.record === record ? { ...a, state } : a)))
 export const end = () => void (opened = null)
 
-const now = (): GuestState => ({ until: opened?.until ?? Date.now() + HOURS, asked })
+const later = Date.now() + HOURS // when it's only the link that's been opened
+const now = (): GuestState => ({ until: opened?.until ?? later, asked })
 export const demoGuest: GuestReader = {
   guestRecords: async () => {
     const records = sent.length ? sent : forGuests((await currentDemoCollection()).items.map(toLibraryItem))

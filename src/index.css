@@ -19,6 +19,21 @@
 /* Installed to the home screen (class set in main.tsx; iOS doesn't always match display-mode) */
 @custom-variant standalone (&:where(.standalone, .standalone *));
 
+/* Something to print by itself, beside the app in the page, with nothing else on the paper */
+.printout {
+  display: none;
+}
+@media print {
+  body:has(> .printout) > :not(.printout) {
+    display: none;
+  }
+  .printout {
+    display: block;
+    width: 4in;
+    margin: 0 auto;
+  }
+}
+
 @theme {
   /* gaps stay put when the text is made bigger, as they do on iOS, which leaves the room to the text */
   --spacing: 4px;

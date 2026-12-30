@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useListening } from '../hooks/plays'
 import { useCurrency } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
@@ -8,9 +8,9 @@ import { libraryItems } from '../lib/masters'
 import { recordCollectionValue } from '../lib/pricing'
 import { CARD, cardAlt, cardFacts, collectionCard, drawCard, type CardTheme, type ShareCard } from '../lib/shareCard'
 import { formatMoney } from '../lib/value'
-import { toast } from './Toaster'
+import { ShareImage, useImage } from './ShareImage'
 import { Sheet } from './Sheet'
-import { Button, buttonClass, Segmented, Spinner } from './ui'
+import { Segmented, Spinner } from './ui'
 
 // The accent shade that reads well on a light or dark card
 function cardAccent(theme: CardTheme) {
@@ -44,34 +44,12 @@ export function CollectionShare({ onClose }: { onClose: () => void }) {
 
 // Draws a card (undefined while its numbers load), in light or dark, to share or save
 export function ShareSheet({ card, name, onClose }: { card?: ShareCard; name: string; onClose: () => void }) {
-  const [image, setImage] = useState<{ url: string; file: File } | null>(null)
   const [theme, setTheme] = useState<CardTheme>(appIsDark() ? 'dark' : 'light')
-
-  useEffect(() => {
-    if (!card) return
-    const canvas = document.createElement('canvas')
-    drawCard(canvas, card, cardAccent(theme), location.host, theme)
-    let url = ''
-    canvas.toBlob((blob) => {
-      if (!blob) return
-      url = URL.createObjectURL(blob)
-      setImage({ url, file: new File([blob], `${name}.png`, { type: 'image/png' }) })
-    }, 'image/png')
-    return () => {
-      if (url) URL.revokeObjectURL(url)
-    }
-  }, [card, name, theme])
-
-  const canShare = Boolean(image && navigator.canShare?.({ files: [image.file] }))
-
-  async function share() {
-    if (!image) return
-    try {
-      await navigator.share({ files: [image.file] })
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') toast('Couldn’t share that', { tone: 'error' })
-    }
-  }
+  const draw = useMemo(
+    () => card && ((canvas: HTMLCanvasElement) => drawCard(canvas, card, cardAccent(theme), location.host, theme)),
+    [card, theme],
+  )
+  const image = useImage(draw, name)
 
   return (
     <Sheet
@@ -80,20 +58,8 @@ export function ShareSheet({ card, name, onClose }: { card?: ShareCard; name: st
       width="md"
       bodyClassName="p-5"
       footer={
-        <div className="flex gap-2">
-          {canShare && (
-            <Button className="flex-1" onClick={share} disabled={!image}>
-              Share
-            </Button>
-          )}
-          <a
-            href={image?.url}
-            download={image?.file.name}
-            aria-disabled={!image}
-            className={buttonClass(canShare ? 'secondary' : 'primary', `flex-1 ${image ? '' : 'pointer-events-none opacity-40'}`)}
-          >
-            Save image
-          </a>
+        <div className="flex flex-wrap gap-2">
+          <ShareImage image={image} />
         </div>
       }
     >

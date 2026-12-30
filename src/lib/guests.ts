@@ -58,12 +58,12 @@ export function forGuests(items: LibraryItem[]): GuestRecord[] {
     .slice(0, MOST)
 }
 
-// Opens a session with these records. The code is only kept once they're all there, so nobody finds half of them.
+// Opens a session with these records. The code is only kept once they're all there.
 export async function openGuests(api: CloudApi, items: LibraryItem[]) {
   const records = forGuests(items)
   const session = await api.startGuests()
   for (let page = 0; page * PAGE < records.length; page++) {
-    await api.sendGuestRecords(page, records.slice(page * PAGE, (page + 1) * PAGE))
+    await api.sendGuestRecords(page, records.slice(page * PAGE, (page + 1) * PAGE), (page + 1) * PAGE >= records.length)
   }
   writePref(KEY, JSON.stringify(session))
 }

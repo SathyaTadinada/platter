@@ -1,10 +1,10 @@
-import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Link as LinkIcon, Settings, SquareCheckBig } from 'lucide-react'
+import { Ban, CalendarRange, ChartLine, Disc3, ExternalLink, Heart, Settings, SquareCheckBig } from 'lucide-react'
 import { useState } from 'react'
 import { Redirect } from 'wouter'
 import { NoRecords } from '../components/NoRecords'
 import { Menu } from '../components/Menu'
 import { SelectActions } from '../components/SelectActions'
-import { copyText } from '../components/Toaster'
+import { ShareButton } from '../components/ShareButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { Button, Empty, floatingBar, IconButton, IconLink, Notice, Screen, Section, Segmented, Spinner, useBack } from '../components/ui'
 import { useSession } from '../hooks/session'
@@ -148,11 +148,7 @@ export function Profile({ username }: { username: string }) {
             <Settings size={20} />
           </IconLink>
           {/* the demo's profile is only here, so its link would open nothing for anyone else */}
-          {!demo && (
-            <IconButton label="Copy link" onClick={() => copyText(location.href, 'Link copied')}>
-              <LinkIcon size={20} />
-            </IconButton>
-          )}
+          {!demo && <ShareButton label="Share your profile" url={location.href} title={`${head.username} on Platter`} />}
         </>
       ) : (
         <IconLink label="Discogs profile" href={discogsUser(head.username)} external>

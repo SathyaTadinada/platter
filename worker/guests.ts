@@ -1,9 +1,10 @@
 // Guest picks: someone opens a session on the device by their turntable, and whoever scans its code can look
 // through their records and ask for one, without an account. The code is all it takes to get in, so only a
-// fingerprint of it is stored, like a device's key. A session ends when it's closed or its time is up.
+// fingerprint of it is stored, like a device's key. A session ends when it's closed or its time is up. There can
+// also be a printed code, which stays the same and gets into whichever session is on.
 
-import { newId, sha256 } from './crypto'
-import { count, oneOf, parseCursor, SyncError, type DB } from './shared'
+import { newId, seal, sha256, unseal } from './crypto'
+import { count, oneOf, parseCursor, SyncError, type DB, type SyncEnv } from './shared'
 import { visitorIn } from './visitor'
 
 const LASTS = 4 * 60 * 60_000 // an evening
@@ -49,12 +50,18 @@ function parseRecords(x: unknown): string {
 
 async function opened(db: DB, code: unknown, now: number): Promise<Session> {
   if (typeof code !== 'string' || !/^[\w-]{22}$/.test(code)) throw new SyncError(404, 'No session')
+  const id = await sha256(code)
   const s = await db
-    .prepare('SELECT id, expires_at FROM guest_sessions WHERE id = ?1 AND expires_at > ?2')
-    .bind(await sha256(code), now)
+    .prepare(
+      `SELECT id, expires_at FROM guest_sessions
+       WHERE (id = ?1 OR account = (SELECT account FROM guest_codes WHERE id = ?1)) AND expires_at > ?2 AND ready = 1`,
+    )
+    .bind(id, now)
     .first<Session>()
-  if (!s) throw new SyncError(404, 'No session')
-  return s
+  if (s) return s
+  // a printed code is still good for the next one
+  if (await count(db, 'SELECT COUNT(*) AS n FROM guest_codes WHERE id = ?1', id)) throw new SyncError(412, 'Not open right now')
+  throw new SyncError(404, 'No session')
 }
 
 async function read(db: DB, s: Session, visitor: string): Promise<GuestState> {
@@ -158,7 +165,7 @@ export async function start(db: DB, account: string, device: string, now = Date.
   return { code, until }
 }
 
-export async function addRecords(db: DB, account: string, device: string, page: unknown, list: unknown, now = Date.now()) {
+export async function addRecords(db: DB, account: string, device: string, page: unknown, list: unknown, last: boolean, now = Date.now()) {
   const s = await own(db, account, device, now)
   const n = parseCursor(page)
   if (n >= MAX_PAGES) throw new SyncError(413, 'Too many records')
@@ -166,6 +173,7 @@ export async function addRecords(db: DB, account: string, device: string, page: 
     .prepare('INSERT INTO guest_records (session, page, value) VALUES (?1, ?2, ?3) ON CONFLICT DO UPDATE SET value = excluded.value')
     .bind(s.id, n, parseRecords(list))
     .run()
+  if (last) await db.prepare('UPDATE guest_sessions SET ready = 1 WHERE id = ?1').bind(s.id).run()
 }
 
 export async function requests(db: DB, account: string, device: string, now = Date.now()): Promise<{ until: number; waiting: number[] }> {
@@ -190,4 +198,31 @@ export async function end(db: DB, account: string, device: string) {
     .prepare('DELETE FROM guest_sessions WHERE account = ?1 AND device = ?2')
     .bind(account, await sha256(device))
     .run()
+}
+
+// ---- the code to print ----
+
+// Made the first time it's asked for. One that can't be read back, since the server's key changed, is replaced.
+export async function printed(env: SyncEnv, account: string): Promise<{ code: string }> {
+  const read = () => env.DB.prepare('SELECT code FROM guest_codes WHERE account = ?1').bind(account).first<{ code: string }>()
+  let row = await read()
+  if (!row) {
+    const code = newId()
+    await env.DB.prepare('INSERT INTO guest_codes (account, id, code) VALUES (?1, ?2, ?3) ON CONFLICT (account) DO NOTHING')
+      .bind(account, await sha256(code), await seal(env, code))
+      .run()
+    row = (await read())!
+  }
+  const code = await unseal(env, row.code).catch(() => null)
+  return code ? { code } : replacePrinted(env, account)
+}
+
+export async function replacePrinted(env: SyncEnv, account: string): Promise<{ code: string }> {
+  const code = newId()
+  await env.DB.prepare(
+    'INSERT INTO guest_codes (account, id, code) VALUES (?1, ?2, ?3) ON CONFLICT (account) DO UPDATE SET id = excluded.id, code = excluded.code',
+  )
+    .bind(account, await sha256(code), await seal(env, code))
+    .run()
+  return { code }
 }

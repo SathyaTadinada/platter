@@ -151,10 +151,13 @@ export const SIGNED_IN: Actions<Call> = {
     await clearExpired(db)
     return guests.start(db, account, device)
   },
-  'guest-records': ({ db, account, device, input }) => guests.addRecords(db, account, device, input.page, input.records),
+  'guest-records': ({ db, account, device, input }) =>
+    guests.addRecords(db, account, device, input.page, input.records, input.last === true),
   'guest-requests': ({ db, account, device }) => guests.requests(db, account, device),
   'guest-answer': ({ db, account, device, input }) => guests.answer(db, account, device, input.record, input.state),
   'guest-end': ({ db, account, device }) => guests.end(db, account, device),
+  'guest-code': ({ env, account }) => guests.printed(env, account),
+  'guest-code-replace': ({ env, account }) => guests.replacePrinted(env, account),
 
   // following
   follow: ({ db, account, input }) => follows.follow(db, account, input.username),

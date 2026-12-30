@@ -15,8 +15,8 @@ import { useCallback, useEffect } from 'react'
 import { Link } from 'wouter'
 import type { Section as ProfileSection, Who } from '../../../worker/profile'
 import { YourAvatar } from '../../components/Profile'
-import { copyText } from '../../components/Toaster'
-import { ExpandRow, howMany, IconButton, IconLink, List, Notice, Row, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
+import { ShareButton } from '../../components/ShareButton'
+import { ExpandRow, howMany, IconLink, List, Notice, Row, Section, Spinner, Switch, ToggleChip } from '../../components/ui'
 import { db } from '../../db/db'
 import { useKept, useKeptState } from '../../db/kept'
 import { useCloud } from '../../hooks/cloud'
@@ -70,9 +70,11 @@ export function ProfileActions() {
       </IconLink>
       {/* the demo's profile is only here, so its link would open nothing for anyone else */}
       {session?.kind !== 'demo' && (
-        <IconButton label="Copy link" onClick={() => copyText(`${location.origin}${profileLink(cloud.username)}`, 'Link copied')}>
-          <LinkIcon size={20} />
-        </IconButton>
+        <ShareButton
+          label="Share your profile"
+          url={`${location.origin}${profileLink(cloud.username)}`}
+          title={`${cloud.username} on Platter`}
+        />
       )}
     </>
   )

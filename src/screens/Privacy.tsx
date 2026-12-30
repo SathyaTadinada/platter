@@ -90,7 +90,7 @@ export function Privacy() {
                 ],
                 [
                   'Guest picks',
-                  'while they’re open, a list of the records you opened them with, and what guests ask for. The list has titles, artists, years, formats, and covers.',
+                  'while they’re open, a list of the records you opened them with, and what guests ask for. The list has titles, artists, years, formats, and covers. A printed code is kept too, encrypted.',
                 ],
               ]}
             />
@@ -117,7 +117,10 @@ export function Privacy() {
                   'Gifts you reserve',
                   'visitors to that profile see that the record is taken. Its owner can choose to see that too, and nobody is told who took it.',
                 ],
-                ['Guest picks', 'anyone with the link sees the list and what’s been asked for, but not whose it is.'],
+                [
+                  'Guest picks',
+                  'anyone with the link or a printed code sees the list and what’s been asked for while it’s open, but not whose it is.',
+                ],
                 [
                   'Whoever runs Platter',
                   'can read what’s on the server, apart from a Discogs sign-in kept with your password or passkey, but only does to keep it working or to help you. Scrobbling connections are encrypted in the database. Platter’s admins can see your username, ways to sign in, devices, and last visit.',
@@ -157,7 +160,7 @@ export function Privacy() {
                 ['Your account', 'until you delete it. Accounts aren’t deleted for being unused.'],
                 ['Your household’s records', 'until you leave. An invitation nobody answers ends after 14 days.'],
                 ['Gifts you reserve', 'until you undo it or 90 days pass. The owner can also clear them.'],
-                ['Guest picks', 'until you end them, or for 4 hours.'],
+                ['Guest picks', 'until you end them, or for 4 hours. A printed code is kept until you replace it.'],
                 ['Backups', 'Cloudflare can restore the database for up to 7 days, so anything deleted is gone for good after that.'],
                 [
                   'This browser',

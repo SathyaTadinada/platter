@@ -79,6 +79,7 @@ const WAITS = new Set([
   'profile-item',
   'profile-people',
   'guest',
+  'guest-code',
 ])
 const BUSY_WAIT = 15_000
 const BUSY_TRIES = 4
@@ -231,10 +232,12 @@ export type CloudApi = ProfileReader & {
   clearGifts(release?: number): Promise<unknown>
   // guest picks, opened on this device
   startGuests(): Promise<{ code: string; until: number }>
-  sendGuestRecords(page: number, records: GuestRecord[]): Promise<unknown>
+  sendGuestRecords(page: number, records: GuestRecord[], last: boolean): Promise<unknown> // guests can come in after the last
   guestRequests(): Promise<{ until: number; waiting: number[] }>
   answerGuest(record: number, state: 'played' | 'dismissed'): Promise<unknown>
   endGuests(): Promise<unknown>
+  guestCode(): Promise<{ code: string }> // the one to print, made the first time
+  replaceGuestCode(): Promise<{ code: string }>
   setSections(sections: Sections): Promise<{ sections: Sections }>
   setWho(who: Who): Promise<{ who: Who }>
   publishProfile(rows: ProfileRow[]): Promise<{ saved: number }>
@@ -305,10 +308,12 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     reservedGifts: () => c('gifts-reserved'),
     clearGifts: (release) => c('gifts-clear', { release }),
     startGuests: () => c('guest-start'),
-    sendGuestRecords: (page, records) => c('guest-records', { page, records }),
+    sendGuestRecords: (page, records, last) => c('guest-records', { page, records, last }),
     guestRequests: () => c('guest-requests'),
     answerGuest: (record, state) => c('guest-answer', { record, state }),
     endGuests: () => c('guest-end'),
+    guestCode: () => c('guest-code'),
+    replaceGuestCode: () => c('guest-code-replace'),
     publishProfile: (rows) => c('profile-publish', { rows }),
     sweepProfile: (section, before) => c('profile-sweep', { section, before }),
     unpublishProfile: (section, keys) => c('profile-unpublish', { section, keys }),

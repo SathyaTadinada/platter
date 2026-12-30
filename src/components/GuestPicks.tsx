@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Copy, Disc3, Users, X } from 'lucide-react'
+import { Disc3, Printer, Share, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'wouter'
 import { db, type LibraryItem } from '../db/db'
@@ -11,8 +11,10 @@ import { forgetGuests, guestLink, guestSheet, guestsNow, parseGuests, showGuests
 import { recordHref } from '../lib/household'
 import { LOGO, qr } from '../lib/qr'
 import { Cover } from './Cover'
+import { PrintedCode } from './PrintedCode'
+import { shareLink } from './ShareButton'
 import { Sheet } from './Sheet'
-import { copyText, toast } from './Toaster'
+import { toast } from './Toaster'
 import { Button, IconButton, List, Spinner } from './ui'
 
 const OPEN = 10_000 // how often to look while the sheet is open
@@ -35,6 +37,7 @@ export function GuestPicks() {
 
 function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; shown: boolean }) {
   const { log, busy } = useLogPlay()
+  const [printing, setPrinting] = useState(false)
   const [waiting, setWaiting] = useState<number[]>([])
   const answers = useRef(new Map<number, 'played' | 'dismissed'>()) // sent again if they turn out not to have got there
   const known = useRef<Set<number> | null>(null)
@@ -113,7 +116,8 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
         <Users size={14} aria-hidden />
         {waiting.length ? `${waiting.length} asked for` : 'Guest picks'}
       </button>
-      {shown && (
+      {shown && printing && <PrintedCode api={api} onClose={() => setPrinting(false)} />}
+      {shown && !printing && (
         <Sheet
           title="Guest picks"
           width="md"
@@ -153,7 +157,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
               ))}
             </List>
           )}
-          <Code session={session} />
+          <Code session={session} onPrint={() => setPrinting(true)} />
         </Sheet>
       )}
     </div>
@@ -162,7 +166,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
 
 const time = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
-function Code({ session }: { session: GuestSession }) {
+function Code({ session, onPrint }: { session: GuestSession; onPrint: () => void }) {
   const link = guestLink(session.code)
   const squares = useMemo(() => qr(link), [link])
   const middle = squares ? (squares.length - LOGO) / 2 : 0
@@ -185,11 +189,15 @@ function Code({ session }: { session: GuestSession }) {
           <Disc3 x={middle + 0.5} y={middle + 0.5} size={LOGO - 1} strokeWidth={2.25} shapeRendering="auto" className="text-accent-700" />
         </svg>
       )}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        <p className="text-sm text-stone-500 tabular-nums">Open until {time(session.until)}</p>
-        <Button variant="secondary" size="sm" onClick={() => copyText(link, 'Link copied')}>
-          <Copy size={16} aria-hidden />
-          Copy link
+      <p className="text-sm text-stone-500 tabular-nums">Open until {time(session.until)}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="secondary" size="sm" onClick={() => shareLink(link, 'Pick a record')}>
+          <Share size={16} aria-hidden />
+          Share link
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onPrint}>
+          <Printer size={16} aria-hidden />
+          Printed code
         </Button>
       </div>
     </div>

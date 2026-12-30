@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { testDB } from '../tests/d1'
-import { discogsSignIn } from './account'
+import { discogsSignIn, forget } from './account'
 import { deviceAccount, leave } from './devices'
-import { addRecords, answer, ask, end, records, requests, start, state, unask } from './guests'
+import { addRecords, answer, ask, end, printed, records, replacePrinted, requests, start, state, unask } from './guests'
 import { count } from './shared'
 import { clearExpired } from './visitor'
 
@@ -16,8 +16,8 @@ async function session() {
   const { device } = await discogsSignIn(db, { id: 42, username: 'sam' }, true, 1000)
   const account = await deviceAccount(db, device!, 1000)
   const { code } = await start(db, account, device!)
-  await addRecords(db, account, device!, 0, [record(1), record(2), record(3)])
-  await addRecords(db, account, device!, 1, [record(4), record(5)])
+  await addRecords(db, account, device!, 0, [record(1), record(2), record(3)], false)
+  await addRecords(db, account, device!, 1, [record(4), record(5)], true)
   return { db, account, device: device!, code }
 }
 
@@ -43,7 +43,7 @@ it('lets a guest look through the records and ask for one, which the device that
 
 it('only sends guests what they need to pick', async () => {
   const { db, account, device, code } = await session()
-  await addRecords(db, account, device, 0, [{ ...record(1), notes: 'from my ex', price: 20 }])
+  await addRecords(db, account, device, 0, [{ ...record(1), notes: 'from my ex', price: 20 }], true)
   expect((await records(db, code, ana, 0)).records).toEqual([record(1)])
 })
 
@@ -76,6 +76,31 @@ it('ends when it’s closed, runs out, is opened again, or its device leaves, an
   }
   const s = await session()
   const again = await start(s.db, s.account, s.device)
+  await addRecords(s.db, s.account, s.device, 0, [record(1)], true)
   await expect(state(s.db, s.code, ana)).rejects.toMatchObject({ status: 404 })
   expect((await state(s.db, again.code, ana)).asked).toEqual([])
+})
+
+it('has a printed code that gets into each session, until it’s replaced', async () => {
+  const { db, account, device } = await session()
+  const env = { DB: db, SYNC_KEY: btoa('k'.repeat(32)) }
+  const { code } = await printed(env, account)
+  expect(await printed(env, account)).toEqual({ code })
+  await ask(db, code, ana, 1)
+  expect((await requests(db, account, device)).waiting).toEqual([1])
+
+  // closed isn't the same as gone, and nobody gets in while the records are still on their way
+  await end(db, account, device)
+  await expect(state(db, code, ana)).rejects.toMatchObject({ status: 412 })
+  await start(db, account, device)
+  await addRecords(db, account, device, 0, [record(7)], false)
+  await expect(records(db, code, ana, 0)).rejects.toMatchObject({ status: 412 })
+  await addRecords(db, account, device, 1, [record(8)], true)
+  expect(await records(db, code, ana, 0)).toMatchObject({ records: [{ id: 7 }], more: true, asked: [] })
+
+  const next = await replacePrinted(env, account)
+  await expect(state(db, code, ana)).rejects.toMatchObject({ status: 404 })
+  await state(db, next.code, ana)
+  await forget(db, account)
+  await expect(state(db, next.code, ana)).rejects.toMatchObject({ status: 404 })
 })

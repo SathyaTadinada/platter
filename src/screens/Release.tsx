@@ -120,7 +120,7 @@ export function Release({ id }: { id: string }) {
           <IconButton label={wanted ? 'Remove from wantlist' : 'Add to wantlist'} aria-pressed={wanted} disabled={!r} onClick={toggleWant}>
             <Heart size={20} className={wanted ? 'fill-current text-red-500' : ''} />
           </IconButton>
-          <ShareButton url={url} title={`${artist} – ${title}`} />
+          <ShareButton label="Share the Discogs link" url={url} title={`${artist} – ${title}`} />
         </>
       }
     >
