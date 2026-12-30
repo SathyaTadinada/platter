@@ -4,7 +4,7 @@ import { forGuests } from '../lib/guests'
 import { toLibraryItem } from '../lib/items'
 import { currentDemoCollection } from './backend'
 
-// Guest picks in the demo, with nothing sent: a couple of made-up guests ask for something, and the link opens
+// Record Requests in the demo, with nothing sent: a couple of made-up guests ask for something, and the link opens
 // the sample collection on any device, where what's asked for stays.
 export const DEMO_CODE = 'demo'
 const HOURS = 4 * 60 * 60_000

@@ -35,7 +35,7 @@ export function PrintedCode({ api, onClose }: { api: CloudApi; onClose: () => vo
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--color-accent-700').trim() || '#b45309'
     return (canvas: HTMLCanvasElement) => drawCodeCard(canvas, guestLink(code), accent)
   }, [code])
-  const image = useImage(draw, 'platter-guest-picks')
+  const image = useImage(draw, 'platter-record-requests')
 
   async function replace() {
     setBusy(true)
@@ -84,7 +84,7 @@ export function PrintedCode({ api, onClose }: { api: CloudApi; onClose: () => vo
           <LoadError error={error} onRetry={() => setTries((n) => n + 1)} />
         ) : (
           <>
-            <p className="text-sm text-stone-500">Works whenever guest picks is open</p>
+            <p className="text-sm text-stone-500">Only works while Record Requests is open</p>
             <div
               className="mx-auto grid w-full max-w-60 place-items-center overflow-hidden rounded-2xl bg-white ring-1 ring-stone-200"
               style={{ aspectRatio: `${CODE_CARD.width} / ${CODE_CARD.height}` }}

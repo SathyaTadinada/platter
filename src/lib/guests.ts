@@ -3,7 +3,7 @@ import type { LibraryItem } from '../db/db'
 import type { CloudApi } from './cloudApi'
 import { prefListeners, readPref, removePref, writePref } from './prefs'
 
-// Guest picks, on the device they're opened on: the code guests get in with, and until when. Only kept here,
+// Record Requests, on the device they're opened on: the code guests get in with, and until when. Only kept here,
 // since it's this device that hears what they ask for.
 const KEY = 'platter.guests'
 const PAGE = 250 // as worker/guests has it

@@ -34,7 +34,7 @@ export function Guest() {
     else setFound(reader)
   }, [code, reader])
   return (
-    <Screen title="Ask for a record" width="wide">
+    <Screen title="Request a record" width="wide">
       {found ? <Records key={code} code={code} reader={found} /> : <Spinner />}
     </Screen>
   )
@@ -46,7 +46,7 @@ const says = ({ state, mine }: Asked) =>
 function Records({ code, reader }: { code: string; reader: GuestReader }) {
   const [records, setRecords] = useState<GuestRecord[] | null>(null)
   const [state, setState] = useState<GuestState | null>(null)
-  // closed: the code is a printed one, so it's good again once guest picks opens
+  // closed: the code is a printed one, so it's good again once Record Requests opens
   const [ended, setEnded] = useState<'over' | 'closed' | null>(null)
   const until = useRef(0) // tells one session from the next
   const [error, setError] = useState<Error | null>(null)
@@ -133,7 +133,7 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
     }
   }
 
-  if (ended) return <Empty icon={Disc3} title={ended === 'over' ? 'This has ended' : 'Guest picks isn’t open right now'} />
+  if (ended) return <Empty icon={Disc3} title={ended === 'over' ? 'This has ended' : 'Record Requests isn’t open right now'} />
   if (!records) return error ? <LoadError error={error} onRetry={() => setTries((n) => n + 1)} /> : <Spinner />
   const yours = state?.asked.filter((a) => a.mine && byId.has(a.record)) ?? []
   const answered = picked && asked.get(picked.id)

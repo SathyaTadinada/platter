@@ -1,4 +1,4 @@
-// Guest picks: someone opens a session on the device by their turntable, and whoever scans its code can look
+// Record Requests: someone opens a session on the device by their turntable, and whoever scans its code can look
 // through their records and ask for one, without an account. The code is all it takes to get in, so only a
 // fingerprint of it is stored, like a device's key. A session ends when it's closed or its time is up. There can
 // also be a printed code, which stays the same and gets into whichever session is on.

@@ -28,7 +28,7 @@ it('finds an invitation while the app is open, without a household yet', async (
     ),
   )
   state = { ...NOBODY, invites: [{ id: 'h1', username: 'ana', since: 1 }] } as typeof NOBODY
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60_000))
   await eventually(() => expect(page.textContent).toBe('ana'))
   act(() => root.unmount())
 })

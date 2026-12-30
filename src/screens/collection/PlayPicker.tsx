@@ -127,7 +127,7 @@ export function PlayPicker({
       showGuests('open')
     } catch (e) {
       showGuests('closed')
-      toast(`Couldn’t open guest picks. ${whyNot(e)}`, { tone: 'error' })
+      toast(`Couldn’t open Record Requests. ${whyNot(e)}`, { tone: 'error' })
     }
   }
 
@@ -231,7 +231,7 @@ export function PlayPicker({
               {api && items.some((i) => !i.owner) && (
                 <button type="button" onClick={haveGuests} className={small}>
                   <Users size={14} aria-hidden />
-                  Guest picks
+                  Record Requests
                 </button>
               )}
             </div>

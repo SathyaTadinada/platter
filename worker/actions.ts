@@ -22,7 +22,7 @@ import { clearExpired } from './visitor'
 type Input = Record<string, unknown>
 type Actions<Call> = Record<string, (call: Call) => Promise<unknown>>
 
-// ---- profiles and guest picks, open to anyone who has the link ----
+// ---- profiles and Record Requests, open to anyone who has the link ----
 
 // limitWrites: for whatever a visitor leaves behind, which gets fewer requests than reading
 type Visit = { db: DB; input: Input; viewer: string | null; limitWrites: () => Promise<void> }
@@ -146,7 +146,7 @@ export const SIGNED_IN: Actions<Call> = {
   'profile-sweep': ({ db, account, input }) => profiles.sweep(db, account, input.section, input.before),
   'profile-unpublish': ({ db, account, input }) => profiles.unpublish(db, account, input.section, input.keys),
 
-  // guest picks, opened on this device
+  // Record Requests, opened on this device
   'guest-start': async ({ db, account, device }) => {
     await clearExpired(db)
     return guests.start(db, account, device)

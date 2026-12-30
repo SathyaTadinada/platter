@@ -16,18 +16,17 @@ export function drawCodeCard(canvas: HTMLCanvasElement, link: string, accent: st
   ctx.textAlign = 'center'
   ctx.fillStyle = '#1c1917'
   ctx.font = `700 120px ${FONT}`
-  ctx.fillText('Pick a record', W / 2, 330)
+  ctx.fillText('Request a record', W / 2, 350)
   ctx.fillStyle = '#57534e'
   ctx.font = `400 50px ${FONT}`
-  ctx.fillText('Scan to look through them', W / 2, 1500)
-  ctx.fillText('and ask for one', W / 2, 1566)
+  ctx.fillText('Scan to browse the collection', W / 2, 1510)
 
   const grid = qr(link)
   if (!grid) return
   const n = grid.length
   const size = Math.floor(880 / n) // whole dots, so the edges are sharp
   const left = Math.round((W - n * size) / 2)
-  const top = 460
+  const top = 480
   const middle = (n - LOGO) / 2
   const covered = (i: number) => i >= middle && i < middle + LOGO
   ctx.fillStyle = '#000'

@@ -211,14 +211,49 @@ export function parseRows(x: unknown): ProfileRow[] {
 
 // A record's key is when it was added, then its ID (keyOf in src/lib/profile.ts). The device it was added
 // on goes by its own clock until it reloads from Discogs, so two devices can send one record under times a
-// moment apart. Gives the keys to look between for the other one.
+// moment apart, and the latest one stands. What's near these is read once for all of them: an import puts
+// thousands of records in the same hour, and reading that for each one would use up a day's reads.
 const TWINS_WITHIN = 60 * 60 * 1000
 
-function twinsOf({ kind, key }: ProfileRow): { from: string; to: string; id: string } | null {
-  const [, added, id] = ((kind === 'item' || kind === 'want') && /^(\d{13})(:\d{10,})$/.exec(key)) || []
-  if (!added) return null
-  const at = (ms: number) => String(Math.max(0, Number(added) + ms)).padStart(13, '0')
-  return { from: at(-TWINS_WITHIN), to: `${at(TWINS_WITHIN)};`, id } // ; sorts just after :
+async function dropTwins(db: DB, account: string, rows: ProfileRow[]) {
+  const pad = (ms: number) => String(Math.max(0, ms)).padStart(13, '0')
+  for (const kind of ['item', 'want'] as const) {
+    const sent = rows
+      .flatMap((r) => {
+        const [, added, id] = (r.kind === kind && /^(\d{13})(:\d{10,})$/.exec(r.key)) || []
+        return added ? [{ ...r, id, at: Number(added) }] : []
+      })
+      .sort((a, b) => a.at - b.at)
+    if (!sent.length) continue
+    const spans: { from: number; to: number }[] = []
+    for (const { at } of sent) {
+      const last = spans.at(-1)
+      if (last && at - TWINS_WITHIN <= last.to) last.to = at + TWINS_WITHIN
+      else spans.push({ from: at - TWINS_WITHIN, to: at + TWINS_WITHIN })
+    }
+    const near = await db.batch(
+      spans.map(
+        ({ from, to }) =>
+          db
+            .prepare('SELECT key FROM profile_rows WHERE account = ?1 AND kind = ?2 AND key > ?3 AND key < ?4')
+            .bind(account, kind, pad(from), `${pad(to)};`), // ; sorts just after :
+      ),
+    )
+    const keys = new Map<string, string[]>()
+    for (const { key } of near.flatMap((r) => (r.results ?? []) as { key: string }[])) {
+      keys.set(key.slice(13), [...(keys.get(key.slice(13)) ?? []), key])
+    }
+    const drop = sent.flatMap((r) =>
+      (keys.get(r.id) ?? [])
+        .filter((key) => key !== r.key && Math.abs(Number(key.slice(0, 13)) - r.at) <= TWINS_WITHIN)
+        .map((key) =>
+          db
+            .prepare('DELETE FROM profile_rows WHERE account = ?1 AND kind = ?2 AND key = ?3 AND updated_at <= ?4')
+            .bind(account, kind, key, r.updatedAt),
+        ),
+    )
+    if (drop.length) await db.batch(drop)
+  }
 }
 
 // Rows for a section that's off are dropped rather than refused: a device that hasn't heard about
@@ -242,18 +277,8 @@ export async function publish(db: DB, account: string, rows: ProfileRow[], now =
         )
         .bind(account, r.kind, r.key, r.value, r.updatedAt),
     ),
-    // the latest one stands
-    ...wanted.flatMap((r) => {
-      const twins = twinsOf(r)
-      if (!twins) return []
-      return db
-        .prepare(
-          `DELETE FROM profile_rows WHERE account = ?1 AND kind = ?2 AND key > ?3 AND key < ?4 AND key != ?5
-             AND substr(key, 14) = ?6 AND updated_at <= ?7`,
-        )
-        .bind(account, r.kind, twins.from, twins.to, r.key, twins.id, r.updatedAt)
-    }),
   ])
+  await dropTwins(db, account, wanted)
   return { saved: wanted.length }
 }
 

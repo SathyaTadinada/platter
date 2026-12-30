@@ -31,7 +31,8 @@ const INVITED = 'householdInvited' // invitations already mentioned
 const PATH = '/account/household'
 const SHOWN = new Set(['collection', 'plays'])
 const BACKGROUND = new Set(['masters', 'lengths'])
-const EVERY = 60_000 // while the app is on screen, household or not, since an invitation can come any time
+const EVERY = 60_000 // while the app is on screen
+const ALONE = 5 * 60_000 // without a household, when all there is to hear about is an invitation
 const WATCHING = 5000 // on the household page, or with an invitation just sent, when someone may be about to join
 const JUST_SENT = 10 * 60_000
 const ARRIVING = 3000 // just after someone joins, while their records are on the way
@@ -148,6 +149,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [api, within])
 
   const watching = path === PATH || Boolean(state?.sent.some((s) => Date.now() - s.since < JUST_SENT))
+  const together = hasCompany(state ?? undefined)
   // straight away on opening the page, not at the next check
   useEffect(() => {
     if (path === PATH) onReturn()
@@ -158,10 +160,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     if (!api) return
     const timer = setInterval(
       () => document.visibilityState === 'visible' && refresh().catch(() => {}),
-      arriving ? ARRIVING : watching ? WATCHING : EVERY,
+      arriving ? ARRIVING : watching ? WATCHING : together ? EVERY : ALONE,
     )
     return () => clearInterval(timer)
-  }, [api, arriving, watching, refresh])
+  }, [api, arriving, watching, together, refresh])
 
   // signed out of the Platter account here: theirs aren't yours to keep
   useEffect(() => {

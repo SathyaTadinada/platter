@@ -182,7 +182,7 @@ async function dropInvite(db: DB, household: string, account: string) {
 async function expire(db: DB, now: number) {
   const old = 'created_at < ?1'
   const { results } = await db
-    .prepare(`SELECT DISTINCT household FROM household_invites WHERE ${old}`)
+    .prepare(`SELECT household FROM household_invites WHERE ${old}`)
     .bind(now - INVITED_FOR)
     .all<{ household: string }>()
   if (!results.length) return
@@ -190,7 +190,7 @@ async function expire(db: DB, now: number) {
     .prepare(`DELETE FROM household_invites WHERE ${old}`)
     .bind(now - INVITED_FOR)
     .run()
-  for (const { household } of results) await tidy(db, household)
+  for (const household of new Set(results.map((r) => r.household))) await tidy(db, household)
 }
 
 // Whether someone in a household has blocked this person, or the other way round. Joining would show

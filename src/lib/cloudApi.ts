@@ -120,7 +120,7 @@ type Challenge<T> = { id: string; options: T }
 export type Follows = { followers: Person[]; following: Person[]; requests: Person[]; blocked: Person[] }
 type Page = { rows: { key: string; value: string; updatedAt: number }[]; more: boolean }
 
-// What someone with a guest picks link can do, going by its code
+// What someone with a Record Requests link can do, going by its code
 export type GuestReader = {
   guestRecords(code: string, page: number): Promise<GuestPage>
   guestState(code: string): Promise<GuestState>
@@ -230,7 +230,7 @@ export type CloudApi = ProfileReader & {
   setGifts(on: boolean): Promise<{ gifts: boolean }>
   reservedGifts(): Promise<{ releases: number[] }> // yours, which spoils them
   clearGifts(release?: number): Promise<unknown>
-  // guest picks, opened on this device
+  // Record Requests, opened on this device
   startGuests(): Promise<{ code: string; until: number }>
   sendGuestRecords(page: number, records: GuestRecord[], last: boolean): Promise<unknown> // guests can come in after the last
   guestRequests(): Promise<{ until: number; waiting: number[] }>
