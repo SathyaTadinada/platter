@@ -8,6 +8,8 @@ import type { Identity } from './confirm'
 import { sha256 } from './crypto'
 import * as devices from './devices'
 import * as follows from './follow'
+import * as gifts from './gifts'
+import * as guests from './guests'
 import * as household from './household'
 import { replaceLogin } from './keptLogin'
 import * as passkeys from './passkeys'
@@ -15,13 +17,15 @@ import * as passwords from './password'
 import * as profiles from './profile'
 import { parseCursor, parseName, SyncError, type DB, type SyncEnv } from './shared'
 import * as sync from './sync'
+import { clearExpired } from './visitor'
 
 type Input = Record<string, unknown>
 type Actions<Call> = Record<string, (call: Call) => Promise<unknown>>
 
-// ---- profiles, read by anyone who has the link ----
+// ---- profiles and guest picks, open to anyone who has the link ----
 
-type Visit = { db: DB; input: Input; viewer: string | null }
+// limitWrites: for whatever a visitor leaves behind, which gets fewer requests than reading
+type Visit = { db: DB; input: Input; viewer: string | null; limitWrites: () => Promise<void> }
 
 const orNotFound = async <T>(found: Promise<T | null>): Promise<T> => {
   const x = await found
@@ -35,6 +39,25 @@ export const PUBLIC: Actions<Visit> = {
   'profile-item': ({ db, input, viewer }) => orNotFound(profiles.item(db, input.username, input.key, viewer)),
   'profile-people': ({ db, input, viewer }) => profiles.people(db, input.username, input.list, viewer),
   'profile-search': ({ db, input, viewer }) => profiles.search(db, input.q, viewer),
+  gifts: ({ db, input, viewer }) => gifts.gifts(db, input.username, input.visitor, viewer),
+  'gift-reserve': async ({ db, input, viewer, limitWrites }) => {
+    await limitWrites()
+    return gifts.reserve(db, input.username, input.key, input.visitor, viewer)
+  },
+  'gift-take-back': async ({ db, input, viewer, limitWrites }) => {
+    await limitWrites()
+    return gifts.takeBack(db, input.username, input.release, input.visitor, viewer)
+  },
+  guest: ({ db, input }) => guests.records(db, input.code, input.visitor, input.page),
+  'guest-state': ({ db, input }) => guests.state(db, input.code, input.visitor),
+  'guest-ask': async ({ db, input, limitWrites }) => {
+    await limitWrites()
+    return guests.ask(db, input.code, input.visitor, input.record)
+  },
+  'guest-unask': async ({ db, input, limitWrites }) => {
+    await limitWrites()
+    return guests.unask(db, input.code, input.visitor, input.record)
+  },
 }
 
 // ---- getting in ----
@@ -108,14 +131,30 @@ export const SIGNED_IN: Actions<Call> = {
   'passkey-login': ({ env, account, input }) => passkeys.keepWithPasskey(env, account, input.id, input.login),
 
   // your own profile
-  'profile-settings': ({ db, account }) => profiles.settings(db, account),
+  'profile-settings': async ({ db, account }) => {
+    await clearExpired(db)
+    return profiles.settings(db, account)
+  },
   'profile-sections': async ({ db, account, input }) => ({ sections: await profiles.setSections(db, account, input.sections) }),
   'profile-who': async ({ db, account, input }) => ({ who: await profiles.setWho(db, account, input.who) }),
   'profile-details': async ({ db, account, input }) => ({ details: await profiles.setDetails(db, account, input.details) }),
+  'profile-gifts': async ({ db, account, input }) => ({ gifts: await profiles.setGifts(db, account, input.on) }),
+  'gifts-reserved': ({ db, account }) => gifts.reserved(db, account),
+  'gifts-clear': ({ db, account, input }) => gifts.clearReserved(db, account, input.release),
   'profile-about': ({ db, account, input }) => profiles.setAbout(db, account, input.about),
   'profile-publish': ({ db, account, input }) => profiles.publish(db, account, profiles.parseRows(input.rows)),
   'profile-sweep': ({ db, account, input }) => profiles.sweep(db, account, input.section, input.before),
   'profile-unpublish': ({ db, account, input }) => profiles.unpublish(db, account, input.section, input.keys),
+
+  // guest picks, opened on this device
+  'guest-start': async ({ db, account, device }) => {
+    await clearExpired(db)
+    return guests.start(db, account, device)
+  },
+  'guest-records': ({ db, account, device, input }) => guests.addRecords(db, account, device, input.page, input.records),
+  'guest-requests': ({ db, account, device }) => guests.requests(db, account, device),
+  'guest-answer': ({ db, account, device, input }) => guests.answer(db, account, device, input.record, input.state),
+  'guest-end': ({ db, account, device }) => guests.end(db, account, device),
 
   // following
   follow: ({ db, account, input }) => follows.follow(db, account, input.username),

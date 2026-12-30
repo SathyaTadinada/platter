@@ -8,6 +8,7 @@ import { finishOAuth } from './auth/oauthFlow'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { BottomNav, SideNav } from './components/Nav'
 import { PageArea, Slide } from './components/PageArea'
+import { GuestPicks } from './components/GuestPicks'
 import { SideTimer } from './components/SideTimer'
 import { StatusBar } from './components/StatusBar'
 import { toast, Toaster } from './components/Toaster'
@@ -50,6 +51,7 @@ const Account = page(() => import('./screens/Account').then((m) => m.Account))
 const Admin = page(() => import('./screens/Admin').then((m) => m.Admin))
 const Following = page(() => import('./screens/Following').then((m) => m.Following))
 const Profile = page(() => import('./screens/Profile').then((m) => m.Profile))
+const Guest = page(() => import('./screens/Guest').then((m) => m.Guest))
 const ProfilePeople = page(() => import('./screens/profile/People').then((m) => m.ProfilePeople))
 const VisitorRelease = page(() => import('./screens/release/Visitor').then((m) => m.VisitorRelease))
 const Setup = page(() => import('./screens/Setup').then((m) => m.Setup))
@@ -153,6 +155,12 @@ function Routes({ error }: { error?: string }) {
               </Visitor>
             )}
           </Route>
+          {/* asking for a record at someone's place, from the code on their screen */}
+          <Route path="/guest">
+            <Visitor>
+              <Guest />
+            </Visitor>
+          </Route>
           {/* a profile is for anyone with the link, signed in or not */}
           <Route path="/u/:username/people">
             {(p) => (
@@ -217,6 +225,7 @@ function Routes({ error }: { error?: string }) {
                     <Route path="/following" component={Following} />
                     <Route path="/u/:username/people">{(p) => <ProfilePeople username={p.username!} />}</Route>
                     <Route path="/u/:username">{(p) => <Profile key={p.username} username={p.username!} />}</Route>
+                    <Route path="/guest" component={Guest} />
                     <Route path="/value" component={Stats} />
                     <Route path="/about" component={About} />
                     <Route path="/privacy" component={Privacy} />
@@ -255,6 +264,9 @@ function Visitor({ children }: { children: ReactNode }) {
           <Slide />
           {children}
         </PageArea>
+        <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30">
+          <Toaster />
+        </div>
       </div>
     </CloudProvider>
   )
@@ -350,6 +362,7 @@ function Shell({ children }: { children: ReactNode }) {
           )}
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--status-lift,0px))] z-30 space-y-2 print:hidden">
             <Toaster />
+            <GuestPicks />
             <SideTimer />
             <StatusBar />
           </div>

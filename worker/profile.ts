@@ -72,6 +72,7 @@ export type ProfileHead = {
   links: Links
   location: string
   pinned: Pinned | null
+  gifts: boolean // visitors can reserve what's on the wantlist (see gifts.ts)
 }
 
 // ---- reading what the owner chose ----
@@ -95,6 +96,7 @@ type ProfileRecord = AboutColumns & {
   visibility: Who
   hidden: number
   details: string
+  gifts: number
 }
 
 // Changes these parts of someone's profile, making a private one if they had none
@@ -115,10 +117,10 @@ export function saveProfile(db: DB, account: string, changes: Partial<ProfileRec
 export async function settings(
   db: DB,
   account: string,
-): Promise<{ sections: Sections; publishedAt: number | null; who: Who; hidden: boolean; details: string[] } & About> {
+): Promise<{ sections: Sections; publishedAt: number | null; who: Who; hidden: boolean; details: string[]; gifts: boolean } & About> {
   const row = await db
     .prepare(
-      'SELECT sections, published_at, visibility, hidden, details, bio, setup, links, location, pronouns, pinned, playing FROM profiles WHERE account = ?1',
+      'SELECT sections, published_at, visibility, hidden, details, gifts, bio, setup, links, location, pronouns, pinned, playing FROM profiles WHERE account = ?1',
     )
     .bind(account)
     .first<ProfileRecord>()
@@ -129,6 +131,7 @@ export async function settings(
     who: row?.visibility ?? 'private',
     hidden: row?.hidden === 1,
     details: readJson(row?.details, parseDetails, []),
+    gifts: row?.gifts === 1,
     ...readAbout(row ?? {}),
   }
 }
@@ -157,6 +160,12 @@ export async function setAbout(db: DB, account: string, input: unknown): Promise
   const about = parseAbout(input)
   await saveProfile(db, account, aboutColumns(about)).run()
   return about
+}
+
+export async function setGifts(db: DB, account: string, on: unknown): Promise<boolean> {
+  if (typeof on !== 'boolean') throw new SyncError(400, 'Bad setting')
+  await saveProfile(db, account, { gifts: on ? 1 : 0 }).run()
+  return on
 }
 
 export async function setWho(db: DB, account: string, input: unknown): Promise<Who> {
@@ -354,7 +363,7 @@ async function owner(db: DB, username: unknown) {
   const row = await db
     .prepare(
       `SELECT a.id, a.name, a.badges, a.created_at, p.sections, p.published_at, p.visibility, p.bio, p.setup, p.links, p.location,
-         p.pronouns, p.pinned, p.playing
+         p.pronouns, p.pinned, p.playing, p.gifts
        FROM accounts a JOIN profiles p ON p.account = a.id
        WHERE a.name = ?1 AND a.discogs_id IS NOT NULL AND p.visibility <> 'private' AND p.hidden = 0`,
     )
@@ -369,6 +378,7 @@ async function owner(db: DB, username: unknown) {
       publishedAt: row.published_at,
       sections: readSections(row.sections),
       who: row.visibility,
+      gifts: row.gifts === 1,
       ...readAbout(row),
     }
   )
@@ -406,6 +416,7 @@ export async function head(db: DB, username: unknown, viewer: string | null = nu
     links: locked ? {} : found.links,
     location: locked ? '' : found.location,
     pinned: locked ? null : found.pinned,
+    gifts: !locked && viewer !== found.id && found.gifts && found.sections.wantlist === 'public',
   }
 }
 
@@ -447,6 +458,15 @@ export async function people(
   }
 }
 
+// Whose profile this is, for someone who may see this section of it. Refused otherwise.
+export async function shown(db: DB, username: unknown, section: Section, viewer: string | null) {
+  const found = await owner(db, username)
+  if (!found || found.sections[section] !== 'public' || (await access(db, found, viewer)) !== 'full') {
+    throw new SyncError(404, 'Nothing to show')
+  }
+  return found
+}
+
 // A page of one section's rows. Refused unless that section is on and the viewer may see it.
 export async function rows(
   db: DB,
@@ -456,10 +476,7 @@ export async function rows(
   viewer: string | null = null,
 ): Promise<{ rows: Omit<ProfileRow, 'kind'>[]; more: boolean }> {
   const section = parseSection(which)
-  const found = await owner(db, username)
-  if (!found || found.sections[section] !== 'public' || (await access(db, found, viewer)) !== 'full') {
-    throw new SyncError(404, 'Nothing to show')
-  }
+  const found = await shown(db, username, section, viewer)
   const from = after === undefined || after === null ? '' : String(after)
   if (from.length > 200) throw new SyncError(400, 'Bad cursor')
   const { results } = await db

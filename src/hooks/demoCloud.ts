@@ -18,6 +18,7 @@ export function useDemoCloud(): CloudCtx {
   // the rating and both conditions (the demo's fields 1 and 2)
   const [demoDetails, setDemoDetails] = useState<string[]>(['rating', '1', '2'])
   const [demoAbout, setDemoAbout] = useState<About>(DEMO_ABOUT)
+  const [demoGifts, setDemoGifts] = useState(true)
   // a record from the sample collection pinned to the sample profile
   useEffect(() => {
     db.collection
@@ -70,6 +71,11 @@ export function useDemoCloud(): CloudCtx {
     setDetails: async (next) => {
       await pause(300)
       setDemoDetails(next)
+    },
+    gifts: demoGifts,
+    setGifts: async (on) => {
+      await pause(300)
+      setDemoGifts(on)
     },
     about: demoAbout,
     setAbout: async (next) => {

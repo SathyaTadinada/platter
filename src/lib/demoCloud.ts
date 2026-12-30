@@ -5,6 +5,7 @@ import {
   type About,
   type CloudApi,
   type DeviceInfo,
+  type GuestReader,
   type HouseholdRow,
   type HouseholdState,
   type HouseholdStylus,
@@ -31,11 +32,20 @@ export const DEMO_ABOUT: About = {
   pinned: null, // the first record in the sample collection, once it's loaded
   playing: true,
 }
+// who the demo follows, and lives with once their invitation is accepted
+const FRIEND = { username: 'sam', about: null, since: Date.now() - 50 * 86_400_000 }
 const PAGE = 100 // as the server pages a profile
 // as worker/profile has them, which is server code
 const SECTIONS: Section[] = ['collection', 'wantlist', 'stats', 'year']
 const KINDS: Record<Section, string> = { collection: 'item', wantlist: 'want', stats: 'stats', year: 'year' }
 import { deviceKind, deviceName } from './deviceName'
+
+// the demo's own link is answered by the page it opens (see Guest)
+const guests = () => import('../demo/guests')
+const nobody = async () => {
+  throw new Error('Not in the demo')
+}
+const noGuests: GuestReader = { guestRecords: nobody, guestState: nobody, askGuest: nobody, unaskGuest: nobody }
 
 // The account page in the demo: a couple of devices and a passkey, kept in memory, with nothing sent
 export function demoCloudApi(): CloudApi {
@@ -59,6 +69,8 @@ export function demoCloudApi(): CloudApi {
   let sections: Sections = { collection: 'public', wantlist: 'off', stats: 'off', year: 'off' }
   let who: Who = 'public'
   let details: string[] = []
+  let reserved = 2 // from the top of the sample wantlist
+  const freed = new Set<number>()
   // an invitation to try a household with. Accepting it brings in a housemate's records.
   let home: HouseholdState = {
     members: [],
@@ -158,6 +170,17 @@ export function demoCloudApi(): CloudApi {
       await pause()
       return about
     },
+    setGifts: async (on) => ({ gifts: on }),
+    reservedGifts: async () => {
+      await pause()
+      return { releases: (await db.wants.limit(reserved).toArray()).map((w) => w.releaseId).filter((id) => !freed.has(id)) }
+    },
+    clearGifts: async (release) => {
+      await pause()
+      if (release) freed.add(release)
+      else reserved = 0
+      return {}
+    },
     setDetails: async (next) => {
       await pause()
       details = next
@@ -176,7 +199,7 @@ export function demoCloudApi(): CloudApi {
     publishProfile: async (rows) => ({ saved: rows.length }),
     sweepProfile: async () => ({ gone: 0 }),
     unpublishProfile: async (_section, keys) => ({ gone: keys.length }),
-    // the demo has nobody to follow, and its profile reads go nowhere
+    // profiles are read by demoReader, below
     profile: async () => {
       throw new Error('Not in the demo')
     },
@@ -186,13 +209,22 @@ export function demoCloudApi(): CloudApi {
     },
     searchProfiles: async () => ({ found: [] }),
     profilePeople: async () => ({ people: [], more: 0 }),
+    gifts: async () => ({ taken: [], mine: [], gone: [] }),
+    reserveGift: async () => ({ taken: [], mine: [], gone: [] }),
+    takeBackGift: async () => ({ taken: [], mine: [], gone: [] }),
+    ...noGuests,
+    startGuests: async () => (await guests()).start(),
+    sendGuestRecords: async (_page, records) => (await guests()).addRecords(records),
+    guestRequests: async () => (await guests()).requests(),
+    answerGuest: async (record, state) => (await guests()).answer(record, state),
+    endGuests: async () => (await guests()).end(),
     follow: async () => ({ status: 'accepted' }),
     unfollow: nothing,
     respondFollow: nothing,
     removeFollower: nothing,
     block: nothing,
     unblock: nothing,
-    follows: async () => ({ followers: [], following: [], requests: [], blocked: [] }),
+    follows: async () => ({ followers: [], following: [FRIEND], requests: [], blocked: [] }),
     feed: async () => ({ items: [], more: false }),
     household: async () => home,
     householdRows: async (username, after) => ({ rows: username === DEMO_USER || after ? [] : theirs, seq: theirs.length, more: false }),
@@ -272,8 +304,13 @@ export function demoReader(
     return localProfile(sections, details.length ? { details, fields } : undefined)
   }
   const missing = () => new CloudError(404, 'No profile here')
+  // a friend with a wantlist to reserve gifts from
+  const isFriend = (username: string) => username.trim().toLowerCase() === FRIEND.username
+  const friend = () => import('../demo/friend')
   return {
+    ...server,
     profile: async (username) => {
+      if (isFriend(username)) return (await friend()).friendProfile()
       if (!mine(username)) return server.profile(username)
       const { sections, who } = current()
       if (who === 'private') throw missing()
@@ -290,11 +327,13 @@ export function demoReader(
           ...(current().about.playing ? { playing: await lastPlayed() } : {}),
         }),
         followers: 0,
-        following: 0,
+        following: 1,
+        gifts: false, // yours, so there's nothing to reserve
         ...current().about,
       }
     },
     profileRows: async (username, section, after) => {
+      if (isFriend(username)) return { rows: section === 'wantlist' && !after ? (await friend()).friendWants() : [], more: false }
       if (!mine(username)) return server.profileRows(username, section, after)
       if (current().who === 'private' || current().sections[section] !== 'public') throw missing()
       const all = (await rows())
@@ -308,7 +347,18 @@ export function demoReader(
       if (!found) throw missing()
       return { key, value: found.value }
     },
-    searchProfiles: (q) => server.searchProfiles(q),
-    profilePeople: async (username, list) => (mine(username) ? { people: [], more: 0 } : server.profilePeople(username, list)),
+    searchProfiles: async (q) => {
+      if (!FRIEND.username.includes(q.trim().toLowerCase())) return server.searchProfiles(q)
+      const { found } = await server.searchProfiles(q).catch(() => ({ found: [] }))
+      return { found: [{ ...FRIEND, publishedAt: Date.now() }, ...found.filter((f) => f.username !== FRIEND.username)] }
+    },
+    profilePeople: async (username, list) => {
+      if (mine(username)) return { people: list === 'following' ? [FRIEND] : [], more: 0 }
+      return isFriend(username) ? { people: [], more: 0 } : server.profilePeople(username, list)
+    },
+    gifts: async (username) => (isFriend(username) ? (await friend()).friendGifts() : server.gifts(username)),
+    reserveGift: async (username, key) => (isFriend(username) ? (await friend()).reserve(key) : server.reserveGift(username, key)),
+    takeBackGift: async (username, release) =>
+      isFriend(username) ? (await friend()).takeBack(release) : server.takeBackGift(username, release),
   }
 }
