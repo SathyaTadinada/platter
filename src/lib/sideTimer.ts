@@ -8,7 +8,13 @@ import { recordSeconds } from './stylus'
 const ON = 'platter.sideTimer'
 const NOW = 'platter.side'
 
-export type SideTimer = { play: string; at: number; sides: { side: string; seconds: number }[] } // the first is on, since at
+export type SideTimer = {
+  play: string
+  sides: { side: string; seconds: number }[]
+  on: number // which of them is playing
+  at: number // since when, moved when it's paused or corrected
+  paused?: number // when it was
+}
 
 export const sideTimerOn = () => readPref(ON) === 'on'
 export function setSideTimer(on: boolean) {
@@ -23,8 +29,10 @@ export function timedSides(tracklist: Track[] = [], played?: string[]): SideTime
   return sides.some((s) => s.estimated || !s.seconds) ? [] : sides.map(({ side, seconds }) => ({ side, seconds }))
 }
 
+const save = (t: SideTimer) => writePref(NOW, JSON.stringify(t))
+
 export function startSides(play: string, sides: SideTimer['sides'], at: number) {
-  if (sides.length) writePref(NOW, JSON.stringify({ play, at, sides } satisfies SideTimer))
+  if (sides.length) save({ play, sides, on: 0, at })
   else stopSide()
 }
 
@@ -32,23 +40,36 @@ export const stopSide = () => removePref(NOW)
 // only if it's for this play, when that's undone
 export const stopSideOf = (play?: string) => play && parseSide(sideNow())?.play === play && stopSide()
 
-// Turned over: the next side starts now
-export const flip = (t: SideTimer, at = Date.now()) => startSides(t.play, t.sides.slice(1), at)
+// Another side, or the same one over again, from the start
+export const playSide = (t: SideTimer, on: number, at = Date.now()) => save({ play: t.play, sides: t.sides, on, at })
+
+export const pauseSide = (t: SideTimer, now = Date.now()) => save({ ...t, paused: now })
+export const resumeSide = (t: SideTimer, now = Date.now()) => save({ ...t, at: t.at + now - (t.paused ?? now), paused: undefined })
+
+// For when the needle went down before or after the play was logged
+export function correctSide(t: SideTimer, seconds: number, now = Date.now()) {
+  const { left } = sideStatus(t, now) ?? { left: 0 }
+  const length = t.sides[t.on].seconds
+  const next = Math.min(length, Math.max(0, left + seconds))
+  save({ ...t, at: (t.paused ?? now) - (length - next) * 1000 })
+}
 
 // One forgotten about goes by itself
 const STALE = 30 * 60
+const STALE_PAUSED = 6 * 60 * 60
 
 export function sideStatus(t: SideTimer, now = Date.now()): { side: string; left: number; next?: string } | undefined {
-  const [on, next] = t.sides
-  const left = on.seconds - (now - t.at) / 1000
-  return left < -STALE ? undefined : { side: on.side, left: Math.max(0, left), next: next?.side }
+  const { side, seconds } = t.sides[t.on]
+  const left = seconds - ((t.paused ?? now) - t.at) / 1000
+  if (left < -STALE || (t.paused && now - t.paused > STALE_PAUSED * 1000)) return undefined
+  return { side, left: Math.max(0, left), next: t.sides[t.on + 1]?.side }
 }
 
 export const sideNow = () => readPref(NOW)
 export function parseSide(saved: string | null): SideTimer | undefined {
   try {
     const t = saved ? (JSON.parse(saved) as SideTimer) : undefined
-    return t?.sides?.length ? t : undefined
+    return t?.sides?.[t.on] ? t : undefined
   } catch {
     return undefined
   }

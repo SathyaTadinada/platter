@@ -228,9 +228,10 @@ export function Screen({
         backdrop ? 'bg-stone-50/70 dark:bg-stone-950/70' : 'bg-stone-50/95 dark:bg-stone-950/95'
       }`}
     >
-      {/* as wide as the content below, so the actions end where it does */}
+      {/* as wide as the content below, so the actions end where it does. The gaps stay the same size when the
+          iPhone's text is bigger, which leaves the room to the title. */}
       <div className={container}>
-        <div className={`${widths[width]} flex min-h-14 items-center gap-1 lg:min-h-16`}>
+        <div className={`${widths[width]} flex min-h-14 items-center gap-1 [--spacing:4px] lg:min-h-16`}>
           {back && (
             <button
               type="button"
@@ -246,12 +247,16 @@ export function Screen({
             </button>
           )}
           {/* a tab's name is only a label, but a record's or a search's is worth copying */}
-          <h1 className={`min-w-0 flex-1 truncate text-xl font-bold tracking-tight lg:text-2xl ${back ? 'select-text' : ''}`}>{title}</h1>
+          <h1
+            className={`min-w-0 flex-1 truncate text-[min(1.25rem,6vw)] leading-7 font-bold tracking-tight lg:text-2xl ${back ? 'select-text' : ''}`}
+          >
+            {title}
+          </h1>
           {actions}
         </div>
       </div>
       {toolbar && (
-        <div className={`${container} pb-3`}>
+        <div className={`${container} pb-3 [--spacing:4px]`}>
           <div className={widths[width]}>{toolbar}</div>
         </div>
       )}

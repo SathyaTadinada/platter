@@ -1,26 +1,25 @@
 // What each condition means, in short. Discogs grades records and sleeves on the same scale.
 const MEDIA: Record<string, string> = {
-  M: 'Never played, often still sealed',
+  M: 'Never played, and may still be sealed',
   NM: 'Looks and sounds new',
-  'VG+': 'Light marks that barely affect the sound',
-  VG: 'Light scratches and some surface noise',
-  'G+': 'Worn and noisy, but plays without skipping',
-  G: 'Heavy wear and noise throughout',
-  F: 'Badly scratched, and may skip',
+  'VG+': 'A few light marks, but still sounds great',
+  VG: 'Scratches you can hear in the quiet parts',
+  'G+': 'Noisy, but plays without skipping',
+  G: 'Very noisy, but still plays through',
+  F: 'Badly scratched, and probably skips',
   P: 'Cracked, badly warped, or won’t play through',
 }
 
 const SLEEVE: Record<string, string> = {
   M: 'No wear at all',
-  NM: 'Almost no wear, with no creases or splits',
-  'VG+': 'Slight wear on the edges or corners',
+  NM: 'Looks new, with no creases or splits',
+  'VG+': 'A little wear on the edges or corners',
   VG: 'Some ring wear, creases, or writing',
-  'G+': 'Clear wear, with seams starting to split',
+  'G+': 'Worn, with seams starting to split',
   G: 'Split seams, tape, or heavy writing',
   F: 'Torn or stained, but in one piece',
   P: 'Falling apart',
   Generic: 'A plain sleeve, not the original',
-  'No Cover': 'No sleeve with it',
 }
 
 // "Near Mint (NM or M-)" is "Near Mint" and "NM"

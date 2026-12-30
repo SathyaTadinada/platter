@@ -1,12 +1,31 @@
-import { X } from 'lucide-react'
-import { useEffect, useReducer, useSyncExternalStore } from 'react'
-import { flip, parseSide, sideNow, sideStatus, stopSide, subscribeSide } from '../lib/sideTimer'
+import { Minus, Pause, Play, Plus, X } from 'lucide-react'
+import { useEffect, useReducer, useState, useSyncExternalStore } from 'react'
+import {
+  correctSide,
+  parseSide,
+  pauseSide,
+  playSide,
+  resumeSide,
+  sideNow,
+  sideStatus,
+  stopSide,
+  subscribeSide,
+  type SideTimer as Timer,
+} from '../lib/sideTimer'
+import { Sheet } from './Sheet'
+import { Button, IconButton, Segmented } from './ui'
 
-// What's left of the side that's on, and what to do when it's over
+const minutes = (seconds: number) => (seconds < 30 ? 'less than a minute' : `${Math.round(seconds / 60)} min`)
+
+const pillButton = 'relative ml-1 rounded-full p-1.5 text-stone-300 after:absolute after:-inset-1.5'
+
+// What's left of the side that's on, and what to do when it's over. Tapping the time opens it to put it right,
+// since it only knows when the play was logged.
 export function SideTimer() {
   const timer = parseSide(useSyncExternalStore(subscribeSide, sideNow))
+  const [open, setOpen] = useState(false)
   const [, tick] = useReducer((n: number) => n + 1, 0)
-  const running = Boolean(timer)
+  const running = Boolean(timer && !timer.paused)
   useEffect(() => {
     if (!running) return
     const t = setInterval(tick, 5000)
@@ -14,35 +33,94 @@ export function SideTimer() {
   }, [running])
 
   const status = timer && sideStatus(timer)
+  const gone = !status
+  useEffect(() => {
+    if (gone) setOpen(false)
+  }, [gone])
   if (!timer || !status) return null
-  const minutes = Math.round(status.left / 60)
+  const over = status.left <= 0
   return (
     <div className="flex justify-center px-4">
       <div
         // said once it's over, not every minute
-        role={status.left > 0 ? 'timer' : 'status'}
+        role={over ? 'status' : 'timer'}
         className="pointer-events-auto flex items-center rounded-full bg-stone-900 pr-1.5 pl-4 text-xs font-medium text-stone-100 shadow-lg ring-1 ring-white/10 dark:bg-stone-800"
       >
-        {status.left > 0 ? (
-          <p className="py-2 tabular-nums">
-            Side {status.side} · {minutes < 1 ? 'less than a minute' : `${minutes} min`} left
-          </p>
-        ) : status.next ? (
-          <button type="button" onClick={() => flip(timer)} className="relative py-2 text-accent-400 after:absolute after:-inset-y-1.5">
-            Flip to side {status.next}
-          </button>
-        ) : (
-          <p className="py-2">Side {status.side} is over</p>
-        )}
         <button
           type="button"
-          aria-label="Stop the side timer"
-          onClick={stopSide}
-          className="relative ml-1 rounded-full p-1.5 text-stone-400 after:absolute after:-inset-1.5"
+          onClick={() => (over && status.next ? playSide(timer, timer.on + 1) : setOpen(true))}
+          className={`relative py-2 tabular-nums after:absolute after:-inset-y-1.5 after:inset-x-0 ${over && status.next ? 'text-accent-400' : ''}`}
         >
-          <X size={14} />
+          {!over
+            ? `Side ${status.side} · ${minutes(status.left)} left`
+            : status.next
+              ? `Flip to side ${status.next}`
+              : `Side ${status.side} is over`}
         </button>
+        {over ? (
+          <button type="button" aria-label="Stop the side timer" onClick={stopSide} className={pillButton}>
+            <X size={14} />
+          </button>
+        ) : timer.paused ? (
+          <button type="button" aria-label="Resume the side timer" onClick={() => resumeSide(timer)} className={pillButton}>
+            <Play size={14} />
+          </button>
+        ) : (
+          <button type="button" aria-label="Pause the side timer" onClick={() => pauseSide(timer)} className={pillButton}>
+            <Pause size={14} />
+          </button>
+        )}
       </div>
+      {open && <TimerSheet timer={timer} side={status.side} left={status.left} onClose={() => setOpen(false)} />}
     </div>
+  )
+}
+
+function TimerSheet({ timer, side, left, onClose }: { timer: Timer; side: string; left: number; onClose: () => void }) {
+  return (
+    <Sheet
+      title="Side timer"
+      width="md"
+      onClose={onClose}
+      bodyClassName="p-5"
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={stopSide}>
+            Stop timer
+          </Button>
+          <Button onClick={() => (timer.paused ? resumeSide(timer) : pauseSide(timer))} disabled={left <= 0}>
+            {timer.paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}
+            {timer.paused ? 'Resume' : 'Pause'}
+          </Button>
+        </div>
+      }
+    >
+      {timer.sides.length > 1 && (
+        <Segmented
+          label="Side"
+          options={timer.sides.map((s) => ({ value: s.side, label: `Side ${s.side}` }))}
+          value={side}
+          onChange={(s) =>
+            s !== side &&
+            playSide(
+              timer,
+              timer.sides.findIndex((x) => x.side === s),
+            )
+          }
+        />
+      )}
+      <div className="flex items-center justify-between py-6">
+        <IconButton label="One minute less" onClick={() => correctSide(timer, -60)} disabled={left <= 0}>
+          <Minus size={20} />
+        </IconButton>
+        <p className="text-2xl font-bold tracking-tight tabular-nums">{minutes(left)} left</p>
+        <IconButton label="One minute more" onClick={() => correctSide(timer, 60)} disabled={left >= timer.sides[timer.on].seconds}>
+          <Plus size={20} />
+        </IconButton>
+      </div>
+      <Button variant="secondary" size="sm" className="w-full" onClick={() => playSide(timer, timer.on)}>
+        Start side {side} over
+      </Button>
+    </Sheet>
   )
 }

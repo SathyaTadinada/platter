@@ -6,7 +6,6 @@ import { newUid } from '../db/capture'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { deviceId } from './device'
 import { oneTabAtATime } from './lock'
-import { turning } from './anniversaries'
 import { fieldFor, type FieldMatch } from './fields'
 import { wholePlays } from './sides'
 import { rememberLength } from './stylus'
@@ -330,13 +329,12 @@ export function scheduleScrobbles(client: DiscogsClient) {
 }
 
 // Something to put on: any record can come up, but ones not played in a while (or ever) come
-// up more often than ones played this week, and an album's anniversary makes it likelier still. Ones already offered this time are skipped while
-// there are others left.
+// up more often than ones played this week. Ones already offered this time are skipped while there are
+// others left.
 export function pickToPlay(rows: Listening[], offered: Set<number>, rand = Math.random, now = Date.now()) {
   const fresh = rows.filter((r) => !offered.has(r.item.instanceId))
   const pool = fresh.length ? fresh : rows
   const weight = (r: Listening) => {
-    if (turning(r.item, now)) return 8 // its anniversary is this week
     if (!r.last) return r.count ? 2 : 4
     const days = Math.max(0, (now - r.last) / DAY)
     return 0.25 + Math.min(days, 365) / 90

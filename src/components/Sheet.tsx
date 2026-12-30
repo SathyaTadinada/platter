@@ -10,7 +10,9 @@ const backgrounds = { plain: 'bg-white dark:bg-stone-900', page: 'bg-stone-50 da
 
 // The dialog itself fills the screen, unseen, and the panel in it is what shows and moves
 // (see lib/statusBar.ts for why). A tap beside the panel lands on the dialog.
-export const modal = 'm-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 open:flex focus:outline-none'
+// Takes taps itself, since the side timer's opens from a layer that lets them through.
+export const modal =
+  'pointer-events-auto m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 open:flex focus:outline-none'
 
 // Opens a dialog as a modal and puts focus back on whatever opened it once it's gone.
 // Dialogs here close by unmounting, which skips the browser's own focus restore.
