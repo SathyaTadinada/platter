@@ -4,7 +4,17 @@ import { Link } from 'wouter'
 import { ChartsSheet } from '../components/ChartsSheet'
 import { Cover } from '../components/Cover'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { ChartColumns, Highlights, MonthBars, RecordList, Tile, TopArtists, YearStepper, type Highlight } from '../components/stats'
+import {
+  ChartColumns,
+  Highlights,
+  MonthBars,
+  RecordList,
+  Tile,
+  TopArtists,
+  YearDays,
+  YearStepper,
+  type Highlight,
+} from '../components/stats'
 import { ShareSheet } from '../components/ShareSheet'
 import { Card, IconButton, Screen, Section, Spinner } from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
@@ -128,6 +138,13 @@ function Review({ r, currency, username }: { r: YearReview; currency: string; us
       <Section title="Plays by month">
         <Card>
           <MonthBars months={r.playsByMonth} text={(n) => plural(n, 'play')} short={String} />
+        </Card>
+      </Section>
+    ),
+    days: r.plays > 0 && (
+      <Section title="Plays by day">
+        <Card>
+          <YearDays year={year} plays={r.playsByDay} />
         </Card>
       </Section>
     ),

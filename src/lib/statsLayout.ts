@@ -19,10 +19,12 @@ const LISTENING_SECTIONS = [
   ['stylus', 'Stylus'],
   ['recent', 'Recently played'],
   ['dusty', 'Not played in a year'],
+  ['anniversaries', 'Anniversaries this month'],
 ] as const
 
 const YEAR_SECTIONS = [
   ['month', 'Plays by month'],
+  ['days', 'Plays by day'],
   ['most', 'Most played'],
   ['artists', 'Top artists'],
   ['added', 'Added by month'],

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Clock, Dices, Disc3 } from 'lucide-react'
+import { ArrowUpRight, Cake, Clock, Dices, Disc3 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { getRelease, savedRelease } from '../../api/discogs/endpoints'
@@ -9,6 +9,7 @@ import { Sheet } from '../../components/Sheet'
 import { Button } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
+import { turning } from '../../lib/anniversaries'
 import { recordHref } from '../../lib/household'
 import { yearOf } from '../../lib/library'
 import { useListening, useLogPlay } from '../../hooks/plays'
@@ -17,6 +18,9 @@ import { pickToPlay, type PlayedSides } from '../../lib/plays'
 import { hasSides } from '../../lib/sides'
 import { rememberLength } from '../../lib/stylus'
 import { dayAgo } from '../../lib/time'
+
+const reason =
+  'inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300'
 
 // A random pick from the dice button: a pick from the records showing (so it
 // follows search and filters), leaning toward ones that haven't been on in a while
@@ -29,8 +33,14 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   const [pickId, setPickId] = useState<number | null>(null)
   const [found, setFound] = useState<{ id: number; release?: Release; failed?: boolean }>()
 
-  const ids = new Set(items.map((i) => i.instanceId))
-  const rows = listening ? [...listening.rows, ...listening.theirs].filter((r) => ids.has(r.item.instanceId)) : []
+  // as they came, which have the album's own year and date
+  const given = new Map(items.map((i) => [i.instanceId, i]))
+  const rows = listening
+    ? [...listening.rows, ...listening.theirs].flatMap((r) => {
+        const item = given.get(r.item.instanceId)
+        return item ? [{ ...r, item }] : []
+      })
+    : []
   const next = async () => {
     const r = pickToPlay(rows, offered)
     if (!r) return
@@ -83,6 +93,7 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
     : !pick.count && !pick.last
       ? 'Never played'
       : [times, pick.last && `last ${dayAgo(pick.last)}`].filter(Boolean).join(', ')
+  const years = pick && turning(pick.item)
   const about = pick && [
     yearOf(pick.item) || undefined,
     pick.item.format.split(', ').slice(0, 2).join(', '),
@@ -138,12 +149,20 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
           <p className="mt-4 text-xl font-bold tracking-tight">{pick.item.title}</p>
           <p className="text-stone-600 dark:text-stone-300">{pick.item.artist}</p>
           <p className="mt-1 text-sm text-stone-500">{about?.filter(Boolean).join(' · ')}</p>
-          {when && (
-            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-              <Clock size={14} aria-hidden />
-              {when}
-            </p>
-          )}
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {years && (
+              <p className={reason}>
+                <Cake size={14} aria-hidden />
+                {years} years old this week
+              </p>
+            )}
+            {when && (
+              <p className={reason}>
+                <Clock size={14} aria-hidden />
+                {when}
+              </p>
+            )}
+          </div>
           {scope && <p className="mt-3 text-xs text-stone-500">From {scope}</p>}
         </div>
       )}

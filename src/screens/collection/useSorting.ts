@@ -37,6 +37,7 @@ export function useSorting(sort: SortKey, matches: FieldMatch[] | null) {
 
   // a short note under each record for sorts where it helps
   const noteOf = (i: LibraryItem) => {
+    if (sort === 'label') return [i.label, i.catno].filter(Boolean).join(' · ')
     if (sort === 'plays') {
       const n = ctx.plays?.(i)
       return n ? plural(n, 'play') : undefined

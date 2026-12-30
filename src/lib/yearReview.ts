@@ -21,6 +21,7 @@ export type YearReview = {
   hours: number
   estimated: boolean
   playsByMonth: MonthTotal[]
+  playsByDay: Map<string, number> // by YYYY-MM-DD
   topRecords: { item: LibraryItem; count: number }[]
   topArtists: { name: string; count: number }[]
   genres: { name: string; count: number }[] // of the records added
@@ -86,9 +87,11 @@ export function yearReview(
   const artists = new Map<string, number>()
   const decades = new Map<number, number>()
   const days = new Map<number, number>()
+  const playsByDay = new Map<string, number>()
   for (const p of inYear) {
     bump(records, p.instanceId)
     bump(days, new Date(p.at).getDay())
+    bump(playsByDay, localDate(p.at))
     const item = byId.get(p.instanceId)
     if (!item) continue
     bump(artists, item.artist)
@@ -117,6 +120,7 @@ export function yearReview(
       12,
       months,
     ),
+    playsByDay,
     topRecords: ranked(records, Infinity)
       .flatMap(([id, count]) => (byId.has(id) ? [{ item: byId.get(id)!, count }] : []))
       .slice(0, TOP),

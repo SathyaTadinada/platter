@@ -4,8 +4,10 @@ import { Link } from 'wouter'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { ChartColumns, MonthBars, RecordList, Tile } from '../components/stats'
 import { Button, buttonClass, Card, Notice, Section, Spinner } from '../components/ui'
+import { useLibrary } from '../hooks/library'
 import { useListening, usePlayFields } from '../hooks/plays'
 import { useSignedIn } from '../hooks/session'
+import { anniversaries } from '../lib/anniversaries'
 import { discogsCollection, plural } from '../lib/format'
 import { listeningStats } from '../lib/plays'
 import { wholePlays } from '../lib/sides'
@@ -23,6 +25,7 @@ export function ListeningStats() {
   const { username } = useSignedIn()
   const ids = usePlayFields()
   const [picking, setPicking] = useState(false)
+  const library = useLibrary() // with the albums' own dates
   if (!data) return <Spinner />
 
   const { rows, theirs } = data
@@ -38,6 +41,8 @@ export function ListeningStats() {
   const thisYear = plays.filter((p) => new Date(p.at).getFullYear() === year).length
   const playedCount = rows.length - stats.never.length
   const forgotten = [...stats.dusty, ...stats.never]
+  const dated = new Map(library?.items.map((i) => [i.instanceId, i]))
+  const turning = anniversaries(library?.items ?? [])
 
   const nudge = ids && (ids.count === undefined || ids.last === undefined) && (
     <Notice tone="info">
@@ -104,11 +109,16 @@ export function ListeningStats() {
         </div>
         {picking && (
           <PlayPicker
-            items={forgotten.map((r) => r.item)}
+            items={forgotten.map((r) => dated.get(r.item.instanceId) ?? r.item)}
             scope={`${plural(forgotten.length, 'record')} not played in a year`}
             onClose={() => setPicking(false)}
           />
         )}
+      </Section>
+    ),
+    anniversaries: turning.length > 0 && (
+      <Section title="Anniversaries this month">
+        <RecordList rows={turning.slice(0, TOP).map(({ item, years }) => ({ item, right: `${years} years` }))} />
       </Section>
     ),
   }

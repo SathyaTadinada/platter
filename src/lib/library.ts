@@ -8,7 +8,7 @@ import { readPref, writePref } from './prefs'
 
 // ---- query ----
 
-export type SortKey = 'added' | 'artist' | 'title' | 'year' | 'rating' | 'value' | 'paid' | 'plays' | 'played' | 'location'
+export type SortKey = 'added' | 'artist' | 'title' | 'label' | 'year' | 'rating' | 'value' | 'paid' | 'plays' | 'played' | 'location'
 
 // Each sort starts in the direction people usually want; picking it again reverses it.
 // order: what the first and the reversed direction are called. down: whether the first runs from high to low.
@@ -16,6 +16,7 @@ export const SORTS: { key: SortKey; label: string; order: [string, string]; down
   { key: 'added', label: 'Added', order: ['Newest first', 'Oldest first'], down: true },
   { key: 'artist', label: 'Artist', order: ['A to Z', 'Z to A'] },
   { key: 'title', label: 'Title', order: ['A to Z', 'Z to A'] },
+  { key: 'label', label: 'Label', order: ['A to Z', 'Z to A'] },
   { key: 'year', label: 'Release year', order: ['Newest first', 'Oldest first'], down: true },
   { key: 'rating', label: 'Rating', order: ['Highest first', 'Lowest first'], down: true },
   { key: 'value', label: 'Value', order: ['Highest first', 'Lowest first'], down: true },
@@ -249,6 +250,7 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
     added: (a, b) => a.dateAdded.localeCompare(b.dateAdded),
     artist: byArtist,
     title: byTitle,
+    label: (a, b) => byText(a.label ?? '', b.label ?? ''),
     year: num(yearOf),
     rating: num((i) => i.rating),
     value: num((i) => ctx.value?.(i)),
@@ -259,6 +261,7 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
   }
   // records missing what's sorted on go last, whichever way it runs
   const missing: Partial<Record<SortKey, (i: LibraryItem) => boolean>> = {
+    label: (i) => !i.label,
     year: (i) => !yearOf(i),
     rating: (i) => !i.rating,
     value: (i) => ctx.value?.(i) === undefined,
@@ -268,7 +271,9 @@ export function sortItems(items: LibraryItem[], sort: SortKey, ctx: SortContext 
   }
   const dir = descending(sort, reversed) ? -1 : 1
   const gone = missing[sort]
-  const within = sort === 'year' ? (a: LibraryItem, b: LibraryItem) => byDate(a, b, dir) : () => 0
+  const within = (a: LibraryItem, b: LibraryItem) =>
+    // a label's records run by catalog number, as they'd sit on a shelf
+    sort === 'year' ? byDate(a, b, dir) : sort === 'label' ? byText(a.catno ?? '', b.catno ?? '') : 0
   return [...items].sort(
     (a, b) => (gone ? Number(gone(a)) - Number(gone(b)) : 0) || dir * ascending[sort](a, b) || within(a, b) || tie(a, b),
   )
@@ -314,6 +319,8 @@ function groupLabel(i: LibraryItem, sort: SortKey, ctx: SortContext): string {
       return letter(i.artist)
     case 'title':
       return letter(i.title)
+    case 'label':
+      return i.label || 'No label'
     case 'year':
       return yearOf(i) ? `${decadeOf(yearOf(i))}s` : 'Year unknown'
     case 'rating':

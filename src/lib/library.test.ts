@@ -118,6 +118,13 @@ describe('sortItems', () => {
     expect(groupItems(s, 'value', prices).map((g) => g.label)).toEqual(['$50 to $100', 'Under $10', 'No price yet'])
   })
 
+  it('sorts by label, then catalog number', () => {
+    const rec = (instanceId: number, label?: string, catno?: string) => ({ ...items[0], instanceId, label, catno })
+    const list = [rec(1), rec(2, 'Warp', 'WARP 100'), rec(3, 'Harvest', 'SHVL 804'), rec(4, 'Warp', 'WARP 21')]
+    expect(sortItems(list, 'label').map((i) => i.instanceId)).toEqual([3, 4, 2, 1])
+    expect(sortItems(list, 'label', {}, true).map((i) => i.instanceId)).toEqual([4, 2, 3, 1])
+  })
+
   it('sorts and groups by location, with no location last', () => {
     const [a, b, c] = items
     const ctx: SortContext = { location: (i) => ({ [a.instanceId]: 'Shelf B', [c.instanceId]: 'Shelf A' })[i.instanceId] }
