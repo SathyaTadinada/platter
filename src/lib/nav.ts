@@ -24,7 +24,7 @@ export const ROOTS: Record<Section, string> = {
 export function sectionOf(path: string): Section {
   if (/^\/(scan|batch|play)(\/|$)/.test(path)) return 'scan'
   // profiles are found in Search, so one opened from a link lands there too
-  if (/^\/(search|results|release|u|following)(\/|$)/.test(path)) return 'search'
+  if (/^\/(search|results|release|artist|u|following)(\/|$)/.test(path)) return 'search'
   if (/^\/(stats|value)(\/|$)/.test(path)) return 'stats'
   if (/^\/(settings|import|setup|crates|listenbrainz|lastfm|sync|account|admin|about|privacy)(\/|$)/.test(path)) return 'settings'
   return 'collection'
@@ -41,7 +41,7 @@ const ROOT_TITLES: Record<Section, string> = {
 const rootOf = (path: string) => (Object.keys(ROOTS) as Section[]).find((s) => ROOTS[s] === path)
 
 // pages about one thing, which stay in the tab they were opened from
-const SHARED = /^\/(collection|release|u)\/[^/]+$|^\/u\/[^/]+\/people$/
+const SHARED = /^\/(collection|release|u)\/[^/]+$|^\/artist$|^\/u\/[^/]+\/people$/
 const pathOf = (url: string) => url.split('?')[0]
 
 const KEY = 'platterKey' // names the page, for its stack entry, scroll position and saved state

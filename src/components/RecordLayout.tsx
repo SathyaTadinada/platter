@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import type { Release } from '../api/discogs/types'
 import type { LibraryItem } from '../db/db'
 import { songsOf } from '../lib/contents'
-import { plural } from '../lib/format'
+import { hasPage } from '../lib/discography'
+import { cleanArtist, joiner, plural } from '../lib/format'
 import { useOthersWith } from '../hooks/library'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
@@ -106,7 +107,9 @@ export function RecordLayout({
 
         <div className="mt-6 min-w-0 lg:mt-0">
           <p className="text-2xl font-bold tracking-tight lg:text-3xl">{title}</p>
-          <p className="text-lg text-stone-600 dark:text-stone-300">{artist}</p>
+          <p className="text-lg text-stone-600 dark:text-stone-300">
+            {showTracklist && release ? <Artists artists={release.artists} /> : artist}
+          </p>
           <div className="mt-2 space-y-0.5 text-sm text-stone-500">
             {details.filter(Boolean).map((d) => (
               <p key={d as string}>{d}</p>
@@ -145,6 +148,25 @@ export function RecordLayout({
       {viewing && release && <PhotosSheet release={release} own={own} load={loadPhotos} onClose={() => setViewing(false)} />}
     </>
   )
+}
+
+// Each opens their albums
+function Artists({ artists }: { artists: Release['artists'] }) {
+  return artists.map(({ id, name, join }, i) => (
+    <Fragment key={i}>
+      {hasPage(name) ? (
+        <Link
+          href={`/artist?${new URLSearchParams({ name, ...(id && { id: String(id) }) })}`}
+          className="underline decoration-stone-300 underline-offset-4 hover:decoration-current dark:decoration-stone-600"
+        >
+          {cleanArtist(name)}
+        </Link>
+      ) : (
+        cleanArtist(name)
+      )}
+      {i < artists.length - 1 && joiner(join)}
+    </Fragment>
+  ))
 }
 
 function Tracklist({ release, artist, credits, others }: { release: Release; artist: string; credits: boolean; others: Others }) {

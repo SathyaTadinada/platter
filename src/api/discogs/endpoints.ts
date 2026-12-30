@@ -14,6 +14,7 @@ import type {
   Release,
   SearchParams,
   SearchResponse,
+  SearchResult,
   Track,
   UserProfile,
   WantsPage,
@@ -30,6 +31,20 @@ export const forgetProfile = (username: string) => db.cache.delete(`discogs:${bu
 
 export const searchReleases = (c: DiscogsClient, params: SearchParams, page = 1) =>
   c.get<SearchResponse>('/database/search', { ...params, type: 'release', per_page: 50, page }, DISCOGS_MAX_AGE)
+
+const ALBUM_PAGES = 5 // of 100
+
+// Everything filed as an album for an artist. Ones that only came out once have no master, so for anyone with
+// few enough releases to see all at once, those are looked through too.
+export async function getAlbums(c: DiscogsClient, artist: string): Promise<{ results: SearchResult[]; more: boolean }> {
+  const ask = (type: 'master' | 'release', page = 1) =>
+    c.get<SearchResponse>('/database/search', { type, artist, format: 'Album', per_page: 100, page }, DISCOGS_MAX_AGE)
+  const [first, releases] = await Promise.all([ask('master'), ask('release')])
+  const { pages } = first.pagination
+  const rest = await Promise.all(Array.from({ length: Math.min(pages, ALBUM_PAGES) - 1 }, (_, i) => ask('master', i + 2)))
+  const once = releases.pagination.pages > 1 ? [] : releases.results.filter((r) => !r.master_id)
+  return { results: [...[first, ...rest].flatMap((r) => r.results), ...once], more: pages > ALBUM_PAGES }
+}
 
 // Kept a month without its photos (see readCatalog). photos: when they're needed, as on a page that
 // shows them or for a record's cover.

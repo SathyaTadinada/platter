@@ -100,3 +100,9 @@ export function searchCatalog(p: SearchParams): SearchResult[] {
   const exact = (r: Release) => Number(Boolean(title) && fold(r.title) !== fold(title!))
   return found.sort((a, b) => exact(a) - exact(b) || (a.year ?? 0) - (b.year ?? 0)).map(asResult)
 }
+
+// Someone's albums. In a file of its own that isn't saved for offline, since only the demo's artist pages use it.
+export async function searchAlbums(artist: string): Promise<SearchResult[]> {
+  const albums = (await import('./albums.json')).default as unknown as Record<string, Omit<SearchResult, 'type' | 'uri'>[]>
+  return (albums[artist] ?? []).map((a) => ({ ...a, type: 'master', uri: `/master/${a.id}` }))
+}

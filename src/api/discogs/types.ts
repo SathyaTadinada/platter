@@ -13,7 +13,7 @@ export type SearchFormat = { name: string; qty: string; descriptions?: string[];
 
 export type SearchResult = {
   id: number
-  type: 'release'
+  type: 'release' | 'master'
   title: string // "Artist - Title"
   year?: string
   country?: string
@@ -75,7 +75,7 @@ export type Release = {
   styles?: string[]
   tracklist?: Track[]
   notes?: string
-  artists: { name: string; anv?: string; join?: string }[]
+  artists: { id?: number; name: string; anv?: string; join?: string }[]
   labels: { name: string; catno: string }[]
   formats: SearchFormat[]
   identifiers: Identifier[]

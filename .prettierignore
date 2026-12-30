@@ -6,3 +6,4 @@ package-lock.json
 .github
 *.md
 src/demo/catalog.json
+src/demo/albums.json

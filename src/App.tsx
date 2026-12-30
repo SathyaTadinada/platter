@@ -43,6 +43,7 @@ import { Welcome } from './screens/Welcome'
 // The service worker keeps them all, so they still open offline.
 const About = page(() => import('./screens/About').then((m) => m.About))
 const Privacy = page(() => import('./screens/Privacy').then((m) => m.Privacy))
+const Artist = page(() => import('./screens/Artist').then((m) => m.Artist))
 const Crates = page(() => import('./screens/Crates').then((m) => m.Crates))
 const Import = page(() => import('./screens/Import').then((m) => m.Import))
 const Account = page(() => import('./screens/Account').then((m) => m.Account))
@@ -187,6 +188,7 @@ function Routes({ error }: { error?: string }) {
                   <Switch>
                     <Route path="/collection/:id">{(p) => <Record key={p.id} id={p.id} />}</Route>
                     <Route path="/release/:id">{(p) => <Release key={p.id} id={p.id} />}</Route>
+                    <Route path="/artist">{() => <Artist key={search} />}</Route>
                     <Route path="/scan" component={Scan} />
                     <Route path="/batch" component={Batch} />
                     <Route path="/import" component={Import} />

@@ -1,7 +1,7 @@
 // The demo account. "Your" collection is a sample kept in this browser, and catalog lookups
 // (search, releases, prices) come from the demo's own catalog.
 import demo from '../../tests/fixtures/collection-demo.json'
-import { catalogMaster, catalogRelease, catalogReleaseOrDate, demoPrice, demoStats, searchCatalog } from './catalog'
+import { catalogMaster, catalogRelease, catalogReleaseOrDate, demoPrice, demoStats, searchAlbums, searchCatalog } from './catalog'
 import type { CollectionField, CollectionItem, Release, WantItem } from '../api/discogs/types'
 import { getSetting, setSetting } from '../db/db'
 import { formatLoan } from '../lib/loans'
@@ -206,7 +206,11 @@ const ROUTES: Route[] = [
   [
     'GET',
     '/database/search',
-    ({ params }) => listOf('results', Number(params.get('page') ?? 1) > 1 ? [] : searchCatalog(Object.fromEntries(params))),
+    async ({ params }) => {
+      const asked = Object.fromEntries(params)
+      if (Number(params.get('page') ?? 1) > 1) return listOf('results', [])
+      return listOf('results', asked.type === 'master' ? await searchAlbums(asked.artist) : searchCatalog(asked))
+    },
   ],
 ]
 

@@ -10,7 +10,7 @@ const FEW = 6 // roles shown before "Show all"
 
 export type Others = ReturnType<typeof useOthersWith>
 
-const onDiscogs = ({ name, page }: Named) =>
+export const onDiscogs = ({ name, page }: Named) =>
   (page && discogsPage(page)) ?? `https://www.discogs.com/search/?${new URLSearchParams({ q: name })}`
 
 // After a name that's on other records in the collection, how many there are, which opens them. It's small,
