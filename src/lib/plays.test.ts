@@ -317,14 +317,20 @@ describe('pickToPlay', () => {
   const row = (id: number, count: number, last?: string) => ({ item: item(id), count, last: last ? day(last) : undefined })
   const rows = [row(1, 9, '2026-10-24'), row(2, 3, '2025-06-01'), row(3, 0)]
 
-  it('leans toward records that have waited longest', () => {
+  const tally = (shuffle: 'any' | 'rested') => {
     const seen = new Map<number, number>()
     let seed = 1
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     for (let n = 0; n < 3000; n++) {
-      const id = pickToPlay(rows, new Set(), rand, now)!.item.instanceId
+      const id = pickToPlay(rows, new Set(), shuffle, rand, now)!.item.instanceId
       seen.set(id, (seen.get(id) ?? 0) + 1)
     }
+    return seen
+  }
+
+  it('gives every record the same chance, or leans toward ones that have waited', () => {
+    for (const n of tally('any').values()) expect(Math.abs(n - 1000)).toBeLessThan(100)
+    const seen = tally('rested')
     // played today < never played < not played in over a year
     expect(seen.get(1)!).toBeLessThan(seen.get(3)!)
     expect(seen.get(3)!).toBeLessThan(seen.get(2)!)
@@ -333,8 +339,8 @@ describe('pickToPlay', () => {
 
   it("doesn't offer the same one twice until it runs out", () => {
     const offered = new Set([2, 3])
-    expect(pickToPlay(rows, offered, () => 0.99, now)!.item.instanceId).toBe(1)
-    expect(pickToPlay(rows, new Set([1, 2, 3]), () => 0, now)).toBeDefined()
-    expect(pickToPlay([], new Set(), Math.random, now)).toBeUndefined()
+    expect(pickToPlay(rows, offered, 'any', () => 0.99, now)!.item.instanceId).toBe(1)
+    expect(pickToPlay(rows, new Set([1, 2, 3]), 'any', () => 0, now)).toBeDefined()
+    expect(pickToPlay([], new Set(), 'any', Math.random, now)).toBeUndefined()
   })
 })

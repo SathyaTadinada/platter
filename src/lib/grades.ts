@@ -7,7 +7,7 @@ const MEDIA: Record<string, string> = {
   'VG+': 'Light marks that don’t affect the sound',
   VG: 'Light scratches you can hear in the quiet parts',
   'G+': 'Scratched and noisy, but doesn’t skip',
-  G: 'More worn than G+, but still doesn’t skip',
+  G: 'Heavy wear and constant noise, but doesn’t skip',
   F: 'Damaged, and skips or repeats',
   P: 'Cracked or badly warped, and may not play at all',
 }
@@ -18,7 +18,7 @@ const SLEEVE: Record<string, string> = {
   'VG+': 'A little wear, like a bent corner or a small split',
   VG: 'More wear, or some writing, tape, or stickers',
   'G+': 'Split seams, with ring wear, writing, or tape',
-  G: 'More worn than G+, but still holds together',
+  G: 'Big splits and heavy wear, but holds together',
   F: 'Badly torn, stained, or water damaged',
   P: 'Falling apart, and barely holds the record',
   Generic: 'A plain or company sleeve, not made for this release',

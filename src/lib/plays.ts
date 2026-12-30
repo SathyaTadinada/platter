@@ -328,13 +328,16 @@ export function scheduleScrobbles(client: DiscogsClient) {
   setTimeout(() => flushScrobbles(client).catch(() => {}), SETTLE + 1000)
 }
 
-// Something to put on: any record can come up, but ones not played in a while (or ever) come
-// up more often than ones played this week. Ones already offered this time are skipped while there are
+// How Up next picks: every record with the same chance, or leaning toward ones not played in a while (or ever)
+export type Shuffle = 'any' | 'rested'
+
+// Something to put on. Any record can come up either way. Ones already offered this time are skipped while there are
 // others left.
-export function pickToPlay(rows: Listening[], offered: Set<number>, rand = Math.random, now = Date.now()) {
+export function pickToPlay(rows: Listening[], offered: Set<number>, shuffle: Shuffle, rand = Math.random, now = Date.now()) {
   const fresh = rows.filter((r) => !offered.has(r.item.instanceId))
   const pool = fresh.length ? fresh : rows
   const weight = (r: Listening) => {
+    if (shuffle === 'any') return 1
     if (!r.last) return r.count ? 2 : 4
     const days = Math.max(0, (now - r.last) / DAY)
     return 0.25 + Math.min(days, 365) / 90

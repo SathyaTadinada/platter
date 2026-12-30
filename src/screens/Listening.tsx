@@ -110,6 +110,7 @@ export function ListeningStats() {
         {picking && (
           <PlayPicker
             items={forgotten.map((r) => dated.get(r.item.instanceId) ?? r.item)}
+            steady
             scope={`${plural(forgotten.length, 'record')} not played in a year`}
             onClose={() => setPicking(false)}
           />

@@ -4,6 +4,7 @@ import { Link } from 'wouter'
 import { getRelease, savedRelease } from '../../api/discogs/endpoints'
 import type { Release } from '../../api/discogs/types'
 import { Cover } from '../../components/Cover'
+import { Menu, MenuArrow } from '../../components/Menu'
 import { SidesMenu } from '../../components/PlayButton'
 import { Sheet } from '../../components/Sheet'
 import { Button } from '../../components/ui'
@@ -14,21 +15,36 @@ import { recordHref } from '../../lib/household'
 import { yearOf } from '../../lib/library'
 import { useListening, useLogPlay } from '../../hooks/plays'
 import { useSignedIn } from '../../hooks/session'
-import { pickToPlay, type PlayedSides } from '../../lib/plays'
+import { pickToPlay, type PlayedSides, type Shuffle } from '../../lib/plays'
+import { readChoice, writePref } from '../../lib/prefs'
 import { hasSides } from '../../lib/sides'
 import { rememberLength } from '../../lib/stylus'
 import { dayAgo } from '../../lib/time'
+
+const SHUFFLE = 'platter.shuffle'
+const SHUFFLES: Record<Shuffle, string> = { any: 'Any record', rested: 'Not played lately' }
 
 const reason =
   'inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300'
 
 // A random pick from the dice button: a pick from the records showing (so it
-// follows search and filters), leaning toward ones that haven't been on in a while
-export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; scope?: string; onClose: () => void }) {
+// follows search and filters). steady: they've all been waiting, so there's no choice of how to pick
+export function PlayPicker({
+  items,
+  scope,
+  steady,
+  onClose,
+}: {
+  items: LibraryItem[]
+  scope?: string
+  steady?: boolean
+  onClose: () => void
+}) {
   const { client } = useSignedIn()
   const listening = useListening()
   const folders = useCollectionMeta().data?.folders
   const { log, busy } = useLogPlay()
+  const [chosen, setChosen] = useState(() => readChoice<Shuffle>(SHUFFLE, ['any', 'rested'], 'any'))
   const [offered] = useState(() => new Set<number>())
   const [pickId, setPickId] = useState<number | null>(null)
   const [found, setFound] = useState<{ id: number; release?: Release; failed?: boolean }>()
@@ -41,8 +57,8 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
         return item ? [{ ...r, item }] : []
       })
     : []
-  const next = async () => {
-    const r = pickToPlay(rows, offered)
+  const next = async (shuffle: Shuffle = steady ? 'any' : chosen) => {
+    const r = pickToPlay(rows, offered, shuffle)
     if (!r) return
     offered.add(r.item.instanceId)
     const { releaseId: id } = r.item
@@ -81,6 +97,13 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
   const tracklist = release && (release.tracklist ?? [])
   const split = pick && hasSides(pick.item.format, tracklist)
 
+  function choose(shuffle: Shuffle) {
+    if (shuffle === chosen) return
+    writePref(SHUFFLE, shuffle)
+    setChosen(shuffle)
+    void next(shuffle)
+  }
+
   async function putOn(sides?: PlayedSides) {
     if (!pick) return
     await log(pick.item, sides)
@@ -107,7 +130,7 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
       bodyClassName="p-5"
       footer={
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={next} disabled={rows.length < 2 || busy}>
+          <Button variant="secondary" onClick={() => next()} disabled={rows.length < 2 || busy}>
             <Dices size={18} aria-hidden />
             Roll again
           </Button>
@@ -164,6 +187,26 @@ export function PlayPicker({ items, scope, onClose }: { items: LibraryItem[]; sc
             )}
           </div>
           {scope && <p className="mt-3 text-xs text-stone-500">From {scope}</p>}
+          {!steady && (
+            <Menu
+              short
+              label="Pick from"
+              current={SHUFFLES[chosen]}
+              className="mx-auto mt-2 w-fit"
+              buttonClassName="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+              button={
+                <>
+                  {SHUFFLES[chosen]}
+                  <MenuArrow className="size-3.5" />
+                </>
+              }
+              items={(['any', 'rested'] as const).map((s) => ({
+                label: SHUFFLES[s],
+                checked: s === chosen,
+                onSelect: () => choose(s),
+              }))}
+            />
+          )}
         </div>
       )}
     </Sheet>
