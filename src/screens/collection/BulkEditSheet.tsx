@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { CollectionField } from '../../api/discogs/types'
 import { DateInput } from '../../components/DateInput'
 import { kindOf, Row } from '../../components/CopyDetails'
+import { OptionSelect } from '../../components/OptionSelect'
 import { PriceInput } from '../../components/PriceInput'
-import { Select } from '../../components/Select'
 import { SuggestInput } from '../../components/SuggestInput'
 import { Sheet } from '../../components/Sheet'
 import { Button, inline, List } from '../../components/ui'
@@ -87,16 +87,16 @@ export function BulkEditSheet({
             case 'select':
               return (
                 <Row key={f.id} label={f.name}>
-                  <Select
+                  <OptionSelect
                     label={f.name}
                     value={f.id in changes ? value : KEEP}
                     onChange={(v) => set(f, v === KEEP ? undefined : v)}
                     quiet={!(f.id in changes)}
-                    options={[
+                    first={[
                       { value: KEEP, label: KEEP_LABEL },
                       { value: '', label: 'Not set' },
-                      ...(f.type === 'dropdown' ? f.options : []),
                     ]}
+                    options={f.type === 'dropdown' ? f.options : []}
                   />
                 </Row>
               )

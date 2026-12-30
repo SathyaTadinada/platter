@@ -2,6 +2,7 @@ import type { CollectionField } from '../api/discogs/types'
 import { useFieldSuggestions } from '../hooks/useFields'
 import { Row } from './CopyDetails'
 import { DateInput } from './DateInput'
+import { OptionSelect } from './OptionSelect'
 import { PriceInput } from './PriceInput'
 import { Select } from './Select'
 import { SuggestInput } from './SuggestInput'
@@ -43,11 +44,12 @@ export function MetadataForm({ value, onChange, matches, parts = ['conditions', 
     return (
       <Row label={name}>
         {f.type === 'dropdown' ? (
-          <Select
+          <OptionSelect
             label={name}
             value={value[k] ?? ''}
             onChange={(v) => set(k, v)}
-            options={[{ value: '', label: 'Not graded' }, ...f.options]}
+            first={[{ value: '', label: 'Not graded' }]}
+            options={f.options}
           />
         ) : (
           <input aria-label={name} value={value[k] ?? ''} onChange={(e) => set(k, e.target.value)} placeholder="Add" className={inline} />

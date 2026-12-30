@@ -176,6 +176,13 @@ export function Collection() {
   }, [shown])
   // tapping the tab again at the top. Listed afresh each time, for the latest query.
   useEffect(() => (shown ? onStartOver(showAll) : undefined))
+  // Up next from the app icon's own menu, once there are records to pick from
+  const askedToPick = new URLSearchParams(search).has('upnext')
+  useEffect(() => {
+    if (!askedToPick || !filtered.length) return
+    setPicking(true)
+    navigate('/', { replace: true })
+  }, [askedToPick, filtered.length])
   const shuffle = () => filtered.length && setPicking(true)
   // what the picker is choosing from, when it's not the whole collection
   const pickScope = onlyCrate

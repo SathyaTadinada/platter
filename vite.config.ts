@@ -32,6 +32,12 @@ export default defineConfig({
         background_color: '#1c1917',
         display: 'standalone',
         start_url: '/',
+        // on holding the app's icon, where the system has that
+        shortcuts: [
+          { name: 'Scan', url: '/scan' },
+          { name: 'Up next', url: '/?upnext' },
+          { name: 'Search', url: '/search' },
+        ],
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
