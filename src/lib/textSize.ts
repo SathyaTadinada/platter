@@ -1,9 +1,9 @@
 // iPhones have a text size setting that web pages only see through the -apple-system-body font, which is
 // 17px at the usual size. Everything here is sized in rem, so scaling the page's own size follows it.
 // Never below the usual size, since iOS zooms in on fields with text under 16px, and never so big
-// that pages stop fitting.
+// that headers stop fitting.
 const USUAL = 17
-const MOST = 1.5
+const MOST = 1.35 // the end of the regular slider, before the accessibility sizes
 
 export const textScale = (body: number) => (body > 0 ? Math.min(MOST, Math.max(1, body / USUAL)) : 1)
 

@@ -14,13 +14,14 @@ import {
   MonitorDown,
   RefreshCw,
   Tag,
+  Timer,
   Upload,
   ShieldCheck,
 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { useInstallPrompt } from '../components/InstallHint'
 import { ProfileLink } from '../components/Profile'
-import { endsPage, IconButton, List, Notice, Row, Screen, Section, Segmented } from '../components/ui'
+import { endsPage, IconButton, List, Notice, Row, Screen, Section, Segmented, Switch } from '../components/ui'
 import { db, getSetting, setSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { useCloud, useYourPage } from '../hooks/cloud'
@@ -40,6 +41,7 @@ import { LASTFM_KEY } from '../api/lastfm'
 import { REPORT } from '../lib/repo'
 import { LASTFM_SETTING, LISTENBRAINZ_KEY, type LastfmSettings, type ListenBrainzSettings } from '../lib/plays'
 import { libraryItems } from '../lib/masters'
+import { setSideTimer, sideTimerOn, subscribeSide } from '../lib/sideTimer'
 import { timeAgo } from '../lib/time'
 import { plural } from '../lib/format'
 import { Appearance } from './settings/Appearance'
@@ -53,6 +55,7 @@ export function Settings() {
   const { session, client } = useSignedIn()
   const sync = useSync()
   const basis = usePriceBasis()
+  const timing = useSyncExternalStore(subscribeSide, sideTimerOn)
   const [leaving, setLeaving] = useState(false)
   // kept here so the dialog still says so when it's opened again
   const [backedUp, setBackedUp] = useState(false)
@@ -213,26 +216,31 @@ export function Settings() {
             <Appearance />
           </Section>
 
-          {!demo && (
-            <Section title="Listening">
-              <List>
-                {LASTFM_KEY && (
-                  <Row
-                    icon={<AudioLines size={20} />}
-                    label="Last.fm"
-                    value={fm ? (fm.expired ? 'Connect again' : fm.enabled ? fm.user : 'Paused') : 'Off'}
-                    href="/lastfm"
-                  />
-                )}
+          <Section title="Listening">
+            <List>
+              <Row
+                icon={<Timer size={20} />}
+                label="Side timer"
+                trailing={<Switch label="Side timer" checked={timing} onChange={setSideTimer} />}
+              />
+              {!demo && LASTFM_KEY && (
+                <Row
+                  icon={<AudioLines size={20} />}
+                  label="Last.fm"
+                  value={fm ? (fm.expired ? 'Connect again' : fm.enabled ? fm.user : 'Paused') : 'Off'}
+                  href="/lastfm"
+                />
+              )}
+              {!demo && (
                 <Row
                   icon={<Radio size={20} />}
                   label="ListenBrainz"
                   value={lb ? (lb.enabled ? lb.user : 'Paused') : 'Off'}
                   href="/listenbrainz"
                 />
-              </List>
-            </Section>
-          )}
+              )}
+            </List>
+          </Section>
 
           <Section title="Your data">
             <List>

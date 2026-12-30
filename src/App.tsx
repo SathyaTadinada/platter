@@ -8,6 +8,7 @@ import { finishOAuth } from './auth/oauthFlow'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { BottomNav, SideNav } from './components/Nav'
 import { PageArea, Slide } from './components/PageArea'
+import { SideTimer } from './components/SideTimer'
 import { StatusBar } from './components/StatusBar'
 import { toast, Toaster } from './components/Toaster'
 import { SignInAgain } from './components/SignInAgain'
@@ -347,6 +348,7 @@ function Shell({ children }: { children: ReactNode }) {
           )}
           <div className="pointer-events-none absolute inset-x-0 bottom-[calc(0.75rem+var(--status-lift,0px))] z-30 space-y-2 print:hidden">
             <Toaster />
+            <SideTimer />
             <StatusBar />
           </div>
         </div>

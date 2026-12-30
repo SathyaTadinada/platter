@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { DiscogsClient } from '../api/discogs/client'
+import { getRelease } from '../api/discogs/endpoints'
 import { toast } from '../components/Toaster'
 import { db, getSetting, setSetting, type LibraryItem } from '../db/db'
 import { useKept } from '../db/kept'
@@ -16,6 +18,7 @@ import {
   type PlayFields,
 } from '../lib/plays'
 import { sidesLabel } from '../lib/sides'
+import { sideTimerOn, startSides, stopSideOf, timedSides } from '../lib/sideTimer'
 import { sendUnsent } from '../lib/unsent'
 import { useHousehold } from './household'
 import { useSignedIn } from './session'
@@ -47,6 +50,13 @@ export function useTrimPlays() {
   }, [items, ids])
 }
 
+// Starts the side timer for a play just logged
+async function timeSides(client: DiscogsClient, play: Play) {
+  const release = await getRelease(client, play.releaseId).catch(() => undefined)
+  if (!(await db.plays.get(play.id!))) return // undone meanwhile
+  startSides(play.uid!, timedSides(release?.tracklist, play.sides), play.at)
+}
+
 // how long the button stays busy, so a double tap is one play
 const SETTLE = 600
 
@@ -74,12 +84,14 @@ export function useLogPlay() {
         const play = await logPlay(item, known, Date.now(), sides)
         void sendUnsent()
         scheduleScrobbles(client)
+        if (sideTimerOn()) void timeSides(client, play)
         toast(sides ? `Logged ${sidesLabel(sides.sides)} of ${item.title}` : `Logged a play of ${item.title}`, {
           tone: 'success',
           action: {
             label: 'Undo',
             onClick: () =>
               undoPlay(play, known)
+                .then(() => stopSideOf(play.uid))
                 .then(sendUnsent)
                 .catch((e) => toast(`Couldn’t undo: ${(e as Error).message}`, { tone: 'error' })),
           },
