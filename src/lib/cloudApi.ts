@@ -1,3 +1,4 @@
+import type { GuestPage, GuestRecord, GuestState } from '../../worker/guests'
 import type {
   AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
@@ -77,6 +78,7 @@ const WAITS = new Set([
   'profile-rows',
   'profile-item',
   'profile-people',
+  'guest',
 ])
 const BUSY_WAIT = 15_000
 const BUSY_TRIES = 4
@@ -117,9 +119,17 @@ type Challenge<T> = { id: string; options: T }
 export type Follows = { followers: Person[]; following: Person[]; requests: Person[]; blocked: Person[] }
 type Page = { rows: { key: string; value: string; updatedAt: number }[]; more: boolean }
 
+// What someone with a guest picks link can do, going by its code
+export type GuestReader = {
+  guestRecords(code: string, page: number): Promise<GuestPage>
+  guestState(code: string): Promise<GuestState>
+  askGuest(code: string, record: number): Promise<GuestState>
+  unaskGuest(code: string, record: number): Promise<GuestState>
+}
+
 // Reading profiles: anyone can, and someone signed in also says who they are, which a Followers
 // profile and blocks need. cloudEntry() reads anonymously; cloudApi() as this device's account.
-export type ProfileReader = {
+export type ProfileReader = GuestReader & {
   profile(username: string): Promise<ProfileHead>
   profileRows(username: string, section: Section, after?: string): Promise<Page>
   profileItem(username: string, key: string): Promise<{ key: string; value: string }>
@@ -153,6 +163,10 @@ const readerFor = (c: Call): ProfileReader => ({
   gifts: (username) => c('gifts', { username, visitor: visitorToken() }),
   reserveGift: (username, key) => c('gift-reserve', { username, key, visitor: visitorToken() }),
   takeBackGift: (username, release) => c('gift-take-back', { username, release, visitor: visitorToken() }),
+  guestRecords: (code, page) => c('guest', { code, page, visitor: visitorToken() }),
+  guestState: (code) => c('guest-state', { code, visitor: visitorToken() }),
+  askGuest: (code, record) => c('guest-ask', { code, record, visitor: visitorToken() }),
+  unaskGuest: (code, record) => c('guest-unask', { code, record, visitor: visitorToken() }),
 })
 
 // Getting in, before there's a device key
@@ -215,6 +229,12 @@ export type CloudApi = ProfileReader & {
   setGifts(on: boolean): Promise<{ gifts: boolean }>
   reservedGifts(): Promise<{ releases: number[] }> // yours, which spoils them
   clearGifts(): Promise<unknown>
+  // guest picks, opened on this device
+  startGuests(): Promise<{ code: string; until: number }>
+  sendGuestRecords(page: number, records: GuestRecord[]): Promise<unknown>
+  guestRequests(): Promise<{ until: number; waiting: number[] }>
+  answerGuest(record: number, state: 'played' | 'dismissed'): Promise<unknown>
+  endGuests(): Promise<unknown>
   setSections(sections: Sections): Promise<{ sections: Sections }>
   setWho(who: Who): Promise<{ who: Who }>
   publishProfile(rows: ProfileRow[]): Promise<{ saved: number }>
@@ -284,6 +304,11 @@ export function cloudApi(device: string, fetchFn: typeof fetch = (...a) => fetch
     setGifts: (on) => c('profile-gifts', { on }),
     reservedGifts: () => c('gifts-reserved'),
     clearGifts: () => c('gifts-clear'),
+    startGuests: () => c('guest-start'),
+    sendGuestRecords: (page, records) => c('guest-records', { page, records }),
+    guestRequests: () => c('guest-requests'),
+    answerGuest: (record, state) => c('guest-answer', { record, state }),
+    endGuests: () => c('guest-end'),
     publishProfile: (rows) => c('profile-publish', { rows }),
     sweepProfile: (section, before) => c('profile-sweep', { section, before }),
     unpublishProfile: (section, keys) => c('profile-unpublish', { section, keys }),

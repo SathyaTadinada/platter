@@ -5,6 +5,7 @@ import {
   type About,
   type CloudApi,
   type DeviceInfo,
+  type GuestReader,
   type HouseholdRow,
   type HouseholdState,
   type HouseholdStylus,
@@ -38,6 +39,13 @@ const PAGE = 100 // as the server pages a profile
 const SECTIONS: Section[] = ['collection', 'wantlist', 'stats', 'year']
 const KINDS: Record<Section, string> = { collection: 'item', wantlist: 'want', stats: 'stats', year: 'year' }
 import { deviceKind, deviceName } from './deviceName'
+
+// the demo's own link is answered by the page it opens (see Guest)
+const guests = () => import('../demo/guests')
+const nobody = async () => {
+  throw new Error('Not in the demo')
+}
+const noGuests: GuestReader = { guestRecords: nobody, guestState: nobody, askGuest: nobody, unaskGuest: nobody }
 
 // The account page in the demo: a couple of devices and a passkey, kept in memory, with nothing sent
 export function demoCloudApi(): CloudApi {
@@ -202,6 +210,12 @@ export function demoCloudApi(): CloudApi {
     gifts: async () => ({ taken: [], mine: [], gone: [] }),
     reserveGift: async () => ({ taken: [], mine: [], gone: [] }),
     takeBackGift: async () => ({ taken: [], mine: [], gone: [] }),
+    ...noGuests,
+    startGuests: async () => (await guests()).start(),
+    sendGuestRecords: async (_page, records) => (await guests()).addRecords(records),
+    guestRequests: async () => (await guests()).requests(),
+    answerGuest: async (record, state) => (await guests()).answer(record, state),
+    endGuests: async () => (await guests()).end(),
     follow: async () => ({ status: 'accepted' }),
     unfollow: nothing,
     respondFollow: nothing,
@@ -292,6 +306,7 @@ export function demoReader(
   const isFriend = (username: string) => username.trim().toLowerCase() === FRIEND.username
   const friend = () => import('../demo/friend')
   return {
+    ...server,
     profile: async (username) => {
       if (isFriend(username)) return (await friend()).friendProfile()
       if (!mine(username)) return server.profile(username)

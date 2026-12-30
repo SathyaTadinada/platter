@@ -80,22 +80,25 @@ function QuickPlay({ title, onPlay, playing, className }: { title: string; onPla
 
 export const coverGrid = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
 
-// A cover with the title and artist under it, here and on profiles. mark: over the cover's bottom left corner
+// A cover with the title and artist under it, here and on profiles. mark: over the cover's bottom left corner.
+// onOpen: for one that opens something on the page instead of having its own.
 export function CoverTile({
   item,
-  href,
+  href = '',
   mark,
   selected,
   onSelect,
+  onOpen,
   children,
 }: Selectable & {
   item: Parameters<typeof Cover>[0]['item'] & { title: string; artist: string }
-  href: string
+  href?: string
+  onOpen?: () => void
   mark?: ReactNode
   children?: ReactNode
 }) {
   return (
-    <Tap href={href} selected={selected} onSelect={onSelect} className="group block">
+    <Tap href={href} selected={selected} onSelect={onSelect ?? onOpen} className="group block">
       <div className="relative">
         <Cover
           item={item}

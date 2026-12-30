@@ -9,6 +9,7 @@ import { sha256 } from './crypto'
 import * as devices from './devices'
 import * as follows from './follow'
 import * as gifts from './gifts'
+import * as guests from './guests'
 import * as household from './household'
 import { replaceLogin } from './keptLogin'
 import * as passkeys from './passkeys'
@@ -21,7 +22,7 @@ import { clearExpired } from './visitor'
 type Input = Record<string, unknown>
 type Actions<Call> = Record<string, (call: Call) => Promise<unknown>>
 
-// ---- profiles, read by anyone who has the link ----
+// ---- profiles and guest picks, open to anyone who has the link ----
 
 // limitWrites: for whatever a visitor leaves behind, which gets fewer requests than reading
 type Visit = { db: DB; input: Input; viewer: string | null; limitWrites: () => Promise<void> }
@@ -46,6 +47,16 @@ export const PUBLIC: Actions<Visit> = {
   'gift-take-back': async ({ db, input, viewer, limitWrites }) => {
     await limitWrites()
     return gifts.takeBack(db, input.username, input.release, input.visitor, viewer)
+  },
+  guest: ({ db, input }) => guests.records(db, input.code, input.visitor, input.page),
+  'guest-state': ({ db, input }) => guests.state(db, input.code, input.visitor),
+  'guest-ask': async ({ db, input, limitWrites }) => {
+    await limitWrites()
+    return guests.ask(db, input.code, input.visitor, input.record)
+  },
+  'guest-unask': async ({ db, input, limitWrites }) => {
+    await limitWrites()
+    return guests.unask(db, input.code, input.visitor, input.record)
   },
 }
 
@@ -134,6 +145,16 @@ export const SIGNED_IN: Actions<Call> = {
   'profile-publish': ({ db, account, input }) => profiles.publish(db, account, profiles.parseRows(input.rows)),
   'profile-sweep': ({ db, account, input }) => profiles.sweep(db, account, input.section, input.before),
   'profile-unpublish': ({ db, account, input }) => profiles.unpublish(db, account, input.section, input.keys),
+
+  // guest picks, opened on this device
+  'guest-start': async ({ db, account, device }) => {
+    await clearExpired(db)
+    return guests.start(db, account, device)
+  },
+  'guest-records': ({ db, account, device, input }) => guests.addRecords(db, account, device, input.page, input.records),
+  'guest-requests': ({ db, account, device }) => guests.requests(db, account, device),
+  'guest-answer': ({ db, account, device, input }) => guests.answer(db, account, device, input.record, input.state),
+  'guest-end': ({ db, account, device }) => guests.end(db, account, device),
 
   // following
   follow: ({ db, account, input }) => follows.follow(db, account, input.username),

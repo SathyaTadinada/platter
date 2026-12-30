@@ -56,7 +56,8 @@ export function Privacy() {
             </p>
             <p>
               If you reserve a gift from someone’s wantlist, Platter’s server keeps which record it is, and a scrambled form of a random
-              code from your browser, so you can undo it there. It doesn’t keep who you are, even if you have an account.
+              code from your browser, so you can undo it there. Asking for a record with someone’s guest picks link works the same way.
+              Neither one keeps who you are, even if you have an account.
             </p>
           </Part>
 
@@ -87,6 +88,10 @@ export function Privacy() {
                   'Your household',
                   'who’s in it, your records apart from crates you hide, and the details you choose to share. If you share a stylus, that’s your hours on it, its model, its price, and the ones before it. Your records are sent when you invite someone or join, and only people in the household can see them.',
                 ],
+                [
+                  'Guest picks',
+                  'while they’re open, a list of the records you opened them with, and what guests ask for. The list has titles, artists, years, formats, and covers.',
+                ],
               ]}
             />
             <p>
@@ -112,6 +117,7 @@ export function Privacy() {
                   'Gifts you reserve',
                   'visitors to that profile see that the record is taken. Its owner can choose to see that too, and nobody is told who took it.',
                 ],
+                ['Guest picks', 'anyone with the link sees the list and what’s been asked for, but not whose it is.'],
                 [
                   'Whoever runs Platter',
                   'can read what’s on the server, apart from a Discogs sign-in kept with your password or passkey, but only does to keep it working or to help you. Scrobbling connections are encrypted in the database. Platter’s admins can see your username, ways to sign in, devices, and last visit.',
@@ -151,6 +157,7 @@ export function Privacy() {
                 ['Your account', 'until you delete it. Accounts aren’t deleted for being unused.'],
                 ['Your household’s records', 'until you leave. An invitation nobody answers ends after 14 days.'],
                 ['Gifts you reserve', 'until you undo it or 90 days pass. The owner can also clear them.'],
+                ['Guest picks', 'until you end them, or for 4 hours.'],
                 ['Backups', 'Cloudflare can restore the database for up to 7 days, so anything deleted is gone for good after that.'],
                 [
                   'This browser',

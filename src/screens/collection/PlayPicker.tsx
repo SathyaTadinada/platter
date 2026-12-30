@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cake, Clock, Dices, Disc3 } from 'lucide-react'
+import { ArrowUpRight, Cake, Clock, Dices, Disc3, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { getRelease, savedRelease } from '../../api/discogs/endpoints'
@@ -7,14 +7,18 @@ import { Cover } from '../../components/Cover'
 import { Menu, MenuArrow } from '../../components/Menu'
 import { SidesMenu } from '../../components/PlayButton'
 import { Sheet } from '../../components/Sheet'
+import { toast } from '../../components/Toaster'
 import { Button } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { turning } from '../../lib/anniversaries'
+import { guestsNow, openGuests, parseGuests, showGuests } from '../../lib/guests'
 import { recordHref } from '../../lib/household'
 import { yearOf } from '../../lib/library'
+import { useCloud } from '../../hooks/cloud'
 import { useListening, useLogPlay } from '../../hooks/plays'
 import { useSignedIn } from '../../hooks/session'
+import { whyNot } from '../../lib/cloudApi'
 import { pickToPlay, type PlayedSides, type Shuffle } from '../../lib/plays'
 import { readChoice, writePref } from '../../lib/prefs'
 import { hasSides } from '../../lib/sides'
@@ -26,6 +30,8 @@ const SHUFFLES: Record<Shuffle, string> = { any: 'Any record', rested: 'Not play
 
 const reason =
   'inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+
+const small = 'flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
 
 // A random pick from the dice button: a pick from the records showing (so it
 // follows search and filters). steady: they've all been waiting, so there's no choice of how to pick
@@ -41,6 +47,7 @@ export function PlayPicker({
   onClose: () => void
 }) {
   const { client } = useSignedIn()
+  const { api } = useCloud()
   const listening = useListening()
   const folders = useCollectionMeta().data?.folders
   const { log, busy } = useLogPlay()
@@ -108,6 +115,20 @@ export function PlayPicker({
     if (!pick) return
     await log(pick.item, sides)
     onClose()
+  }
+
+  // guests get what's being picked from here, with nobody else's records
+  async function haveGuests() {
+    onClose()
+    if (parseGuests(guestsNow())) return showGuests('open')
+    showGuests('starting')
+    try {
+      await openGuests(api!, items)
+      showGuests('open')
+    } catch (e) {
+      showGuests('closed')
+      toast(`Couldn’t open guest picks. ${whyNot(e)}`, { tone: 'error' })
+    }
   }
 
   const times = pick?.count ? `Played ${pick.count === 1 ? 'once' : `${pick.count} times`}` : ''
@@ -188,24 +209,32 @@ export function PlayPicker({
           </div>
           {scope && <p className="mt-3 text-xs text-stone-500">From {scope}</p>}
           {!steady && (
-            <Menu
-              short
-              label="Pick from"
-              current={SHUFFLES[chosen]}
-              className="mx-auto mt-2 w-fit"
-              buttonClassName="flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
-              button={
-                <>
-                  {SHUFFLES[chosen]}
-                  <MenuArrow className="size-3.5" />
-                </>
-              }
-              items={(['any', 'rested'] as const).map((s) => ({
-                label: SHUFFLES[s],
-                checked: s === chosen,
-                onSelect: () => choose(s),
-              }))}
-            />
+            <div className="mt-2 flex flex-wrap justify-center gap-x-1">
+              <Menu
+                short
+                label="Pick from"
+                current={SHUFFLES[chosen]}
+                className="w-fit"
+                buttonClassName={small}
+                button={
+                  <>
+                    {SHUFFLES[chosen]}
+                    <MenuArrow className="size-3.5" />
+                  </>
+                }
+                items={(['any', 'rested'] as const).map((s) => ({
+                  label: SHUFFLES[s],
+                  checked: s === chosen,
+                  onSelect: () => choose(s),
+                }))}
+              />
+              {api && items.some((i) => !i.owner) && (
+                <button type="button" onClick={haveGuests} className={small}>
+                  <Users size={14} aria-hidden />
+                  Guest picks
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
