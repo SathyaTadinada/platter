@@ -56,7 +56,7 @@ export function Privacy() {
             </p>
             <p>
               If you reserve a gift from someone’s wantlist, Platter’s server keeps which record it is, and a scrambled form of a random
-              code from your browser, so you can undo it there. Asking for a record with someone’s Record Requests link works the same way.
+              code from your browser, so you can undo it there. Asking for a record with someone’s Next Spin link works the same way.
               Neither one keeps who you are, even if you have an account.
             </p>
           </Part>
@@ -89,7 +89,7 @@ export function Privacy() {
                   'who’s in it, your records apart from crates you hide, and the details you choose to share. If you share a stylus, that’s your hours on it, its model, its price, and the ones before it. Your records are sent when you invite someone or join, and only people in the household can see them.',
                 ],
                 [
-                  'Record Requests',
+                  'Next Spin',
                   'while it’s open, a list of the records you opened it with, and what guests ask for. The list has titles, artists, years, formats, and covers. A printed code is kept too, encrypted.',
                 ],
               ]}
@@ -118,7 +118,7 @@ export function Privacy() {
                   'visitors to that profile see that the record is taken. Its owner can choose to see that too, and nobody is told who took it.',
                 ],
                 [
-                  'Record Requests',
+                  'Next Spin',
                   'anyone with the link or a printed code sees the list and what’s been asked for while it’s open, but not whose it is.',
                 ],
                 [
@@ -160,7 +160,7 @@ export function Privacy() {
                 ['Your account', 'until you delete it. Accounts aren’t deleted for being unused.'],
                 ['Your household’s records', 'until you leave. An invitation nobody answers ends after 14 days.'],
                 ['Gifts you reserve', 'until you undo it or 90 days pass. The owner can also clear them.'],
-                ['Record Requests', 'until you end it, or for 4 hours. A printed code is kept until you replace it.'],
+                ['Next Spin', 'until you end it, or for 4 hours. A printed code is kept until you replace it.'],
                 ['Backups', 'Cloudflare can restore the database for up to 7 days, so anything deleted is gone for good after that.'],
                 [
                   'This browser',

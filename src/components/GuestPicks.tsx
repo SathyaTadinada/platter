@@ -20,14 +20,14 @@ import { Button, IconButton, List, Spinner } from './ui'
 const OPEN = 15_000 // how often to look while the sheet is open, which can be all evening
 const CLOSED = 30_000
 
-// Record Requests on the device that opened them: what's being asked for, wherever in the app you are
+// Next Spin on the device that opened them: what's being asked for, wherever in the app you are
 export function GuestPicks() {
   const { api } = useCloud()
   const session = parseGuests(useSyncExternalStore(subscribeGuests, guestsNow))
   const sheet = useSyncExternalStore(subscribeGuests, guestSheet)
   if (sheet === 'starting') {
     return (
-      <Sheet title="Record Requests" width="md" onClose={() => {}}>
+      <Sheet title="Next Spin" width="md" onClose={() => {}}>
         <Spinner />
       </Sheet>
     )
@@ -102,7 +102,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
       over()
     } catch (e) {
       showGuests('closed')
-      toast(`Couldn’t end Record Requests. ${whyNot(e)}`, { tone: 'error' })
+      toast(`Couldn’t end Next Spin. ${whyNot(e)}`, { tone: 'error' })
     }
   }
 
@@ -114,18 +114,18 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
         className="pointer-events-auto relative flex items-center gap-2 rounded-full bg-stone-900 px-4 py-2 text-xs font-medium text-stone-100 tabular-nums shadow-lg ring-1 ring-white/10 after:absolute after:inset-x-0 after:-inset-y-1.5 dark:bg-stone-800"
       >
         <Users size={14} aria-hidden />
-        {waiting.length ? `${waiting.length} asked for` : 'Record Requests'}
+        {waiting.length ? `${waiting.length} asked for` : 'Next Spin'}
       </button>
       {shown && printing && <PrintedCode api={api} onClose={() => setPrinting(false)} />}
       {shown && !printing && (
         <Sheet
-          title="Record Requests"
+          title="Next Spin"
           width="md"
           onClose={() => showGuests('closed')}
           bodyClassName="space-y-5 p-5"
           footer={
             <Button variant="secondary" className="w-full" onClick={end}>
-              End Record Requests
+              End Next Spin
             </Button>
           }
         >
