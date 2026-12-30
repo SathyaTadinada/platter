@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../db/db'
-import { recordSeconds, staleLengths, stylusUse } from './stylus'
+import { fitNew, recordSeconds, staleLengths, stylusUse } from './stylus'
 
 beforeEach(async () => {
   await db.delete()
@@ -38,6 +38,15 @@ describe('stylusUse', () => {
     ]
     expect(stylusUse(plays, lengths)).toEqual({ hours: 2.5, plays: 3, estimated: false })
     expect(stylusUse(plays, lengths, 10)).toEqual({ hours: 1.5, plays: 2, estimated: false })
+  })
+
+  it('stops at the day a stylus came off, where the next one starts', () => {
+    const plays = [5, 10, 20].map((at) => ({ instanceId: at, releaseId: 1, at }))
+    const now = fitNew({ since: 5, lifespan: 500, name: 'Red', price: 80 }, 20)
+    expect(now).toEqual({ since: 20, lifespan: 500, past: [{ since: 5, until: 20, name: 'Red', price: 80 }] })
+    const old = now.past![0]
+    expect(stylusUse(plays, lengths, old.since, old.until).hours).toBe(2)
+    expect(stylusUse(plays, lengths, now.since).hours).toBe(1)
   })
 
   it('says when a length was guessed', () => {

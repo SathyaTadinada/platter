@@ -15,7 +15,10 @@ import { localDate } from './time'
 // and checked monthly, like album years.
 
 export type RecordLength = { releaseId: number; seconds: number; estimated: boolean; at: number }
-export type StylusSettings = { since?: number; lifespan: number } // lifespan in hours
+// name: which one it is. price: what it cost, in the account's currency.
+type Details = { since?: number; name?: string; price?: number }
+export type PastStylus = Details & { until: number }
+export type StylusSettings = Details & { lifespan: number; past?: PastStylus[] } // lifespan in hours, past newest first
 
 const DEFAULT_LIFESPAN = 1000
 const KEY = 'stylus'
@@ -40,10 +43,11 @@ export function stylusUse(
   plays: Pick<Play, 'instanceId' | 'releaseId' | 'at' | 'sides' | 'seconds' | 'noticed'>[],
   lengths: Map<number, Pick<RecordLength, 'seconds' | 'estimated'>>,
   since = 0,
+  until = Infinity,
 ) {
   let seconds = 0
   let estimated = false
-  const counted = plays.filter((p) => p.at >= since)
+  const counted = plays.filter((p) => p.at >= since && p.at < until)
   for (const p of counted) {
     const l = lengths.get(p.releaseId)
     seconds += p.seconds ?? l?.seconds ?? FALLBACK
@@ -70,6 +74,18 @@ export function daysUse(days: StylusDays, since = 0) {
 export async function stylusSettings(): Promise<StylusSettings> {
   return { lifespan: DEFAULT_LIFESPAN, ...(await getSetting<StylusSettings>(KEY)) }
 }
+
+// A new one fitted: the old one goes in the past, with the hours it got to
+// (unless it only went on today, when there's nothing to keep)
+export function fitNew(s: StylusSettings, at: number): StylusSettings {
+  if (s.since === at) return s
+  const { past = [], lifespan, ...old } = s
+  return { since: at, lifespan, past: [{ ...old, until: at }, ...past] }
+}
+
+// What an hour cost. Not until there's been one, or it's more than the stylus did.
+export const perHour = (price: number | undefined, hours: number) => (price && hours >= 1 ? price / hours : undefined)
+
 export const saveStylusSettings = (s: StylusSettings) => setSetting(KEY, s)
 
 // Played records without a length from the last month
