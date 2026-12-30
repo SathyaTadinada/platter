@@ -305,10 +305,16 @@ export function tabAgain() {
   const el = scroller()
   if (el && el.scrollTop <= 1) startOver?.()
   el?.scrollTo({ top: 0, behavior: glide() })
-  // in the page or its header, which is beside the scrolling area
-  const field = el?.parentElement?.querySelector<HTMLInputElement>('[data-tab-focus]')
+  focusField('[data-tab-focus]')
+}
+
+// Goes to the field a page has for searching, in the page or its header, which is beside the scrolling
+// area. False when there isn't one.
+export function focusField(which = '[data-tab-focus], input[type=search]') {
+  const field = scroller()?.parentElement?.querySelector<HTMLInputElement>(which)
   field?.focus({ preventScroll: true })
   field?.select()
+  return Boolean(field)
 }
 
 // Anything else a page wants back when you return to it, like the filters on search results

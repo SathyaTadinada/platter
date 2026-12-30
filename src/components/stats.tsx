@@ -73,7 +73,7 @@ export function MonthBars({
             role="img"
             aria-label={`${m.label}: ${text(m.total)}`}
           >
-            {m.total > 0 && <span className="text-[0.625rem] font-semibold whitespace-nowrap tabular-nums">{short(m.total)}</span>}
+            {m.total > 0 && <span className="text-[0.6875rem] font-semibold whitespace-nowrap tabular-nums">{short(m.total)}</span>}
             <span
               className={`w-full rounded-t-md ${now && i < months.length - 1 ? 'bg-accent/35' : 'bg-accent/80'}`}
               style={{ height: m.total ? pct(m.total, most) : 0 }}
@@ -85,7 +85,7 @@ export function MonthBars({
       <div className="@container mt-1 border-t border-stone-200 pt-1 dark:border-stone-800">
         <div className="flex gap-1">
           {months.map((m, i) => (
-            <span key={m.month} className="min-w-0 flex-1 text-center text-[0.625rem] text-stone-500">
+            <span key={m.month} className="min-w-0 flex-1 text-center text-[0.6875rem] text-stone-500">
               <span className={i % 2 === 1 ? '' : 'invisible @md:visible'}>{m.label}</span>
             </span>
           ))}
@@ -183,7 +183,7 @@ function YearButton({ label, onClick, children }: { label: string; onClick?: () 
       aria-label={label}
       disabled={!onClick}
       onClick={onClick}
-      className="flex min-h-9 min-w-11 items-center justify-center rounded-lg hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent dark:hover:bg-stone-950"
+      className="flex min-h-9 min-w-11 items-center justify-center rounded-lg hover:bg-white disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-stone-950"
     >
       {children}
     </button>

@@ -111,6 +111,7 @@ export function Household() {
         <ConfirmDialog
           title={`Make ${promoting} the owner?`}
           action="Make owner"
+          plain
           onConfirm={async () => {
             setPromoting(null)
             if (await act((api) => api.makeOwner(promoting), ownerOnly)) toast(`${promoting} owns the household now`, { tone: 'success' })

@@ -10,7 +10,7 @@ import { CrateSelect } from './CrateSelect'
 import { DateInput } from './DateInput'
 import { inline, List } from './ui'
 import { LoanField } from './LoanField'
-import { Select } from './Select'
+import { OptionSelect } from './OptionSelect'
 import { SuggestInput } from './SuggestInput'
 
 type Kind = 'select' | 'price' | 'date' | 'count' | 'notes' | 'loan' | 'text'
@@ -154,11 +154,12 @@ export function Field({
     case 'select':
       return (
         <Row label={field.name} saved={saved}>
-          <Select
+          <OptionSelect
             label={field.name}
             value={value}
             onChange={commit}
-            options={[{ value: '', label: 'Not set' }, ...(field.type === 'dropdown' ? field.options : [])]}
+            first={[{ value: '', label: 'Not set' }]}
+            options={field.type === 'dropdown' ? field.options : []}
           />
         </Row>
       )
@@ -173,7 +174,7 @@ export function Field({
               aria-label="One fewer"
               disabled={n === 0}
               onClick={() => commit(String(n - 1))}
-              className="relative rounded-full p-1.5 after:absolute after:-inset-2 hover:bg-stone-100 disabled:opacity-30 dark:hover:bg-stone-800"
+              className="relative rounded-full p-1.5 after:absolute after:-inset-2 hover:bg-stone-100 disabled:opacity-40 dark:hover:bg-stone-800"
             >
               <Minus size={16} />
             </button>

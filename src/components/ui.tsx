@@ -311,7 +311,7 @@ export function Section({
               aria-label={`About ${title.toLowerCase()}`}
               aria-expanded={open}
               onClick={() => (details ? details.toggle() : setNoteOpen(!open))}
-              className={`-my-1.5 rounded-full p-1.5 hover:bg-stone-200 dark:hover:bg-stone-800 ${open ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500'}`}
+              className={`relative -my-1.5 rounded-full p-1.5 after:absolute after:-inset-2 hover:bg-stone-200 dark:hover:bg-stone-800 ${open ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500'}`}
             >
               <Info size={14} />
             </button>
@@ -565,7 +565,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`font-medium ${sm ? 'rounded-md px-2.5 py-1 text-xs' : 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-sm'} ${
+          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-sm'} ${
             value === o.value ? 'bg-white shadow-sm dark:bg-stone-950' : 'text-stone-600 dark:text-stone-400'
           }`}
         >

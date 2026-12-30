@@ -6,6 +6,7 @@ import { registerSW } from 'virtual:pwa-register'
 import App from './App'
 import { applyAccent } from './lib/accent'
 import { isInstalled } from './lib/deviceName'
+import { applyTextSize, watchTextSize } from './lib/textSize'
 import { applyTheme, watchSystemTheme } from './lib/theme'
 import { updateReady, watchForReload } from './lib/updates'
 
@@ -14,6 +15,8 @@ if (isInstalled()) document.documentElement.classList.add('standalone')
 applyAccent()
 applyTheme()
 watchSystemTheme()
+applyTextSize()
+watchTextSize()
 watchForReload()
 registerSW({ immediate: true, onNeedReload: updateReady })
 

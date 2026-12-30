@@ -7,7 +7,7 @@ import { Cover } from '../../components/Cover'
 import { Menu } from '../../components/Menu'
 import { YourAvatar } from '../../components/Profile'
 import { Sheet } from '../../components/Sheet'
-import { Button, IconButton, Notice, Switch } from '../../components/ui'
+import { Button, fieldClass, IconButton, Notice, smallFieldClass, Switch } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { watchForNewPicture } from '../../hooks/discogsProfile'
 import { useSignedIn } from '../../hooks/session'
@@ -28,8 +28,6 @@ export const SLOT_ICONS: Record<SetupSlot, LucideIcon> = {
 const LOCATION_MAX = 40
 const PRONOUNS_MAX = 20
 
-const field =
-  'w-full rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-stone-200 focus:ring-2 focus:ring-accent/60 focus:outline-none dark:bg-stone-900 dark:ring-stone-800'
 const fieldLabel = 'mb-1 flex items-center gap-1.5 px-1 text-xs text-stone-500'
 // a line between each group, so records and setup (and about and links) read as separate
 const divided = 'space-y-5 [&>*+*]:border-t [&>*+*]:border-stone-200 [&>*+*]:pt-5 dark:[&>*+*]:border-stone-800'
@@ -159,7 +157,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                 rows={3}
                 {...noFill}
                 onChange={(e) => change({ bio: e.target.value })}
-                className={`${field} resize-none`}
+                className={`${fieldClass} py-2.5 resize-none`}
               />
               <p className="mt-1 px-1 text-right text-xs text-stone-500 tabular-nums">
                 {[...editing.bio].length}/{BIO_MAX}
@@ -173,7 +171,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                   maxLength={PRONOUNS_MAX}
                   {...noFill}
                   onChange={(e) => change({ pronouns: e.target.value })}
-                  className={field}
+                  className={smallFieldClass}
                 />
               </label>
               <label className="block min-w-0">
@@ -186,7 +184,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                   maxLength={LOCATION_MAX}
                   {...noFill}
                   onChange={(e) => change({ location: e.target.value })}
-                  className={field}
+                  className={smallFieldClass}
                 />
               </label>
             </div>
@@ -209,7 +207,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                     spellCheck={false}
                     {...noFill}
                     onChange={(e) => change({ links: { ...editing.links, [s]: e.target.value } })}
-                    className={field}
+                    className={smallFieldClass}
                   />
                   <IconButton
                     label={`Remove ${LINK_NAMES[s]}`}
@@ -290,7 +288,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                       maxLength={SETUP_MAX}
                       {...noFill}
                       onChange={(e) => change({ setup: { ...editing.setup, [slot]: e.target.value } })}
-                      className={field}
+                      className={smallFieldClass}
                     />
                   </label>
                 )

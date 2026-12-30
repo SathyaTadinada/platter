@@ -10,7 +10,7 @@ import { statusOf, whyNot, type Badge, type Member } from '../../lib/cloudApi'
 import { plural } from '../../lib/format'
 
 const arrow =
-  'rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100'
+  'rounded-md p-0.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-stone-800 dark:hover:text-stone-100'
 
 const COLOR_NAMES: Record<BadgeLook['color'], string> = {
   gray: 'Gray',

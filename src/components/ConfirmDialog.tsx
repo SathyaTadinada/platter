@@ -3,11 +3,12 @@ import { modal, useModal } from './Sheet'
 import { Button } from './ui'
 
 // A small centered dialog for "are you sure?" moments. Without onConfirm it's just a
-// notice with an OK button. busy keeps it open (and Cancel disabled) while the action runs.
+// notice with an OK button. plain is for one that isn't deleting or leaving anything. busy keeps it open (and Cancel disabled) while the action runs.
 export function ConfirmDialog({
   title,
   children,
   action = 'OK',
+  plain,
   busy,
   onConfirm,
   onCancel,
@@ -15,6 +16,7 @@ export function ConfirmDialog({
   title: string
   children?: ReactNode
   action?: string
+  plain?: boolean
   busy?: string | null
   onConfirm?: () => void
   onCancel: () => void
@@ -54,7 +56,7 @@ export function ConfirmDialog({
               <Button variant="secondary" onClick={cancel} disabled={Boolean(busy)}>
                 Cancel
               </Button>
-              <Button variant="danger" onClick={onConfirm} disabled={Boolean(busy)} className="disabled:opacity-100">
+              <Button variant={plain ? 'primary' : 'danger'} onClick={onConfirm} disabled={Boolean(busy)} className="disabled:opacity-100">
                 {busy ?? action}
               </Button>
             </>

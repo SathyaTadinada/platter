@@ -2,7 +2,7 @@ import { Check, ImageUp, ScanBarcode } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'wouter'
 import { InstallHint } from '../components/InstallHint'
-import { Button, buttonClass, Notice, Screen, Segmented } from '../components/ui'
+import { Button, Notice, Screen, Segmented } from '../components/ui'
 import { useQueue } from '../hooks/queue'
 import { enqueueBarcode } from '../lib/queue'
 import { useScanner } from '../scanner/useScanner'
@@ -197,13 +197,7 @@ export function Scan() {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-stone-600 dark:text-stone-300">
                 <ScanBarcode size={48} aria-hidden />
                 <p className="text-sm">Point the camera at the barcode</p>
-                <button
-                  type="button"
-                  onClick={start}
-                  className={buttonClass('primary', 'bg-accent! text-accent-fg! hover:bg-accent/90! active:bg-accent/80!')}
-                >
-                  Start camera
-                </button>
+                <Button onClick={start}>Start camera</Button>
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}

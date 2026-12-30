@@ -156,7 +156,7 @@ export function PairingCodeInput({ onComplete, disabled }: { onComplete: (code: 
             onKeyDown={(e) => onKeyDown(i, e)}
             onPaste={(e) => onPaste(i, e)}
             onFocus={(e) => e.target.select()}
-            className={`${box} focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-50`}
+            className={`${box} focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-40`}
           />
         )}
       </Halves>

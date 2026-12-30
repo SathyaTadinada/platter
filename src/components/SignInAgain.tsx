@@ -5,7 +5,7 @@ import { signInWithToken, tokenProblem } from '../lib/signIn'
 import { toast } from './Toaster'
 
 const button =
-  'rounded-md bg-amber-900 px-2.5 py-1 font-semibold text-amber-50 hover:opacity-90 disabled:opacity-60 dark:bg-amber-100 dark:text-amber-950'
+  'rounded-md bg-amber-900 px-2.5 py-1 font-semibold text-amber-50 hover:opacity-90 disabled:opacity-40 dark:bg-amber-100 dark:text-amber-950'
 
 // Across the top of every page once Discogs stops accepting the sign-in (access revoked on
 // Discogs, or replaced by signing in somewhere else). Signing in again keeps everything here.

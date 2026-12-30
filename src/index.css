@@ -152,6 +152,33 @@
   }
 }
 
+/* With more contrast asked for: darker secondary text, and lines around cards and fields that stand out */
+@media screen and (prefers-contrast: more) {
+  :root {
+    --color-stone-500: var(--color-stone-700);
+    --line: var(--color-stone-500);
+  }
+  :root.dark,
+  :root.dark [data-accent],
+  :root.dark[data-accent] {
+    --color-stone-500: var(--color-stone-300);
+  }
+  :is([class*='ring-stone-2'], [class*='ring-stone-3']):not(:focus) {
+    --tw-ring-color: var(--line) !important;
+  }
+  [class*='border-stone-'],
+  [class*='divide-stone-'] > * {
+    border-color: var(--line) !important;
+  }
+}
+@media screen and (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not(.light),
+  :root:not(.light) [data-accent],
+  :root:not(.light)[data-accent] {
+    --color-stone-500: var(--color-stone-300);
+  }
+}
+
 html,
 body,
 #root {
@@ -319,7 +346,7 @@ input[type='checkbox']:focus-visible {
   outline-offset: 2px;
 }
 input[type='checkbox']:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: default;
 }
 

@@ -17,6 +17,7 @@ import { useSignOut } from './hooks/signOut'
 import { CloudProvider } from './hooks/cloud'
 import { HouseholdProvider } from './hooks/household'
 import { useLogoSpin } from './hooks/logoSpin'
+import { useSearchKey } from './hooks/searchKey'
 import { SessionProvider, useSession } from './hooks/session'
 import { QueueProvider } from './hooks/queue'
 import { SyncProvider } from './hooks/sync'
@@ -296,6 +297,7 @@ const useHomeSearch: BaseSearchHook = () => {
 // Pinned to the screen edges rather than sized with 100dvh, which installed iOS apps get
 // wrong at launch. Only the middle scrolls, so the header and tab bar stay put.
 function Shell({ children }: { children: ReactNode }) {
+  useSearchKey()
   useNewRecordPrices()
   useTrimPlays()
   // a profile's Stats counts plays the way the Stats page does, which needs the Discogs fields

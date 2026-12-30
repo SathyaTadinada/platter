@@ -136,7 +136,7 @@ function RatingPicker({ options, value, onPick }: { options: FacetOption[]; valu
             disabled={value !== n && !count(n)}
             onPointerEnter={() => setHover(n)}
             onClick={() => onPick(n)}
-            className="p-1 hover:scale-110 disabled:opacity-30"
+            className="p-1 hover:scale-110 disabled:opacity-40"
           >
             <Star size={28} className={n <= lit ? 'fill-accent text-accent' : 'text-stone-300 dark:text-stone-600'} aria-hidden />
           </button>
