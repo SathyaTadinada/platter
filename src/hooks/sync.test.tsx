@@ -144,6 +144,8 @@ it('picks up records added and removed elsewhere on coming back, and otherwise o
   let now = Date.now()
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
   const comeBack = async (looks: number) => {
+    // a reload still on the wantlist would ignore it
+    await eventually(() => expect(here.sync!.running).toBe(false))
     now += 2 * 60_000
     await act(async () => document.dispatchEvent(new Event('visibilitychange')))
     await eventually(() => expect(asked.looks).toBe(looks))
