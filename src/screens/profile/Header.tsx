@@ -6,7 +6,7 @@ import type { Who } from '../../../worker/profile'
 import { BadgePill } from '../../components/BadgePill'
 import { BrandIcon } from '../../components/BrandIcon'
 import { Avatar, YourAvatar } from '../../components/Profile'
-import { Button, Section, cardClass } from '../../components/ui'
+import { Button, cardClass, chipClass, headingClass, Section } from '../../components/ui'
 import type { ProfileHead } from '../../lib/cloudApi'
 import { SETUP_LABELS, type ProfileAbout } from '../../lib/profile'
 import { timeAgo } from '../../lib/time'
@@ -16,7 +16,7 @@ import { EditSheet, pinnedNote, RecordLine, SLOT_ICONS } from './EditSheet'
 import { theirPeople } from './People'
 
 const card = `${cardClass} p-4`
-const cardTitle = 'mb-3 text-xs font-semibold tracking-wide text-stone-500 uppercase'
+const cardTitle = `mb-3 ${headingClass}`
 // one part of the line under the name, with the dot before it (see where it's used)
 const part = "flex min-w-0 items-center whitespace-nowrap before:w-4 before:shrink-0 before:text-center before:content-['·']"
 
@@ -101,7 +101,7 @@ export function ProfileHeader({
   )
 
   const linkRow = links.length > 0 && (
-    <ul className="-ml-1.5 flex flex-wrap gap-0.5">
+    <ul className="-mt-1.5 -ml-3 flex flex-wrap gap-1">
       {links.map((s) => (
         <li key={s}>
           <a
@@ -110,7 +110,7 @@ export function ProfileHeader({
             rel="noopener noreferrer"
             title={`${LINK_NAMES[s]} · ${head.links[s]}`}
             aria-label={`${LINK_NAMES[s]}: ${head.links[s]}`}
-            className="flex size-8 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100"
+            className="relative flex size-10 items-center justify-center rounded-full text-stone-500 after:absolute after:-inset-0.5 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-stone-800 dark:hover:text-stone-100"
           >
             <BrandIcon service={s} size={17} />
           </a>
@@ -211,7 +211,7 @@ export function ProfileHeader({
             {head.bio && <p className="max-w-xl text-sm break-words whitespace-pre-line">{head.bio}</p>}
             {linkRow}
             {head.badges.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(showAll ? head.badges : head.badges.slice(0, SHOWN)).map((b) => (
                   <BadgePill key={b.label} badge={b} />
                 ))}
@@ -220,7 +220,7 @@ export function ProfileHeader({
                     type="button"
                     onClick={() => setShowAll(true)}
                     aria-label={`Show ${head.badges.length - SHOWN} more ${head.badges.length - SHOWN === 1 ? 'badge' : 'badges'}`}
-                    className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-300 dark:hover:bg-stone-700"
+                    className={chipClass()}
                   >
                     +{head.badges.length - SHOWN}
                   </button>

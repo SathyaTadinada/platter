@@ -2,7 +2,7 @@ import { Star } from 'lucide-react'
 import { useState } from 'react'
 import type { FacetOption, Facets, Filters } from '../lib/library'
 import { Sheet } from './Sheet'
-import { Button, FilterChip } from './ui'
+import { Button, chipClass, FilterChip, headingClass } from './ui'
 import { plural } from '../lib/format'
 
 type Props = { facets: Facets; filters: Filters; count: number; onChange: (f: Filters) => void; onClose: () => void }
@@ -91,7 +91,7 @@ export function Group({
   }
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold text-stone-500">{title}</h3>
+      <h3 className={`mb-2 ${headingClass}`}>{title}</h3>
       <div className="flex flex-wrap gap-2">
         {shown.map((o) => {
           const on = o.value === selected
@@ -107,7 +107,7 @@ export function Group({
           )
         })}
         {options.length > SHOW && (
-          <button type="button" onClick={() => setAll(!all)} className="px-2 py-1.5 text-sm font-medium underline">
+          <button type="button" onClick={() => setAll(!all)} className={chipClass()}>
             {all ? 'Show fewer' : `Show all ${options.length}`}
           </button>
         )}
@@ -125,8 +125,8 @@ function RatingPicker({ options, value, onPick }: { options: FacetOption[]; valu
   const note = lit ? `${lit}+ stars · ${count(lit)}` : 'Any'
   return (
     <section>
-      <h3 className="mb-1 text-sm font-semibold text-stone-500">Rating</h3>
-      <div className="flex items-center" onPointerLeave={() => setHover(0)}>
+      <h3 className={headingClass}>Rating</h3>
+      <div className="-ml-2 flex items-center" onPointerLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
@@ -136,7 +136,7 @@ function RatingPicker({ options, value, onPick }: { options: FacetOption[]; valu
             disabled={value !== n && !count(n)}
             onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n)}
             onClick={() => onPick(n)}
-            className="p-1 hover:scale-110 disabled:opacity-40"
+            className="p-2 hover:scale-110 disabled:opacity-40"
           >
             <Star size={28} className={n <= lit ? 'fill-accent text-accent' : 'text-stone-300 dark:text-stone-600'} aria-hidden />
           </button>

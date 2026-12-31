@@ -5,7 +5,7 @@ import type { SearchResult } from '../api/discogs/types'
 import { ResultFilterSheet } from '../components/ResultFilterSheet'
 import { RunoutButton, RunoutMatch, RunoutPanel } from '../components/RunoutPanel'
 import { DiscogsCredit, ReleaseCardView } from '../components/ReleaseCardView'
-import { Button, Notice, Screen, Spinner, useBack } from '../components/ui'
+import { Button, chipClass, Notice, Screen, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { useSignedIn } from '../hooks/session'
@@ -125,15 +125,7 @@ export function Results() {
           </p>
           <div className="flex flex-wrap gap-2">
             {loaded.length >= 4 && (
-              <button
-                type="button"
-                onClick={() => setFiltersOpen(true)}
-                className={`mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium ${
-                  nFilters
-                    ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
-                    : 'bg-stone-200 hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700'
-                }`}
-              >
+              <button type="button" onClick={() => setFiltersOpen(true)} className={`mb-3 ${chipClass(nFilters > 0)}`}>
                 <SlidersHorizontal size={16} aria-hidden />
                 Filters{nFilters ? ` · ${nFilters}` : ''}
               </button>

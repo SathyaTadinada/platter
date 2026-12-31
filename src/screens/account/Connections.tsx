@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Redirect, useSearch } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
-import { FollowButton, PersonRow, smallButton, type FollowState } from '../../components/PersonRow'
+import { FollowButton, PersonRow, type FollowState } from '../../components/PersonRow'
 import { Button, List, Notice, Screen, Section, Segmented, Spinner } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { statusOf, whyNot, type Follows, type Person } from '../../lib/cloudApi'
@@ -132,7 +132,7 @@ function PeopleList({ list, people, onAct }: { list: FollowList; people: Person[
           link={list !== 'blocked'}
           action={
             list === 'followers' ? (
-              <Button variant="secondary" className={smallButton} onClick={() => onAct('remove', p.username)}>
+              <Button variant="secondary" size="sm" onClick={() => onAct('remove', p.username)}>
                 Remove
               </Button>
             ) : list === 'following' ? (
@@ -143,15 +143,15 @@ function PeopleList({ list, people, onAct }: { list: FollowList; people: Person[
               />
             ) : list === 'requests' ? (
               <span className="flex gap-2">
-                <Button variant="secondary" className={smallButton} onClick={() => onAct('decline', p.username)}>
+                <Button variant="secondary" size="sm" onClick={() => onAct('decline', p.username)}>
                   Decline
                 </Button>
-                <Button className={smallButton} onClick={() => onAct('approve', p.username)}>
+                <Button size="sm" onClick={() => onAct('approve', p.username)}>
                   Approve
                 </Button>
               </span>
             ) : (
-              <Button variant="secondary" className={smallButton} onClick={() => onAct('unblock', p.username)}>
+              <Button variant="secondary" size="sm" onClick={() => onAct('unblock', p.username)}>
                 Unblock
               </Button>
             )

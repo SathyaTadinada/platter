@@ -214,7 +214,7 @@ function NewRecords({ added, year }: { added: LibraryItem[]; year: number }) {
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="-my-2.5 min-h-10 rounded-full px-1 text-sm font-medium text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+          className="-my-3 min-h-11 px-1 text-sm font-medium text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
         >
           {all ? 'Show fewer' : `Show all ${added.length.toLocaleString()}`}
         </button>

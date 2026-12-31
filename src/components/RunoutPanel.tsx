@@ -5,7 +5,7 @@ import type { Identifier, SearchResult } from '../api/discogs/types'
 import { useSignedIn } from '../hooks/session'
 import { confidence, rankByRunout, runoutCandidates, type Ranked, type RunoutResult } from '../lib/runout'
 import { canTakePhoto, ReadPhotoButton } from './ReadPhotoButton'
-import { Card, fieldClass, IconButton } from './ui'
+import { Card, chipClass, fieldClass, IconButton, tagShape } from './ui'
 
 const SIDE_NAMES = ['Side A', 'Side B', 'Side C', 'Side D']
 
@@ -129,12 +129,7 @@ export function RunoutPanel({
           </p>
           <div className="flex flex-wrap gap-2">
             {suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => fillNext(s)}
-                className="rounded-full bg-stone-100 px-3 py-1 font-mono text-sm dark:bg-stone-800"
-              >
+              <button key={s} type="button" onClick={() => fillNext(s)} className={`${chipClass()} font-mono`}>
                 {s}
               </button>
             ))}
@@ -166,7 +161,7 @@ export function RunoutMatch({ result }: { result: RunoutResult }) {
   const c = confidence(result.score)
   return (
     <div className="mt-1.5 space-y-1">
-      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${tones[c]}`}>
+      <span className={`inline-block ${tagShape} ${tones[c]}`}>
         {labels[c]} · {Math.round(result.score * 100)}%
       </span>
       {c !== 'none' &&
@@ -182,12 +177,7 @@ export function RunoutMatch({ result }: { result: RunoutResult }) {
 
 export function RunoutButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title="Find your pressing by what’s etched near the label"
-      className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-stone-200 px-3 text-sm font-medium hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700"
-    >
+    <button type="button" onClick={onClick} title="Find your pressing by what’s etched near the label" className={`mb-3 ${chipClass()}`}>
       <Disc3 size={16} aria-hidden />
       Match by runout
     </button>

@@ -7,7 +7,7 @@ import { Cover } from '../../components/Cover'
 import { Menu } from '../../components/Menu'
 import { YourAvatar } from '../../components/Profile'
 import { Sheet } from '../../components/Sheet'
-import { Button, fieldClass, IconButton, Notice, smallFieldClass, Switch } from '../../components/ui'
+import { Button, chipClass, fieldClass, headingClass, IconButton, Notice, smallFieldClass, Switch } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
 import { watchForNewPicture } from '../../hooks/discogsProfile'
 import { useSignedIn } from '../../hooks/session'
@@ -31,9 +31,7 @@ const PRONOUNS_MAX = 20
 const fieldLabel = 'mb-1 flex items-center gap-1.5 px-1 text-xs text-stone-500'
 // a line between each group, so records and setup (and about and links) read as separate
 const divided = 'space-y-5 [&>*+*]:border-t [&>*+*]:border-stone-200 [&>*+*]:pt-5 dark:[&>*+*]:border-stone-800'
-const groupTitle = 'mb-2 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase'
-const pill =
-  'inline-flex items-center gap-1.5 rounded-full bg-stone-900/5 px-3 py-1.5 text-sm font-medium hover:bg-stone-900/10 dark:bg-white/10 dark:hover:bg-white/15'
+const groupTitle = `mb-2 px-1 ${headingClass}`
 
 // nothing here is a login, so password managers keep their buttons out of these fields. Bitwarden also
 // takes any field labelled "username" for one whatever it's told, so the links say handle.
@@ -231,7 +229,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                       Add a link
                     </>
                   }
-                  buttonClassName={pill}
+                  buttonClassName={chipClass()}
                   items={missing.map((s) => ({
                     label: LINK_NAMES[s],
                     icon: <BrandIcon service={s} size={16} />,
@@ -260,7 +258,7 @@ export function EditSheet({ onSaved, onClose }: { onSaved: (published: Promise<v
                   </IconButton>
                 </div>
               ) : (
-                <button type="button" onClick={() => setPicking(true)} className={pill}>
+                <button type="button" onClick={() => setPicking(true)} className={chipClass()}>
                   <Pin size={16} aria-hidden />
                   Pin a record
                 </button>

@@ -3,6 +3,7 @@ import { formatLoan, lentFor, loanName, parseLoan } from '../lib/loans'
 import { Row } from './CopyDetails'
 import { SuggestInput } from './SuggestInput'
 import { toast } from './Toaster'
+import { Button } from './ui'
 
 // The Lent To field on a record page: who has it and for how long, or the name typed in like
 // any other field (saved with today's date, so the page can say how long it's been out)
@@ -42,13 +43,9 @@ export function LoanField({
             <span className="block truncate font-medium">{loan.to}</span>
             {loan.since && <span className="block text-xs text-stone-500">{lentFor(loan.since)}</span>}
           </span>
-          <button
-            type="button"
-            onClick={returned}
-            className="shrink-0 rounded-full bg-stone-200 px-3 py-1 text-sm font-medium hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700"
-          >
+          <Button variant="secondary" size="sm" className="shrink-0" onClick={returned}>
             Got it back
-          </button>
+          </Button>
         </span>
       ) : (
         <SuggestInput

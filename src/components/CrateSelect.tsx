@@ -90,8 +90,8 @@ export function NewCrateDialog({ onClose, onCreated }: { onClose: () => void; on
       aria-labelledby="new-crate"
       className={modal}
     >
-      <div className="panel m-auto max-h-full w-[calc(100%-2rem)] max-w-sm overflow-auto overscroll-contain rounded-2xl bg-white text-stone-900 dark:bg-stone-900 dark:text-stone-100">
-        <form onSubmit={create} className="space-y-3 p-5">
+      <div className="panel m-auto max-h-full w-[calc(100%-2rem)] max-w-sm overflow-auto overscroll-contain rounded-3xl bg-white text-stone-900 shadow-2xl dark:bg-stone-900 dark:text-stone-100">
+        <form onSubmit={create} className="space-y-3 p-6">
           <h2 id="new-crate" className="text-lg font-bold">
             New crate
           </h2>

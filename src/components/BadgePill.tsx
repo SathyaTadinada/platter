@@ -41,7 +41,7 @@ export function BadgePill({ badge, children }: { badge: BadgeLook; children?: Re
   const Icon = BADGE_ICON[badge.icon] ?? Award
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full py-0.5 pl-2 text-xs font-medium whitespace-nowrap ${children ? 'pr-0.5' : 'pr-2'} ${BADGE_TINT[badge.color] ?? BADGE_TINT.gray}`}
+      className={`inline-flex items-center gap-1 rounded-full py-1 pl-2 text-xs leading-4 font-medium whitespace-nowrap ${children ? 'pr-0.5' : 'pr-2'} ${BADGE_TINT[badge.color] ?? BADGE_TINT.gray}`}
     >
       <Icon size={12} aria-hidden />
       {badge.label}

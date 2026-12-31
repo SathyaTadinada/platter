@@ -5,6 +5,7 @@ import { Stars } from '../../components/Stars'
 import type { LibraryItem } from '../../db/db'
 import { Cover } from '../../components/Cover'
 import { recordHref, type WhoHas } from '../../lib/household'
+import { tagShape } from '../../components/ui'
 
 type Selectable = { selected?: boolean; onSelect?: () => void }
 
@@ -110,9 +111,7 @@ export function CoverTile({
           </span>
         )}
         {mark && (
-          <span className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white">
-            {mark}
-          </span>
+          <span className={`absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate bg-black/65 text-white ${tagShape}`}>{mark}</span>
         )}
       </div>
       <p className="mt-2 truncate text-sm font-semibold">{item.title}</p>

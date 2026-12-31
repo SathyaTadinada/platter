@@ -5,7 +5,19 @@ import { ReadPhotoButton } from '../components/ReadPhotoButton'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { useSignedIn } from '../hooks/session'
 import { Menu, MenuArrow } from '../components/Menu'
-import { endsPage, fieldClass, Button, buttonClass, List, Screen, Section, Segmented } from '../components/ui'
+import {
+  Button,
+  buttonClass,
+  chipClass,
+  endsPage,
+  fieldClass,
+  headingClass,
+  linkClass,
+  List,
+  Screen,
+  Section,
+  Segmented,
+} from '../components/ui'
 import { db, getSetting } from '../db/db'
 import { useKept } from '../db/kept'
 import { digitsOnly, formatBarcodeInput } from '../lib/barcode'
@@ -174,12 +186,7 @@ export function Search() {
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {spine.map((c) => (
-                            <button
-                              key={c}
-                              type="button"
-                              onClick={() => setCatno(c)}
-                              className="rounded-full bg-stone-200 px-3 py-1 font-mono text-sm dark:bg-stone-800"
-                            >
+                            <button key={c} type="button" onClick={() => setCatno(c)} className={`${chipClass()} font-mono`}>
                               {c}
                             </button>
                           ))}
@@ -288,7 +295,7 @@ function SearchBy({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void 
       current={label}
       align="left"
       className="mb-3"
-      buttonClassName="inline-flex min-h-9 items-center gap-2 rounded-full bg-stone-200 py-1 pr-3 pl-3.5 text-sm font-medium hover:bg-stone-300 dark:bg-stone-800 dark:hover:bg-stone-700"
+      buttonClassName={chipClass()}
       button={
         <>
           <Icon size={16} aria-hidden />
@@ -312,8 +319,8 @@ function RecentSearches() {
   return (
     <section className="mb-6">
       <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Recent searches</h2>
-        <button type="button" onClick={clearSearches} className="text-sm text-stone-500 hover:text-stone-700 dark:hover:text-stone-300">
+        <h2 className={headingClass}>Recent searches</h2>
+        <button type="button" onClick={clearSearches} className={linkClass}>
           Clear
         </button>
       </div>

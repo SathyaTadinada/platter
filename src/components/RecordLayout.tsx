@@ -14,11 +14,9 @@ import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
 import { DiscogsCredit } from './ReleaseCardView'
 import { RecordRow } from './stats'
-import { listClass, endsPage, Notice, Section, Spinner, cardClass } from './ui'
+import { cardClass, chipClass, endsPage, listClass, Notice, Section, Spinner, tagClass } from './ui'
 
 export type Tag = { label: string; href?: string }
-
-const pill = 'rounded-full bg-stone-900/5 px-2.5 py-1 text-xs font-medium dark:bg-white/10'
 
 // One record, however it was reached: your own copy, a release from Search, or someone's copy from
 // their profile. The cover, photos, and tracklist sit on the left and stay in view on wide screens;
@@ -95,13 +93,11 @@ export function RecordLayout({
             <Cover item={cover} className="mx-auto aspect-square w-full max-w-sm rounded-2xl shadow-xl ring-1 ring-black/10" />
             {/* the way to every photo, and on your own copy to picking its cover */}
             {(photos > 1 || own?.originalCover) && (
-              <button
-                type="button"
-                onClick={() => setViewing(true)}
-                className="relative mx-auto mt-3 block rounded-full bg-stone-900/5 px-3 py-1 text-xs font-medium text-stone-600 after:absolute after:-inset-y-2.5 hover:bg-stone-900/10 dark:bg-white/10 dark:text-stone-300 dark:hover:bg-white/15"
-              >
-                {plural(photos, 'photo')}
-              </button>
+              <div className="mt-3 text-center">
+                <button type="button" onClick={() => setViewing(true)} className={chipClass()}>
+                  {plural(photos, 'photo')}
+                </button>
+              </div>
             )}
           </div>
           <div className="hidden lg:block">{tracklist}</div>
@@ -179,7 +175,7 @@ function Tracklist({ release, artist, credits, others }: { release: Release; art
     <ol className={`${cardClass} overflow-clip`}>
       {tracks.map((t, i) =>
         t.type_ === 'heading' ? (
-          <li key={i} className="bg-stone-50 px-4 py-2 text-xs font-semibold tracking-wide text-stone-500 uppercase dark:bg-stone-950/50">
+          <li key={i} className="bg-stone-50 px-4 py-2 text-sm font-semibold text-stone-500 dark:bg-stone-950/50">
             {t.title}
           </li>
         ) : (
@@ -230,7 +226,6 @@ export function YourCopies({
 }
 
 const FEW = 8 // tags shown before the rest fold away
-const link = `${pill} hover:bg-stone-900/10 dark:hover:bg-white/15`
 
 function Tags({ tags }: { tags: Tag[] }) {
   const [all, setAll] = useState(false)
@@ -240,20 +235,20 @@ function Tags({ tags }: { tags: Tag[] }) {
   // folding away one or two would save nothing
   const long = once.length > FEW + 2
   return (
-    <div className="mt-3 flex flex-wrap gap-1.5">
+    <div className="mt-3 flex flex-wrap items-center gap-2">
       {(long && !all ? once.slice(0, FEW) : once).map((t) =>
         t.href ? (
-          <Link key={t.label} href={t.href} className={link}>
+          <Link key={t.label} href={t.href} className={chipClass()}>
             {t.label}
           </Link>
         ) : (
-          <span key={t.label} className={pill}>
+          <span key={t.label} className={tagClass}>
             {t.label}
           </span>
         ),
       )}
       {long && (
-        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={`${link} text-stone-500`}>
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={chipClass()}>
           {all ? 'Show fewer' : `+${once.length - FEW} more`}
         </button>
       )}

@@ -10,7 +10,7 @@ import { PlayButton } from '../components/PlayButton'
 import { RecordLayout, YourCopies } from '../components/RecordLayout'
 import { ShareButton } from '../components/ShareButton'
 import { toast } from '../components/Toaster'
-import { IconButton, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
+import { Button, IconButton, Notice, Screen, Section, Spinner, useBack } from '../components/ui'
 import { db } from '../db/db'
 import { useKept } from '../db/kept'
 import { useHousehold } from '../hooks/household'
@@ -21,7 +21,7 @@ import { sentences } from '../lib/format'
 import { wantFromRelease } from '../lib/items'
 import { editWant, sendUnsent } from '../lib/unsent'
 import { factsOf } from './release/facts'
-import { ActionPill, OwnedPill } from './release/Pills'
+import { OwnedPill } from './release/OwnedPill'
 import { TheirCopy, useTheirCopy } from './release/TheirCopy'
 
 // A Discogs release you looked up: everything the record page shows, plus adding it
@@ -144,16 +144,18 @@ export function Release({ id }: { id: string }) {
                 )}
                 {/* there when wanted, beside the record, rather than a form in the way of their copy */}
                 {theirs && mine && shared && (
-                  <ActionPill icon={Copy} onClick={() => setCopying(true)}>
+                  <Button variant="secondary" size="sm" onClick={() => setCopying(true)}>
+                    <Copy size={16} aria-hidden />
                     Copy details to mine
-                  </ActionPill>
+                  </Button>
                 )}
                 {/* one you both have isn't there to be added again */}
                 {someones && r && !(theirs && copyCount) && (
                   // stands out from the tags and listen links around it, unless you already have the record or can play it at home
-                  <ActionPill icon={Plus} onClick={() => setAdding(true)} strong={!copyCount && !theirs}>
+                  <Button variant={copyCount || theirs ? 'secondary' : 'primary'} size="sm" onClick={() => setAdding(true)}>
+                    <Plus size={16} aria-hidden />
                     {copyCount ? 'Add another copy' : 'Add to my collection'}
-                  </ActionPill>
+                  </Button>
                 )}
               </div>
             )}

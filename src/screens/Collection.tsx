@@ -8,7 +8,20 @@ import { PageShown } from '../components/PageArea'
 import { SelectActions } from '../components/SelectActions'
 import { SortPill } from '../components/SortPill'
 import { NoRecords } from '../components/NoRecords'
-import { ExternalLink, Button, buttonClass, Empty, IconButton, List, Notice, Screen, SearchField, Spinner } from '../components/ui'
+import {
+  Button,
+  buttonClass,
+  chipClass,
+  Empty,
+  ExternalLink,
+  headingClass,
+  IconButton,
+  List,
+  Notice,
+  Screen,
+  SearchField,
+  Spinner,
+} from '../components/ui'
 import { db, type LibraryItem } from '../db/db'
 import { useCollectionMeta } from '../hooks/useCollectionMeta'
 import { isCurrent, useFoundInside, useLibrary } from '../hooks/library'
@@ -199,13 +212,7 @@ export function Collection() {
       <div className="flex items-center gap-2">
         {/* Paid needs a purchase price field to read from */}
         <SortPill sorts={SORTS.filter((s) => s.key !== 'paid' || hasPaid)} sort={query.sort} reversed={query.reversed} onChange={sortBy} />
-        <button
-          type="button"
-          onClick={() => setFiltersOpen(true)}
-          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap ${
-            nFilters ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg' : 'bg-stone-200 dark:bg-stone-800'
-          }`}
-        >
+        <button type="button" onClick={() => setFiltersOpen(true)} className={`${chipClass(nFilters > 0)} shrink-0 whitespace-nowrap`}>
           <SlidersHorizontal size={16} aria-hidden />
           Filters{nFilters ? ` · ${nFilters}` : ''}
         </button>
@@ -352,7 +359,7 @@ export function Collection() {
         {groups.map((g) => (
           <section key={g.key} className="mb-6">
             {g.label && (
-              <h2 className="mb-2 flex items-baseline justify-between gap-3 text-sm font-semibold text-stone-500">
+              <h2 className={`mb-2 flex items-baseline justify-between gap-3 ${headingClass}`}>
                 <span>{g.label}</span>
                 {totalOf(g.items) && <span className="font-normal tabular-nums">{totalOf(g.items)}</span>}
               </h2>

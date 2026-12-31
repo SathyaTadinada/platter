@@ -52,7 +52,7 @@ export function MarketPrice({ releaseId, mediaCondition }: { releaseId: number; 
         href={`https://www.discogs.com/sell/${selling ? 'release' : 'history'}/${releaseId}`}
         target="_blank"
         rel="noopener"
-        className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-accent hover:bg-stone-50 dark:hover:bg-stone-800/50"
+        className="flex min-h-11 items-center justify-between px-4 py-2 text-sm font-medium text-accent hover:bg-stone-50 dark:hover:bg-stone-800/50"
       >
         {selling ? 'See listings on Discogs' : 'Sales history on Discogs'}
         <ExternalIcon size={16} aria-hidden />

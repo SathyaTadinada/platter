@@ -48,7 +48,7 @@ export function PairingCodeDisplay({ code, expiresAt, onRenew }: { code: string;
   }
 
   const action =
-    'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
+    'flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800'
 
   return (
     <div className="space-y-5">

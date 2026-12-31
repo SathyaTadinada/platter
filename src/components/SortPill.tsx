@@ -4,6 +4,9 @@ import { Menu } from './Menu'
 
 type Sort = { key: SortKey; label: string; order: [string, string] }
 
+// each side of the pill
+const half = 'after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-stone-900/5 dark:hover:bg-white/5'
+
 // What to sort by, and a separate button that turns it around in one tap
 export function SortPill({
   sorts,
@@ -18,13 +21,13 @@ export function SortPill({
 }) {
   const sorting = sorts.find((s) => s.key === sort) ?? sorts[0]
   return (
-    <div className="flex min-w-0 items-center rounded-full bg-stone-200 dark:bg-stone-800">
+    <div className="flex min-w-0 items-center rounded-full bg-stone-900/10 dark:bg-white/10">
       <Menu
         label="Sort by"
         current={sorting.label}
         align="left"
         className="min-w-0"
-        buttonClassName="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-l-full py-1 pr-2.5 pl-3 text-sm font-medium hover:bg-stone-300 dark:hover:bg-stone-700"
+        buttonClassName={`relative inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-l-full py-1 pr-2.5 pl-3 text-sm font-medium ${half}`}
         button={
           <>
             <ArrowDownUp size={16} className="shrink-0" aria-hidden />
@@ -45,7 +48,7 @@ export function SortPill({
         onClick={() => onChange(sort, !reversed)}
         aria-label={`${sorting.order[reversed ? 1 : 0]}. Reverse order`}
         title={sorting.order[reversed ? 1 : 0]}
-        className="inline-flex min-h-9 items-center rounded-r-full border-l border-stone-300 pr-3 pl-2.5 hover:bg-stone-300 dark:border-stone-700 dark:hover:bg-stone-700"
+        className={`relative inline-flex min-h-9 items-center rounded-r-full border-l border-stone-300 px-3.5 dark:border-stone-700 ${half}`}
       >
         <SortArrow sort={sort} reversed={reversed} />
       </button>

@@ -3,9 +3,9 @@ import { useState } from 'react'
 import type { Identifier } from '../api/discogs/types'
 import { allServicesUrl, findAppleAlbum, searchLinks } from '../lib/listen'
 import { toast } from './Toaster'
+import { chipShape, chipFill } from './ui'
 
-const pill =
-  'relative inline-flex items-center whitespace-nowrap rounded-full after:absolute after:-inset-y-2 bg-stone-900/5 px-2 py-1.5 text-xs font-medium sm:px-3 hover:bg-stone-900/10 disabled:opacity-40 dark:bg-white/10 dark:hover:bg-white/15'
+const pill = `${chipShape} ${chipFill} px-2 text-xs whitespace-nowrap sm:px-3 sm:text-sm`
 
 // Where to hear it. Apple Music and "All services" look up the exact album when
 // tapped (nothing is sent anywhere before that); the rest are plain searches.
@@ -44,7 +44,7 @@ export function ListenLinks({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+    <div className="flex flex-wrap items-center gap-1 sm:gap-2">
       {/* phones need the room for all four links */}
       <Headphones size={16} className="mr-1 hidden text-stone-500 sm:block" aria-hidden />
       <span className="sr-only">Listen on</span>

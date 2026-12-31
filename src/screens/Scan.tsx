@@ -201,7 +201,7 @@ export function Scan() {
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="-my-2.5 inline-flex min-h-10 items-center gap-1.5 text-sm font-medium underline-offset-2 hover:underline lg:hidden"
+                  className="-my-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline-offset-2 hover:underline lg:hidden"
                 >
                   <ImageUp size={16} aria-hidden />
                   Or choose a photo

@@ -2,7 +2,7 @@ import type { ReleaseCard } from '../lib/format'
 import type { Ownership } from '../lib/ownership'
 import { Cover as RecordCover } from './Cover'
 import { useHouseholdNote } from './HouseholdCopies'
-import { cardClass } from './ui'
+import { cardClass, tagShape } from './ui'
 
 export function Cover({ src, size = 'size-20' }: { src?: string; size?: string }) {
   return <RecordCover item={{ thumb: src }} small className={`${size} shrink-0 rounded-lg`} />
@@ -21,7 +21,7 @@ function Badges({ card, own }: { card: ReleaseCard; own?: Ownership }) {
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {badges.map(([text, cls]) => (
-        <span key={text} className={`rounded-full px-2 py-0.5 text-xs font-medium ${cls}`}>
+        <span key={text} className={`${tagShape} ${cls}`}>
           {text}
         </span>
       ))}

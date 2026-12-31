@@ -254,7 +254,7 @@ export function Admin() {
           {/* wide screens: one row per member. No overflow clipping, so the menus can open past the edge. */}
           <div className={`${cardClass} hidden ${shown.length ? 'xl:block' : ''}`}>
             <table className="w-full text-left text-sm">
-              <thead className="text-xs tracking-wide whitespace-nowrap text-stone-500 uppercase">
+              <thead className="text-sm whitespace-nowrap text-stone-500">
                 <tr className="border-b border-stone-200 dark:border-stone-800">
                   <th className="py-3 pr-3 pl-4 font-medium">Member</th>
                   <th className="px-3 py-3 font-medium">Joined</th>

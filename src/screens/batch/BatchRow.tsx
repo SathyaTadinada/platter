@@ -4,6 +4,7 @@ import { formatBarcodeInput } from '../../lib/barcode'
 import { addingElsewhere, STUCK_AFTER } from '../../lib/queue'
 import { shortGrade, toCard } from '../../lib/format'
 import { formatPrice, hasMetadata, type Metadata } from '../../lib/metadata'
+import { tagShape } from '../../components/ui'
 
 function Badge({ tone, children }: { tone: 'warn' | 'good' | 'plain'; children: React.ReactNode }) {
   const cls = {
@@ -11,7 +12,7 @@ function Badge({ tone, children }: { tone: 'warn' | 'good' | 'plain'; children: 
     good: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200',
     plain: 'bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
   }[tone]
-  return <span className={`max-w-full truncate rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${cls}`}>{children}</span>
+  return <span className={`max-w-full truncate ${tagShape} ${cls}`}>{children}</span>
 }
 
 type RowProps = {

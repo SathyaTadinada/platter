@@ -19,6 +19,24 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'wouter'
 import { HeaderSlot, PageShown } from './PageArea'
 
+// What a thing looks like says what it does. Buttons that do something are rounded rectangles (Button).
+// Pills are chips: 36 px and filled when they can be tapped, 24 px and paler when they only say something.
+// Anything smaller than 44 px takes taps a little past its edges, with an ::after.
+
+// The title of a section, wherever it is
+export const headingClass = 'text-sm font-semibold text-stone-500'
+
+const tall = 'after:absolute after:inset-x-0 after:-inset-y-1'
+export const chipFill = 'bg-stone-900/10 hover:bg-stone-900/15 dark:bg-white/10 dark:hover:bg-white/15'
+const chipOn = 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
+// without the size of its text and the room beside it, for chips that have to fit on one line
+export const chipShape = `relative inline-flex min-h-9 items-center gap-1.5 rounded-full font-medium transition-colors disabled:opacity-40 ${tall}`
+export const chipClass = (on = false) => `${chipShape} px-3 text-sm ${on ? chipOn : chipFill}`
+
+// A label that can't be tapped. It brings its own colors, or takes these.
+export const tagShape = 'rounded-full px-2 py-1 text-xs leading-4 font-medium'
+export const tagClass = `${tagShape} bg-stone-900/5 text-stone-600 dark:bg-white/5 dark:text-stone-400`
+
 type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'danger'
 
 // Hovering or pressing only ever fades colors, here and everywhere else. Fading opacity or size makes Safari
@@ -38,7 +56,10 @@ const variants: Record<Variant, string> = {
 // sm sits beside other things: in a header, a row, or a card. A min-h or px in extra loses to the ones
 // here, so a new size goes in this list.
 type Size = 'sm' | 'md'
-const sizes: Record<Size, string> = { sm: 'min-h-10 px-3.5 text-sm', md: 'min-h-12 px-4 text-base' }
+const sizes: Record<Size, string> = {
+  sm: 'relative min-h-10 px-3.5 text-sm after:absolute after:inset-x-0 after:-inset-y-0.5',
+  md: 'min-h-12 px-4 text-base',
+}
 
 export const buttonClass = (variant: Variant = 'primary', extra = '', size: Size = 'md') =>
   `inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:opacity-40 ${sizes[size]} ${variants[variant]} ${extra}`
@@ -63,7 +84,7 @@ export function Button({
 const fieldLook =
   'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 text-base dark:border-stone-700 dark:bg-stone-900 read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400'
 export const fieldClass = `min-h-12 ${fieldLook}`
-export const smallFieldClass = `min-h-10 ${fieldLook}`
+export const smallFieldClass = `min-h-11 ${fieldLook}`
 
 export function ExternalLink({ children, className = '', ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) {
   // The last word and the icon stay on one line, so the icon never wraps on its own
@@ -244,7 +265,7 @@ export function Screen({
               type="button"
               aria-label={backName ? `Back to ${backName}` : 'Back'}
               // only the text darkens: a gray pill looked out of place over a record's colors
-              className={`-ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 transition-colors hover:text-stone-900 active:text-stone-900 sm:text-stone-500 dark:hover:text-stone-100 dark:active:text-stone-100 ${
+              className={`relative -ml-2 flex min-w-0 shrink-0 items-center rounded-full p-2 transition-colors after:absolute after:-inset-0.5 hover:text-stone-900 active:text-stone-900 sm:text-stone-500 dark:hover:text-stone-100 dark:active:text-stone-100 ${
                 backName ? 'sm:mr-1 sm:pr-3' : ''
               }`}
               onClick={() => (typeof back === 'function' ? back() : goBack())}
@@ -289,7 +310,10 @@ export function Screen({
   )
 }
 
-const sectionLink = 'ml-auto shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+// Words to tap beside a title
+export const linkClass =
+  'relative shrink-0 text-sm text-stone-500 after:absolute after:-inset-x-2 after:-inset-y-3 hover:text-stone-900 dark:hover:text-stone-100'
+const sectionLink = `ml-auto ${linkClass}`
 
 // info: a note about the section, behind an (i) next to the title. Or the section shows more
 // itself: details is whether that's open, and the (i) toggles it.
@@ -316,14 +340,14 @@ export function Section({
     <section className="mb-6">
       {title && (
         <div className="mb-2 flex items-center gap-1 px-1">
-          <h2 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">{title}</h2>
+          <h2 className={headingClass}>{title}</h2>
           {(info || details) && (
             <button
               type="button"
               aria-label={`About ${title.toLowerCase()}`}
               aria-expanded={open}
               onClick={() => (details ? details.toggle() : setNoteOpen(!open))}
-              className={`relative -my-1.5 rounded-full p-1.5 after:absolute after:-inset-2 hover:bg-stone-200 dark:hover:bg-stone-800 ${open ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500'}`}
+              className={`relative -my-1.5 rounded-full p-1.5 after:absolute after:-inset-[9px] hover:bg-stone-200 dark:hover:bg-stone-800 ${open ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500'}`}
             >
               <Info size={14} />
             </button>
@@ -348,7 +372,7 @@ export function Section({
 
 // Inputs that look like plain values until hovered or focused
 export const inline =
-  'min-h-10 w-full min-w-0 rounded-lg bg-transparent px-2 text-right font-medium placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-accent/60 dark:hover:bg-stone-800 dark:focus:bg-stone-800'
+  'min-h-11 w-full min-w-0 rounded-lg bg-transparent px-2 text-right font-medium placeholder:font-normal placeholder:text-stone-500 hover:bg-stone-100 focus:bg-stone-100 focus:outline-none focus:ring-2 focus:ring-accent/60 dark:hover:bg-stone-800 dark:focus:bg-stone-800'
 
 // a plain card. Card adds the room inside and a shadow.
 export const cardClass = 'rounded-2xl bg-white ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-800'
@@ -362,7 +386,7 @@ export function HeaderButton({ danger, className = 'flex', ...props }: ButtonHTM
   return (
     <button
       type="button"
-      className={`shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
+      className={`relative shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-stone-200 active:bg-stone-200 dark:hover:bg-stone-800 dark:active:bg-stone-800 ${
         danger ? 'text-red-600 dark:text-red-400' : 'text-stone-700 dark:text-stone-300'
       } ${className}`}
       {...props}
@@ -497,10 +521,8 @@ export function ToggleChip({ on, onClick, children }: { on: boolean; onClick: ()
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full pr-3.5 pl-3 text-sm font-medium ${
-        on
-          ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
-          : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50 dark:bg-stone-900 dark:ring-stone-800 dark:hover:bg-stone-800'
+      className={`${chipShape} pr-3.5 pl-3 text-sm ${
+        on ? chipOn : 'bg-white ring-1 ring-stone-200 hover:bg-stone-50 dark:bg-stone-900 dark:ring-stone-800 dark:hover:bg-stone-800'
       }`}
     >
       {on ? <Check size={14} aria-hidden /> : <Plus size={14} aria-hidden className="text-stone-400" />}
@@ -525,17 +547,7 @@ export function FilterChip({
   onClick: () => void
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      disabled={disabled}
-      className={`relative inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm transition-colors disabled:opacity-40 ${
-        on
-          ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg'
-          : 'bg-stone-200 text-stone-800 hover:bg-stone-300 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700'
-      }`}
-    >
+    <button type="button" aria-pressed={on} onClick={onClick} disabled={disabled} className={chipClass(on)}>
       {label} {/* set apart so a number value and its count don't run together */}
       <span
         className={`rounded-full px-1.5 text-xs tabular-nums ${on ? 'bg-white/20' : 'bg-white/70 text-stone-600 dark:bg-white/10 dark:text-stone-300'}`}
@@ -580,7 +592,7 @@ export function Segmented<T extends string>({
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`font-medium ${sm ? 'relative rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2' : 'relative inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg text-[min(0.875rem,4.2vw)] leading-5'} ${
+          className={`font-medium ${sm ? 'relative min-w-10 rounded-md px-2.5 py-1 text-xs after:absolute after:-inset-x-0.5 after:-inset-y-2.5' : 'relative inline-flex min-h-9 after:absolute after:-inset-x-0.5 after:-inset-y-1 items-center justify-center gap-1.5 rounded-lg text-[min(0.875rem,4.2vw)] leading-5'} ${
             value === o.value ? 'bg-white shadow-sm dark:bg-stone-950' : 'text-stone-600 dark:text-stone-400'
           }`}
         >
@@ -625,9 +637,9 @@ export function Switch({
   )
 }
 
-// The ::after pads the hit area out to 44px for fingers without changing the look
+// The ::after pads the hit area out to at least 44px for fingers without changing the look
 const iconClass =
-  'relative rounded-full p-2 text-stone-700 after:absolute after:-inset-1 hover:bg-stone-900/8 active:bg-stone-900/8 disabled:opacity-40 max-[359px]:p-1.5 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10'
+  'relative rounded-full p-2 text-stone-700 after:absolute after:-inset-1.5 hover:bg-stone-900/8 active:bg-stone-900/8 disabled:opacity-40 max-[359px]:p-1.5 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10'
 
 // An icon in a toolbar that goes somewhere: in the app, or (external) out to another site
 export function IconLink({ label, href, external, children }: { label: string; href: string; external?: boolean; children: ReactNode }) {

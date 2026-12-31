@@ -80,8 +80,6 @@ export type FollowState = 'none' | 'pending' | 'accepted'
 // for following or blocking someone
 export const personError = (e: unknown) => (statusOf(e) === 404 ? 'They aren’t sharing a profile anymore.' : whyNot(e))
 
-export const smallButton = 'min-h-9 px-3 text-sm'
-
 // Follow, and once you do, Following (or Requested) to take it back. One tap either way, since the
 // other is always right there to undo it.
 export function FollowButton({
@@ -111,7 +109,7 @@ export function FollowButton({
     }
   }
   return (
-    <Button variant={state === 'none' ? 'primary' : 'secondary'} className={`${smallButton} min-w-24`} disabled={busy} onClick={click}>
+    <Button variant={state === 'none' ? 'primary' : 'secondary'} size="sm" className="min-w-24" disabled={busy} onClick={click}>
       {state === 'accepted' ? 'Following' : state === 'pending' ? 'Requested' : 'Follow'}
     </Button>
   )

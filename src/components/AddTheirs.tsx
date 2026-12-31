@@ -136,7 +136,7 @@ function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdd
                 [true, 'Add another copy of each'],
               ] as const
             ).map(([value, label]) => (
-              <label key={label} className="flex min-h-10 cursor-pointer items-center gap-3 text-sm">
+              <label key={label} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
                 <input type="radio" name="owned" checked={copies === value} onChange={() => setCopies(value)} className="size-4" />
                 <span className="flex-1">{label}</span>
               </label>

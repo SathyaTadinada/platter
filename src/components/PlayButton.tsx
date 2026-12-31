@@ -52,7 +52,7 @@ export function SidesMenu({
       label="Log some sides"
       align={inSheet ? 'right' : 'left'}
       short={inSheet}
-      buttonClassName={`inline-flex items-center border-l border-white/20 dark:border-black/15 ${pill} ${className}`}
+      buttonClassName={`relative inline-flex items-center border-l border-white/20 after:absolute after:inset-x-0 after:-inset-y-0.5 dark:border-black/15 ${fill} ${className}`}
       button={<MenuArrow />}
       items={
         tracklist
@@ -67,7 +67,7 @@ export function SidesMenu({
   )
 }
 
-const pill = 'bg-stone-900 text-white transition-colors disabled:opacity-40 dark:bg-accent dark:text-accent-fg'
+const fill = 'bg-stone-900 text-white transition-colors disabled:opacity-40 dark:bg-accent dark:text-accent-fg'
 
 // The whole record in one tap, or some of its sides from the menu
 export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tracklist?: Track[]; failed?: boolean }) {
@@ -82,7 +82,7 @@ export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tra
           type="button"
           disabled={busy}
           onClick={() => log(item)}
-          className={`relative inline-flex min-h-10 items-center gap-2 text-sm font-semibold active:scale-95 ${pill} ${split ? 'rounded-l-full pr-3 pl-4' : 'rounded-full px-4'}`}
+          className={`relative inline-flex min-h-10 items-center gap-2 text-sm font-semibold active:scale-95 after:absolute after:inset-x-0 after:-inset-y-0.5 ${fill} ${split ? 'rounded-l-xl px-3.5' : 'rounded-xl px-3.5'}`}
         >
           <Disc3 size={18} className={busy ? 'animate-spin' : ''} aria-hidden />
           Log a play
@@ -94,7 +94,7 @@ export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tra
           failed={failed}
           disabled={busy}
           onPick={(s) => log(item, s)}
-          className="min-h-10 rounded-r-full pr-3 pl-2"
+          className="min-h-10 rounded-r-xl px-3.5"
         />
       </div>
       {count ? (
@@ -102,7 +102,7 @@ export function PlayButton({ item, tracklist, failed }: { item: LibraryItem; tra
           type="button"
           aria-haspopup="dialog"
           onClick={() => setListing(true)}
-          className="-my-2 inline-flex min-h-10 items-center gap-0.5 text-left text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+          className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-left text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
         >
           {text}
           <ChevronRight size={16} className="shrink-0" aria-hidden />

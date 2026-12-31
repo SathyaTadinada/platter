@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
 import { useHousehold } from '../../hooks/household'
 import { Cover, DiscogsCredit } from '../../components/ReleaseCardView'
-import { cardClass } from '../../components/ui'
+import { cardClass, headingClass, linkClass, tagShape } from '../../components/ui'
 import { db } from '../../db/db'
 import { useCurrency, usePrice } from '../../hooks/prices'
 import { useSignedIn } from '../../hooks/session'
@@ -35,8 +35,8 @@ export function ShopList({ list, onClear }: { list: Scanned[]; onClear: () => vo
   return (
     <section className="mt-4" aria-label="Scanned records">
       <div className="mb-2 flex items-center justify-between px-1">
-        <h2 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Scanned</h2>
-        <button type="button" onClick={onClear} className="text-sm font-medium text-stone-600 hover:underline dark:text-stone-400">
+        <h2 className={headingClass}>Scanned</h2>
+        <button type="button" onClick={onClear} className={linkClass}>
           Clear
         </button>
       </div>
@@ -53,7 +53,6 @@ export function ShopList({ list, onClear }: { list: Scanned[]; onClear: () => vo
 }
 
 const row = `${cardClass} flex w-full items-center gap-3 p-3 text-left shadow-sm`
-const badge = 'rounded-full px-2 py-0.5 text-xs font-medium'
 
 function ShopRow({ barcode }: { barcode: string }) {
   const { client } = useSignedIn()
@@ -132,19 +131,19 @@ function ShopRow({ barcode }: { barcode: string }) {
           {check && (
             <span className="mt-1.5 flex flex-wrap gap-1">
               {check.owned ? (
-                <span className={`${badge} bg-accent-100 text-accent-700 dark:bg-accent/20 dark:text-accent`}>You own this</span>
+                <span className={`${tagShape} bg-accent-100 text-accent-700 dark:bg-accent/20 dark:text-accent`}>You own this</span>
               ) : check.otherPressing ? (
-                <span className={`${badge} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`}>
+                <span className={`${tagShape} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`}>
                   You own another pressing
                 </span>
               ) : (
-                <span className={`${badge} ring-1 ring-stone-300 text-stone-600 ring-inset dark:text-stone-400 dark:ring-stone-700`}>
+                <span className={`${tagShape} ring-1 ring-stone-300 text-stone-600 ring-inset dark:text-stone-400 dark:ring-stone-700`}>
                   Not in your collection
                 </span>
               )}
-              {atHome && <span className={`${badge} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`}>{atHome}</span>}
+              {atHome && <span className={`${tagShape} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`}>{atHome}</span>}
               {check.wanted && (
-                <span className={`${badge} bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200`}>
+                <span className={`${tagShape} bg-emerald-100 text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-200`}>
                   On your wantlist
                 </span>
               )}

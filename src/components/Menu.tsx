@@ -27,7 +27,7 @@ export function Menu({
   current,
   items,
   button,
-  buttonClassName = 'rounded-full p-2 text-stone-700 hover:bg-stone-900/8 active:bg-stone-900/8 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10',
+  buttonClassName = 'relative rounded-full p-2 after:absolute after:-inset-1 text-stone-700 hover:bg-stone-900/8 active:bg-stone-900/8 dark:text-stone-300 dark:hover:bg-white/10 dark:active:bg-white/10',
   align = 'right',
   className = '',
   short = false,
@@ -162,7 +162,7 @@ export function Menu({
                 trigger.current?.focus()
                 item.onSelect()
               }}
-              className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-stone-100 focus-visible:bg-stone-100 disabled:opacity-40 dark:hover:bg-stone-800 dark:focus-visible:bg-stone-800 ${item.danger ? 'text-red-600 dark:text-red-400' : ''}`}
+              className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-stone-100 focus-visible:bg-stone-100 disabled:opacity-40 dark:hover:bg-stone-800 dark:focus-visible:bg-stone-800 ${item.danger ? 'text-red-600 dark:text-red-400' : ''}`}
             >
               {item.icon && <span className={item.danger ? '' : 'text-stone-500'}>{item.icon}</span>}
               <span className="flex-1">{item.label}</span>

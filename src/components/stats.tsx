@@ -226,7 +226,7 @@ function YearButton({ label, onClick, children }: { label: string; onClick?: () 
       aria-label={label}
       disabled={!onClick}
       onClick={onClick}
-      className="flex min-h-9 min-w-11 items-center justify-center rounded-lg hover:bg-white disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-stone-950"
+      className="relative flex min-h-9 min-w-11 items-center justify-center rounded-lg after:absolute after:-inset-y-1 after:inset-x-0 hover:bg-white disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-stone-950"
     >
       {children}
     </button>

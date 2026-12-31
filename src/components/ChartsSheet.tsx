@@ -2,7 +2,7 @@ import { Menu } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { place, toggle, type LayoutStore, type Side } from '../lib/statsLayout'
 import { Sheet } from './Sheet'
-import { Button } from './ui'
+import { Button, headingClass } from './ui'
 
 const SIDES: Side[] = ['left', 'right']
 const other = (s: Side): Side => (s === 'left' ? 'right' : 'left')
@@ -110,7 +110,7 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
       <div ref={columns} className="grid gap-x-4 gap-y-2 p-4 sm:grid-cols-2">
         {SIDES.map((side) => (
           <section key={side} aria-labelledby={`charts-${side}`}>
-            <h3 id={`charts-${side}`} className="mb-2 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+            <h3 id={`charts-${side}`} className={`mb-2 px-1 ${headingClass}`}>
               {side === 'left' ? 'Left column' : 'Right column'}
             </h3>
             <ul
@@ -133,7 +133,7 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
                   <li
                     key={k}
                     style={{ transform: `translate(${x}px, ${y}px)` }}
-                    className={`relative flex items-center gap-2 border-b border-stone-200 bg-white px-4 py-1.5 first:rounded-t-2xl last:rounded-b-2xl last:border-b-0 dark:border-stone-800 dark:bg-stone-900 ${
+                    className={`relative flex items-center gap-2 border-b border-stone-200 bg-white px-4 py-1 first:rounded-t-2xl last:rounded-b-2xl last:border-b-0 dark:border-stone-800 dark:bg-stone-900 ${
                       dragging
                         ? 'z-10 rounded-2xl shadow-lg ring-1 ring-stone-200 dark:ring-stone-700'
                         : drag
@@ -141,7 +141,7 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
                           : ''
                     }`}
                   >
-                    <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-3">
+                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
                       <input type="checkbox" checked={on} onChange={() => store.set(toggle(layout, k))} />
                       <span className={on ? '' : 'text-stone-500'}>{label[k]}</span>
                     </label>
@@ -169,7 +169,7 @@ export function ChartsSheet<K extends string>({ store, onClose }: { store: Layou
                         else return
                         e.preventDefault()
                       }}
-                      className={`-mr-2 shrink-0 touch-none rounded-full p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 ${
+                      className={`-mr-2 relative shrink-0 touch-none rounded-full p-2 after:absolute after:-inset-1 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800 ${
                         dragging ? 'cursor-grabbing' : 'cursor-grab'
                       }`}
                     >

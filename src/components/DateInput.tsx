@@ -21,7 +21,7 @@ export function DateInput({
   const set = isoDate.test(value)
   return (
     <div className="flex items-center justify-end gap-1">
-      <label className="relative flex min-h-10 cursor-pointer items-center rounded-lg px-2 hover:bg-stone-100 focus-within:ring-2 focus-within:ring-accent/60 dark:hover:bg-stone-800">
+      <label className="relative flex min-h-11 cursor-pointer items-center rounded-lg px-2 hover:bg-stone-100 focus-within:ring-2 focus-within:ring-accent/60 dark:hover:bg-stone-800">
         <span className={set ? 'font-medium' : 'text-stone-500'}>{set ? formatDay(value) : placeholder}</span>
         <input
           type="date"
@@ -43,7 +43,7 @@ export function DateInput({
           type="button"
           aria-label={`Clear ${label}`}
           onClick={() => onChange('')}
-          className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-300"
+          className="relative rounded-full p-1.5 text-stone-500 after:absolute after:-inset-2 hover:bg-stone-100 hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-300"
         >
           <X size={16} />
         </button>

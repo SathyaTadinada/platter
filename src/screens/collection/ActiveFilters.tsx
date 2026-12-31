@@ -1,8 +1,8 @@
 import { House, X } from 'lucide-react'
 import { facets as buildFacets, type Filters } from '../../lib/library'
+import { chipClass } from '../../components/ui'
 
-const chip =
-  'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-stone-900 py-1 pr-2 pl-3 text-sm text-white dark:bg-accent dark:text-accent-fg'
+const chip = `${chipClass(true)} shrink-0 whitespace-nowrap`
 
 // Chips for active filters, each removable. whose: the one person whose records show, on phones, where
 // the house button has no room for a name.
@@ -49,7 +49,9 @@ export function ActiveFilters({
   if (!chips.length && !whose) return null
   return (
     // one line that scrolls sideways, since it sits in the header and shouldn't make it taller
-    <div className={`-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] ${chips.length ? '' : 'sm:hidden'}`}>
+    <div
+      className={`-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] ${chips.length ? '' : 'sm:hidden'}`}
+    >
       {whose && (
         <button type="button" onClick={whose.clear} className={`${chip} sm:hidden`} aria-label={`Show everyone’s, not only ${whose.label}`}>
           <House size={14} aria-hidden />
@@ -67,7 +69,7 @@ export function ActiveFilters({
         <button
           type="button"
           onClick={() => onChange({ fields: {} })}
-          className="shrink-0 px-2 text-sm whitespace-nowrap text-stone-500 underline"
+          className="min-h-11 -my-1 shrink-0 px-2 text-sm whitespace-nowrap text-stone-500 underline"
         >
           Clear all
         </button>

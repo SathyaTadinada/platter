@@ -8,7 +8,7 @@ import { Menu, MenuArrow } from '../../components/Menu'
 import { SidesMenu } from '../../components/PlayButton'
 import { Sheet } from '../../components/Sheet'
 import { toast } from '../../components/Toaster'
-import { Button } from '../../components/ui'
+import { Button, chipClass, tagClass } from '../../components/ui'
 import type { LibraryItem } from '../../db/db'
 import { useCollectionMeta } from '../../hooks/useCollectionMeta'
 import { turning } from '../../lib/anniversaries'
@@ -28,10 +28,7 @@ import { dayAgo } from '../../lib/time'
 const SHUFFLE = 'platter.shuffle'
 const SHUFFLES: Record<Shuffle, string> = { any: 'Any record', rested: 'Not played lately' }
 
-const reason =
-  'inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300'
-
-const small = 'flex items-center gap-1 rounded-full px-3 py-1.5 text-xs text-stone-500 hover:text-stone-900 dark:hover:text-stone-100'
+const reason = `inline-flex items-center gap-1.5 ${tagClass}`
 
 // A random pick from the dice button: a pick from the records showing (so it
 // follows search and filters). steady: they've all been waiting, so there's no choice of how to pick
@@ -173,7 +170,7 @@ export function PlayPicker({
                 failed={found?.id === releaseId && found?.failed}
                 disabled={busy}
                 onPick={putOn}
-                className="h-full rounded-r-xl px-3"
+                className="h-full rounded-r-xl px-3.5"
                 inSheet
               />
             )}
@@ -214,14 +211,14 @@ export function PlayPicker({
           </div>
           {scope && <p className="mt-3 text-xs text-stone-500">From {scope}</p>}
           {!steady && (
-            <div className="mt-2 flex flex-wrap justify-center gap-x-1">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Menu
                 short
                 align="left"
                 label="Pick from"
                 current={SHUFFLES[chosen]}
                 className="w-fit"
-                buttonClassName={small}
+                buttonClassName={chipClass()}
                 button={
                   <>
                     {SHUFFLES[chosen]}
@@ -235,7 +232,7 @@ export function PlayPicker({
                 }))}
               />
               {api && items.some((i) => !i.owner) && (
-                <button type="button" onClick={haveGuests} disabled={opening} className={small}>
+                <button type="button" onClick={haveGuests} disabled={opening} className={chipClass()}>
                   {opening ? <Disc3 size={14} className="animate-spin" aria-hidden /> : <Users size={14} aria-hidden />}
                   Next Spin
                 </button>

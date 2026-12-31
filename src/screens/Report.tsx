@@ -1,7 +1,7 @@
 import { Printer } from 'lucide-react'
 import { PriceCoverage } from '../components/PriceCoverage'
 import { DiscogsCredit } from '../components/ReleaseCardView'
-import { Button, IconButton, Screen, Spinner, cardClass, listClass } from '../components/ui'
+import { Button, cardClass, headingClass, IconButton, listClass, Screen, Spinner } from '../components/ui'
 import { useCurrency, useFreshPrices } from '../hooks/prices'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
@@ -77,7 +77,7 @@ export function Report() {
       </div>
 
       <header className="mb-6">
-        <h1 className="mb-2 hidden text-sm font-semibold tracking-wide text-stone-500 uppercase print:block">Collection report</h1>
+        <h1 className={`mb-2 hidden print:block ${headingClass}`}>Collection report</h1>
         <p className="text-sm text-stone-500">Record collection of {username}</p>
         <h2 className="text-2xl font-bold tracking-tight">{date}</h2>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">

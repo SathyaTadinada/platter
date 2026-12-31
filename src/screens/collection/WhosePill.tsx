@@ -1,6 +1,7 @@
 import { House } from 'lucide-react'
 import { Menu } from '../../components/Menu'
 import type { Housemate } from '../../lib/cloudApi'
+import { chipClass } from '../../components/ui'
 
 // Whose records show: everyone's in the household, yours, or one other person's. It stands out like
 // Filters does once it's narrowed down.
@@ -29,9 +30,7 @@ export function WhosePill({
       current={label}
       align="left"
       className="min-w-0"
-      buttonClassName={`inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full px-3 text-sm font-medium ${
-        whose ? 'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg' : 'bg-stone-200 dark:bg-stone-800'
-      }`}
+      buttonClassName={`${chipClass(Boolean(whose))} max-w-full max-sm:min-w-11 max-sm:justify-center`}
       button={
         <>
           <House size={16} className="shrink-0" aria-hidden />

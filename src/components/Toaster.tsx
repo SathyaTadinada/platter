@@ -113,7 +113,7 @@ export function Toaster() {
                 t.action!.onClick()
                 dismiss(t.id)
               }}
-              className="relative shrink-0 rounded-lg px-2 py-1 font-semibold text-accent-400 after:absolute after:-inset-y-2"
+              className="relative shrink-0 rounded-lg px-2 py-1 font-semibold text-accent-400 after:absolute after:inset-x-0 after:-inset-y-2"
             >
               {t.action.label}
             </button>

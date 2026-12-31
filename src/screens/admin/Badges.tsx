@@ -119,7 +119,7 @@ function BadgeForm({
             aria-label={COLOR_NAMES[c]}
             title={COLOR_NAMES[c]}
             onClick={() => setLook({ ...look, color: c })}
-            className={`size-7 rounded-full ${BADGE_SWATCH[c]} ${
+            className={`relative size-7 rounded-full after:absolute after:-inset-1 ${BADGE_SWATCH[c]} ${
               look.color === c ? 'ring-2 ring-stone-900 ring-offset-2 ring-offset-white dark:ring-stone-100 dark:ring-offset-stone-900' : ''
             }`}
           />

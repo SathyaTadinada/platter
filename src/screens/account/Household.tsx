@@ -3,14 +3,14 @@ import { useState } from 'react'
 import { Redirect } from 'wouter'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Menu } from '../../components/Menu'
-import { PersonRow, smallButton } from '../../components/PersonRow'
+import { PersonRow } from '../../components/PersonRow'
 import { Avatar } from '../../components/Profile'
 import { toast } from '../../components/Toaster'
 import {
-  fieldClass,
   Button,
   Card,
   ExpandRow,
+  fieldClass,
   howMany,
   List,
   Notice,
@@ -19,6 +19,7 @@ import {
   Section,
   Spinner,
   Switch,
+  tagClass,
   ToggleChip,
 } from '../../components/ui'
 import { useCloud } from '../../hooks/cloud'
@@ -206,12 +207,7 @@ export function Household() {
                     detail={`Invited ${timeAgo(s.since)}`}
                     link={false}
                     action={
-                      <Button
-                        variant="secondary"
-                        className={smallButton}
-                        disabled={busy}
-                        onClick={() => act((api) => api.cancelInvite(s.username))}
-                      >
+                      <Button variant="secondary" size="sm" disabled={busy} onClick={() => act((api) => api.cancelInvite(s.username))}>
                         Cancel
                       </Button>
                     }
@@ -243,7 +239,7 @@ export function Household() {
 }
 
 const OwnerPill = () => (
-  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+  <span className={`inline-flex shrink-0 items-center gap-1 ${tagClass}`}>
     <Crown size={12} aria-hidden />
     Owner
   </span>
