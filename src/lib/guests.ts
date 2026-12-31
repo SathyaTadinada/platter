@@ -23,7 +23,7 @@ export function parseGuests(stored: string | null, now = Date.now()): GuestSessi
 export const forgetGuests = () => removePref(KEY)
 
 // The sheet with the code and what's been asked for, which opens over any page
-let sheet: 'closed' | 'starting' | 'open' = 'closed'
+let sheet: 'closed' | 'open' = 'closed'
 const listeners = new Set<() => void>()
 export const guestSheet = () => sheet
 export function showGuests(next: typeof sheet) {

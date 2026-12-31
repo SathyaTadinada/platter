@@ -134,7 +134,7 @@ function RatingPicker({ options, value, onPick }: { options: FacetOption[]; valu
             aria-label={`${plural(n, 'star')} and up`}
             aria-pressed={value === n}
             disabled={value !== n && !count(n)}
-            onPointerEnter={() => setHover(n)}
+            onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n)}
             onClick={() => onPick(n)}
             className="p-1 hover:scale-110 disabled:opacity-40"
           >

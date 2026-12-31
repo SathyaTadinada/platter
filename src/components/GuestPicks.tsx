@@ -15,7 +15,7 @@ import { PrintedCode } from './PrintedCode'
 import { shareLink } from './ShareButton'
 import { Sheet } from './Sheet'
 import { toast } from './Toaster'
-import { Button, IconButton, List, Spinner } from './ui'
+import { Button, IconButton, List } from './ui'
 
 const OPEN = 15_000 // how often to look while the sheet is open, which can be all evening
 const CLOSED = 30_000
@@ -25,13 +25,6 @@ export function GuestPicks() {
   const { api } = useCloud()
   const session = parseGuests(useSyncExternalStore(subscribeGuests, guestsNow))
   const sheet = useSyncExternalStore(subscribeGuests, guestSheet)
-  if (sheet === 'starting') {
-    return (
-      <Sheet title="Next Spin" width="md" onClose={() => {}}>
-        <Spinner />
-      </Sheet>
-    )
-  }
   return api && session && <Open key={session.code + session.until} api={api} session={session} shown={sheet === 'open'} />
 }
 

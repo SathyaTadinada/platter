@@ -52,6 +52,7 @@ export function PlayPicker({
   const folders = useCollectionMeta().data?.folders
   const { log, busy } = useLogPlay()
   const [chosen, setChosen] = useState(() => readChoice<Shuffle>(SHUFFLE, ['any', 'rested'], 'any'))
+  const [opening, setOpening] = useState(false)
   const [offered] = useState(() => new Set<number>())
   const [pickId, setPickId] = useState<number | null>(null)
   const [found, setFound] = useState<{ id: number; release?: Release; failed?: boolean }>()
@@ -119,14 +120,15 @@ export function PlayPicker({
 
   // guests get what's being picked from here, with nobody else's records
   async function haveGuests() {
-    onClose()
-    if (parseGuests(guestsNow())) return showGuests('open')
-    showGuests('starting')
     try {
-      await openGuests(api!, items)
+      if (!parseGuests(guestsNow())) {
+        setOpening(true)
+        await openGuests(api!, items)
+      }
+      onClose()
       showGuests('open')
     } catch (e) {
-      showGuests('closed')
+      setOpening(false)
       toast(`Couldn’t open Next Spin. ${whyNot(e)}`, { tone: 'error' })
     }
   }
@@ -143,6 +145,9 @@ export function PlayPicker({
     pick.item.format.split(', ').slice(0, 2).join(', '),
     pick.item.owner ?? folders?.find((f) => f.id === pick.item.folderId && f.id !== 1)?.name,
   ]
+
+  // opens with the first pick in it, or it'd grow on its way up
+  if (pickId === null && !(listening && !rows.length)) return null
 
   return (
     <Sheet
@@ -212,6 +217,7 @@ export function PlayPicker({
             <div className="mt-2 flex flex-wrap justify-center gap-x-1">
               <Menu
                 short
+                align="left"
                 label="Pick from"
                 current={SHUFFLES[chosen]}
                 className="w-fit"
@@ -229,8 +235,8 @@ export function PlayPicker({
                 }))}
               />
               {api && items.some((i) => !i.owner) && (
-                <button type="button" onClick={haveGuests} className={small}>
-                  <Users size={14} aria-hidden />
+                <button type="button" onClick={haveGuests} disabled={opening} className={small}>
+                  {opening ? <Disc3 size={14} className="animate-spin" aria-hidden /> : <Users size={14} aria-hidden />}
                   Next Spin
                 </button>
               )}

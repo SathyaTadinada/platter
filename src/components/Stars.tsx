@@ -18,11 +18,12 @@ export function Stars({ value, onChange, size = 22 }: { value: number; onChange?
 }
 
 function EditableStars({ value, onChange, size }: { value: number; onChange: (n: number) => void; size: number }) {
-  // while hovering, show what clicking would set
+  // while a mouse is over them, show what clicking would set. A tap counts as hovering too, until the next one
+  // somewhere else, so a star that was just cleared stayed lit.
   const [hover, setHover] = useState(0)
   const shown = hover || value
   return (
-    <div className="flex" role="radiogroup" aria-label="Rating" onMouseLeave={() => setHover(0)}>
+    <div className="flex" role="radiogroup" aria-label="Rating" onPointerLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((n) => (
         <button
           key={n}
@@ -30,7 +31,7 @@ function EditableStars({ value, onChange, size }: { value: number; onChange: (n:
           role="radio"
           aria-checked={value === n}
           aria-label={plural(n, 'star')}
-          onMouseEnter={() => setHover(n)}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n)}
           // clicking the current rating clears it
           onClick={() => onChange(value === n ? 0 : n)}
           className="relative p-1 text-accent after:absolute after:-inset-y-2 hover:scale-110"

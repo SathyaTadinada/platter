@@ -58,10 +58,12 @@ export function Menu({
     if (open && short) panel.current?.showPopover?.()
   }, [open, short])
 
-  // a button near the right edge of a phone would open its menu past it
+  // a button near the edge of a phone would open its menu past it
   useLayoutEffect(() => {
-    const over = panel.current ? panel.current.getBoundingClientRect().right - (document.documentElement.clientWidth - 8) : 0
-    if (align === 'left' && over > 0) panel.current!.style.marginLeft = `${-over}px`
+    if (!panel.current) return
+    const { left, right } = panel.current.getBoundingClientRect()
+    const over = align === 'left' ? right - (document.documentElement.clientWidth - 8) : 8 - left
+    if (over > 0) panel.current.style[align === 'left' ? 'marginLeft' : 'marginRight'] = `${-over}px`
   }, [open, align])
 
   useEffect(() => {
