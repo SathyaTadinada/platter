@@ -43,9 +43,8 @@ export function VisitorRelease({ id }: { id: string }) {
         tags={[]}
         tracklist={false}
         url={url}
-      >
-        {found?.item.copy && <TheirCopy owner={found.owner} copy={found.item.copy} />}
-      </RecordLayout>
+        copy={found?.item.copy && <TheirCopy owner={found.owner} copy={found.item.copy} />}
+      />
     </Screen>
   )
 }

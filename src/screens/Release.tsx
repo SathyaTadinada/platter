@@ -161,11 +161,8 @@ export function Release({ id }: { id: string }) {
           </>
         }
         url={url}
+        copy={their && <TheirCopy {...their} profile={!theirs} />}
       >
-        {/* opened from someone's profile, their copy first */}
-        {their && (
-          <TheirCopy {...their} link={theirs && { label: 'All their records', href: `/?whose=${encodeURIComponent(their.owner)}` }} />
-        )}
         <YourCopies
           title="In your collection"
           items={[...(own?.copies ?? []), ...(own?.pressings ?? [])]}

@@ -21,6 +21,8 @@ export function HousemateCopy({ owner, copyId, mine, onClose }: { owner: string;
 
   const ready = copy !== undefined && (copy === null || (meta.data && matches))
   const options = copy && meta.data && matches ? copyable(copy, meta.data.fields, matches) : []
+  // nowhere to put these in yours, but still theirs to show
+  const rest = (copy?.fields ?? []).filter(([name]) => !options.some((o) => o.label === name))
   const yours = (o: Copyable) => (o.to === 'rating' ? '★'.repeat(mine.rating) : (mine.fields[o.to] ?? ''))
   const same = (o: Copyable) => yours(o) === o.value
   const on = (o: Copyable) => !same(o) && (changed[o.key] ?? !yours(o))
@@ -55,7 +57,7 @@ export function HousemateCopy({ owner, copyId, mine, onClose }: { owner: string;
     >
       {!ready ? (
         <Spinner />
-      ) : !options.length ? (
+      ) : !options.length && !rest.length ? (
         <p className="py-4 text-center text-stone-500">{owner} isn’t sharing any details about this copy.</p>
       ) : (
         <List>
@@ -76,6 +78,12 @@ export function HousemateCopy({ owner, copyId, mine, onClose }: { owner: string;
                   <input type="checkbox" checked={on(o)} onChange={(e) => setChanged({ ...changed, [o.key]: e.target.checked })} />
                 )}
               </label>
+            </li>
+          ))}
+          {rest.map(([name, value]) => (
+            <li key={name} className="px-4 py-2">
+              <span className="block text-sm text-stone-500">{name}</span>
+              <span className="block font-medium break-words whitespace-pre-line">{value}</span>
             </li>
           ))}
         </List>

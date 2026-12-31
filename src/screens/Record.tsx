@@ -155,6 +155,38 @@ export function Record({ id }: { id: string }) {
         }
         error={error}
         url={url}
+        copy={
+          <>
+            {/* owning it now, it may still be on the wantlist from before */}
+            {wanted && (
+              <Section>
+                <Notice tone="info">
+                  This is still on your wantlist.{' '}
+                  <button type="button" onClick={dropWant} className="font-semibold underline">
+                    Take it off
+                  </button>
+                </Notice>
+              </Section>
+            )}
+            <Section title="Your copy">
+              {meta.error ? (
+                <LoadError error={meta.error} onRetry={meta.reload} />
+              ) : meta.data ? (
+                <CopyDetails
+                  item={item}
+                  folders={meta.data.folders}
+                  fields={meta.data.fields}
+                  matches={matches}
+                  currency={currency}
+                  onMove={moveTo}
+                  onSetField={setField}
+                />
+              ) : (
+                <Spinner label="Loading your fields" />
+              )}
+            </Section>
+          </>
+        }
         after={
           <Section>
             <Button variant="destructive" className="w-full" onClick={() => setConfirmRemove(true)}>
@@ -163,35 +195,6 @@ export function Record({ id }: { id: string }) {
           </Section>
         }
       >
-        {/* owning it now, it may still be on the wantlist from before */}
-        {wanted && (
-          <Section>
-            <Notice tone="info">
-              This is still on your wantlist.{' '}
-              <button type="button" onClick={dropWant} className="font-semibold underline">
-                Take it off
-              </button>
-            </Notice>
-          </Section>
-        )}
-        <Section title="Your copy">
-          {meta.error ? (
-            <LoadError error={meta.error} onRetry={meta.reload} />
-          ) : meta.data ? (
-            <CopyDetails
-              item={item}
-              folders={meta.data.folders}
-              fields={meta.data.fields}
-              matches={matches}
-              currency={currency}
-              onMove={moveTo}
-              onSetField={setField}
-            />
-          ) : (
-            <Spinner label="Loading your fields" />
-          )}
-        </Section>
-
         <YourCopies
           title="Also in your collection"
           items={[...(related?.copies ?? []), ...(related?.pressings ?? [])].filter((c) => c.instanceId !== instanceId)}

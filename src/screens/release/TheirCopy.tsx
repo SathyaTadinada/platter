@@ -44,14 +44,14 @@ export function useTheirCopy(releaseId: number): { owner: string; copy: CopyDeta
 export function TheirCopy({
   owner,
   copy,
-  link = { label: 'View profile', href: `/u/${encodeURIComponent(owner)}` },
+  profile = true,
 }: {
   owner: string
   copy: CopyDetails
-  link?: { label: string; href: string }
+  profile?: boolean // a housemate may not have one
 }) {
   return (
-    <Section title={`${owner}’s copy`} link={link}>
+    <Section title={`${owner}’s copy`} link={profile ? { label: 'View profile', href: `/u/${encodeURIComponent(owner)}` } : undefined}>
       <List>
         {copy.rating ? (
           <Row label="Rating">

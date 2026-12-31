@@ -23,8 +23,8 @@ const pill = 'rounded-full bg-stone-900/5 px-2.5 py-1 text-xs font-medium dark:b
 // One record, however it was reached: your own copy, a release from Search, or someone's copy from
 // their profile. The cover, photos, and tracklist sit on the left and stay in view on wide screens;
 // the record itself, how to listen, and then whatever this visit is about (children) on the right,
-// with the identifiers and credit last. Phones show the tracklist right after the record, so the
-// order is the same either way.
+// with the identifiers and credit last. On phones the copy's own details come before the tracklist,
+// which can be long enough to hide them.
 export function RecordLayout({
   releaseId,
   release,
@@ -39,6 +39,7 @@ export function RecordLayout({
   extra,
   error,
   url,
+  copy,
   children,
   after,
   tracklist: showTracklist = true,
@@ -56,7 +57,8 @@ export function RecordLayout({
   extra?: ReactNode // under the tags: your rating and Play, or that you own it
   error?: string | null
   url: string
-  children: ReactNode
+  copy?: ReactNode // the details of the copy this page is about
+  children?: ReactNode
   after?: ReactNode // under the credit, for something final like removing it
   tracklist?: boolean // false for visitors, who can't get one
 }) {
@@ -129,6 +131,7 @@ export function RecordLayout({
           )}
 
           <div className="mt-6">
+            {copy}
             <div className="lg:hidden">{tracklist}</div>
             {children}
             {showTracklist && release && <Credits release={release} others={others} />}
