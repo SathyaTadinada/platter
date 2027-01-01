@@ -4,8 +4,6 @@ import { Link } from 'wouter'
 import type { LibraryItem } from '../db/db'
 import { recordHref } from '../lib/household'
 import { shown, type LayoutStore } from '../lib/statsLayout'
-import { plural } from '../lib/format'
-import { formatDay, localDate } from '../lib/time'
 import type { MonthTotal } from '../lib/value'
 import { Cover } from './Cover'
 import { listClass, cardClass } from './ui'
@@ -94,47 +92,6 @@ export function MonthBars({
         </div>
       </div>
     </>
-  )
-}
-
-// The first day of the week here, as Date.getDay() counts it
-function weekStart(): number {
-  try {
-    const locale = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number } }
-    return (locale.getWeekInfo?.().firstDay ?? 7) % 7
-  } catch {
-    return 0
-  }
-}
-
-// A year as twelve small months, each day shaded by how much was played
-export function YearDays({ year, plays }: { year: number; plays: Map<string, number> }) {
-  const start = weekStart()
-  const today = localDate(Date.now())
-  const shade = (n: number) => (n > 2 ? 'bg-accent' : n === 2 ? 'bg-accent/65' : n ? 'bg-accent/35' : 'bg-stone-200/70 dark:bg-stone-800')
-  return (
-    <div className="grid grid-cols-3 gap-x-4 gap-y-4 sm:grid-cols-4">
-      {Array.from({ length: 12 }, (_, m) => {
-        const first = new Date(year, m, 1)
-        const days = Array.from({ length: new Date(year, m + 1, 0).getDate() }, (_, d) => localDate(new Date(year, m, d + 1).getTime()))
-        const total = days.reduce((n, d) => n + (plays.get(d) ?? 0), 0)
-        return (
-          <div key={m} role="img" aria-label={`${first.toLocaleDateString(undefined, { month: 'long' })}: ${plural(total, 'play')}`}>
-            <p className="mb-1 text-[0.6875rem] text-stone-500">{first.toLocaleDateString(undefined, { month: 'short' })}</p>
-            <div className="grid grid-cols-7 gap-0.5">
-              {days.map((d, i) => (
-                <span
-                  key={d}
-                  title={plays.get(d) ? `${formatDay(d)}: ${plural(plays.get(d)!, 'play')}` : undefined}
-                  style={i ? undefined : { gridColumnStart: ((first.getDay() - start + 7) % 7) + 1 }}
-                  className={`aspect-square rounded-[2px] ${shade(plays.get(d) ?? 0)} ${d > today ? 'opacity-40' : ''}`}
-                />
-              ))}
-            </div>
-          </div>
-        )
-      })}
-    </div>
   )
 }
 

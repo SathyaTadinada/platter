@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryItem } from '../db/db'
-import { reviewYears, yearCard, yearReview } from './yearReview'
+import { dayShades, reviewYears, yearCard, yearReview } from './yearReview'
 
 const item = (instanceId: number, dateAdded: string, more: Partial<LibraryItem> = {}) =>
   ({
@@ -123,5 +123,41 @@ describe('yearCard', () => {
   it('leads with records added in a year with no plays', () => {
     const card = yearCard('sam', yearReview(2025, items, [], lengths), undefined, new Date('2026-10-24T12:00'))
     expect(card).toMatchObject({ heading: 'sam’s 2025', count: 1, unit: 'record added' })
+  })
+})
+
+describe('plays by day', () => {
+  it('has each day’s plays, hours, and records, with sides logged one at a time as one play', () => {
+    const side = (id: number, at: string, s: string) => ({ instanceId: id, releaseId: id, at: Date.parse(at), sides: [s], seconds: 600 })
+    const log = [side(2, '2026-03-02T23:50', 'A'), side(2, '2026-03-03T00:20', 'B'), play(1, '2026-03-02'), play(9, '2026-03-02')]
+    const days = yearReview(2026, items, log, lengths).playsByDay
+    expect(days.get('2026-03-02')).toMatchObject({
+      plays: 3,
+      seconds: 3600 + 2400 + 600,
+      records: [
+        { id: 1, item: { instanceId: 1 }, plays: 1 },
+        { id: 9, item: undefined, plays: 1 },
+        { id: 2, plays: 1, sides: ['A'] },
+      ],
+    })
+    // the other side, after midnight
+    expect(days.get('2026-03-03')).toMatchObject({ plays: 0, seconds: 600, records: [{ id: 2, plays: 0, sides: ['B'] }] })
+  })
+
+  it('shades from the quietest day to the busiest', () => {
+    const shades = (counts: number[]) => dayShades(counts).key.map((k) => [k.level, k.from, k.to])
+    expect(shades([1, 2, 3, 4])).toEqual([0, 1, 2, 3, 4].map((n) => [n, n, n]))
+    expect(shades([1, 0, 10])).toEqual([
+      [0, 0, 0],
+      [1, 1, 2],
+      [2, 3, 5],
+      [3, 6, 8],
+      [4, 9, 10],
+    ])
+    expect(shades([2, 2])).toEqual([
+      [0, 0, 0],
+      [4, 2, 2],
+    ])
+    expect(shades([])).toEqual([[0, 0, 0]])
   })
 })

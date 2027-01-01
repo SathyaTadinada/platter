@@ -39,6 +39,10 @@ export function recordSeconds(tracklist: Track[] = [], sides?: string[]): { seco
   }
 }
 
+// How long a play ran, with a guess for a record nobody has timed
+export const secondsOf = (p: Pick<Play, 'releaseId' | 'seconds'>, lengths: Map<number, Pick<RecordLength, 'seconds'>>) =>
+  p.seconds ?? lengths.get(p.releaseId)?.seconds ?? FALLBACK
+
 export function stylusUse(
   plays: Pick<Play, 'instanceId' | 'releaseId' | 'at' | 'sides' | 'seconds' | 'noticed'>[],
   lengths: Map<number, Pick<RecordLength, 'seconds' | 'estimated'>>,
@@ -50,7 +54,7 @@ export function stylusUse(
   const counted = plays.filter((p) => p.at >= since && p.at < until)
   for (const p of counted) {
     const l = lengths.get(p.releaseId)
-    seconds += p.seconds ?? l?.seconds ?? FALLBACK
+    seconds += secondsOf(p, lengths)
     estimated ||= p.seconds === undefined && (!l || l.estimated)
   }
   return { hours: seconds / 3600, plays: wholePlays(counted).length, estimated }
@@ -60,7 +64,7 @@ export function stylusUse(
 export function stylusDays(plays: Parameters<typeof stylusUse>[0], lengths: Parameters<typeof stylusUse>[1]): StylusDays {
   const days: StylusDays = {}
   const day = (p: { at: number }) => (days[localDate(p.at)] ??= [0, 0])
-  for (const p of plays) day(p)[0] += Math.round(p.seconds ?? lengths.get(p.releaseId)?.seconds ?? FALLBACK)
+  for (const p of plays) day(p)[0] += Math.round(secondsOf(p, lengths))
   for (const p of wholePlays(plays)) day(p)[1]++
   return days
 }

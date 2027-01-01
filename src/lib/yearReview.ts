@@ -3,13 +3,20 @@ import { decadeOf, yearOf } from './library'
 import type { Play } from './plays'
 import type { ShareCard } from './shareCard'
 import { wholePlays } from './sides'
-import { stylusUse, type RecordLength } from './stylus'
+import { secondsOf, stylusUse, type RecordLength } from './stylus'
 import { byMonth, parseMoney, type MonthTotal } from './value'
 import { plural } from './format'
 import { dayAdded, localDate } from './time'
 
 // A year of the collection: what came in, what got played, and for how long. Plays come from
 // the log on this device; the Discogs fields only hold a total and the last date.
+
+export type DayPlays = {
+  plays: number
+  seconds: number
+  // in the order they were put on. No item: it's no longer in the collection. sides: when only some were played
+  records: { id: number; item?: LibraryItem; plays: number; sides?: string[] }[]
+}
 
 export type YearReview = {
   year: number
@@ -21,7 +28,7 @@ export type YearReview = {
   hours: number
   estimated: boolean
   playsByMonth: MonthTotal[]
-  playsByDay: Map<string, number> // by YYYY-MM-DD
+  playsByDay: Map<string, DayPlays> // by YYYY-MM-DD
   topRecords: { item: LibraryItem; count: number }[]
   topArtists: { name: string; count: number }[]
   genres: { name: string; count: number }[] // of the records added
@@ -82,16 +89,15 @@ export function yearReview(
   const byId = new Map([...theirs, ...items].map((i) => [i.instanceId, i]))
   const thisYear = (p: Pick<Play, 'at'>) => localDate(p.at).startsWith(y)
   const inYear = wholePlays(plays).filter(thisYear)
-  const use = stylusUse(plays.filter(thisYear), lengths)
+  const logged = plays.filter(thisYear)
+  const use = stylusUse(logged, lengths)
   const records = new Map<number, number>()
   const artists = new Map<string, number>()
   const decades = new Map<number, number>()
   const days = new Map<number, number>()
-  const playsByDay = new Map<string, number>()
   for (const p of inYear) {
     bump(records, p.instanceId)
     bump(days, new Date(p.at).getDay())
-    bump(playsByDay, localDate(p.at))
     const item = byId.get(p.instanceId)
     if (!item) continue
     bump(artists, item.artist)
@@ -120,7 +126,7 @@ export function yearReview(
       12,
       months,
     ),
-    playsByDay,
+    playsByDay: byDay(logged, new Set(inYear), lengths, byId),
     topRecords: ranked(records, Infinity)
       .flatMap(([id, count]) => (byId.has(id) ? [{ item: byId.get(id)!, count }] : []))
       .slice(0, TOP),
@@ -131,6 +137,49 @@ export function yearReview(
     biggestBuy,
     oldest,
   }
+}
+
+type Logged = Parameters<typeof yearReview>[2]
+
+// whole: the plays that count as one, which leaves out the later sides of a record played in parts
+function byDay(
+  plays: Logged,
+  whole: Set<Logged[number]>,
+  lengths: Parameters<typeof yearReview>[3],
+  items: Map<number, LibraryItem>,
+): Map<string, DayPlays> {
+  const days = new Map<string, DayPlays>()
+  for (const p of [...plays].sort((a, b) => a.at - b.at)) {
+    const day = localDate(p.at)
+    const on = days.get(day) ?? { plays: 0, seconds: 0, records: [] }
+    days.set(day, on)
+    const n = whole.has(p) ? 1 : 0
+    on.plays += n
+    on.seconds += secondsOf(p, lengths)
+    const r = on.records.find((r) => r.id === p.instanceId)
+    if (!r) on.records.push({ id: p.instanceId, item: items.get(p.instanceId), plays: n, sides: p.sides && [...p.sides] })
+    else {
+      r.plays += n
+      r.sides = r.sides && p.sides && [...new Set([...r.sides, ...p.sides])].sort()
+    }
+  }
+  return days
+}
+
+// Four shades spread over the year's quietest to busiest days with plays, 0 being none, and how many
+// plays each one in use stands for
+export function dayShades(counts: number[]) {
+  const some = counts.filter((n) => n > 0)
+  const min = Math.min(...some)
+  const max = Math.max(...some)
+  const shade = (n: number) => (n <= 0 ? 0 : max === min ? 4 : 1 + Math.round(((n - min) / (max - min)) * 3))
+  const key = [{ level: 0, from: 0, to: 0 }]
+  for (let n = min; n <= max; n++) {
+    const last = key.at(-1)!
+    if (last.level === shade(n)) last.to = n
+    else key.push({ level: shade(n), from: n, to: n })
+  }
+  return { shade, key }
 }
 
 // Years with anything to show, newest first
