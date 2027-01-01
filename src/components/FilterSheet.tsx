@@ -1,5 +1,6 @@
 import { Star } from 'lucide-react'
 import { useState } from 'react'
+import { useFold } from '../hooks/useFold'
 import type { FacetOption, Facets, Filters } from '../lib/library'
 import { Sheet } from './Sheet'
 import { Button, chipClass, FilterChip, headingClass } from './ui'
@@ -82,7 +83,7 @@ export function Group({
   onPick: (v: string) => void
   hideSingle?: boolean // nothing to choose between
 }) {
-  const [all, setAll] = useState(false)
+  const { all, toggle, start } = useFold<HTMLElement>()
   if ((!options.length && !selected) || (hideSingle && options.length < 2 && !selected)) return null
   const shown = all ? options : options.slice(0, SHOW)
   // keep the selected option visible even when it's past the cut
@@ -90,7 +91,7 @@ export function Group({
     shown.push(options.find((o) => o.value === selected) ?? { value: selected, label: selected, count: 0 })
   }
   return (
-    <section>
+    <section ref={start}>
       <h3 className={`mb-2 ${headingClass}`}>{title}</h3>
       <div className="flex flex-wrap gap-2">
         {shown.map((o) => {
@@ -107,7 +108,7 @@ export function Group({
           )
         })}
         {options.length > SHOW && (
-          <button type="button" onClick={() => setAll(!all)} className={chipClass()}>
+          <button type="button" onClick={toggle} className={chipClass()}>
             {all ? 'Show fewer' : `Show all ${options.length}`}
           </button>
         )}

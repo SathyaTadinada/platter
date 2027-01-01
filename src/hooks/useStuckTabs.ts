@@ -37,8 +37,8 @@ export function useStuckTabs() {
   return { start: setMarker, stuck, toStart }
 }
 
-// how far the marker is above the bottom of the header
-function past(marker: HTMLElement, scroller: HTMLElement) {
+// How far the marker is above the bottom of the header
+export function past(marker: HTMLElement, scroller: HTMLElement) {
   // beside the scrolling area, not in it (see PageArea)
   const header = scroller.parentElement?.querySelector('header')
   const bottom = header ? header.getBoundingClientRect().bottom : scroller.getBoundingClientRect().top

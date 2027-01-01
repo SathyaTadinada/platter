@@ -6,6 +6,7 @@ import { songsOf } from '../lib/contents'
 import { hasPage } from '../lib/discography'
 import { cleanArtist, joiner, plural } from '../lib/format'
 import { useOthersWith } from '../hooks/library'
+import { useFold } from '../hooks/useFold'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
 import { Credits, hasSongCredits, SongBy, SongCredits, type Others } from './Credits'
@@ -228,14 +229,14 @@ export function YourCopies({
 const FEW = 8 // tags shown before the rest fold away
 
 function Tags({ tags }: { tags: Tag[] }) {
-  const [all, setAll] = useState(false)
+  const { all, toggle, start } = useFold<HTMLDivElement>()
   // a genre can also be one of its styles ("Classical" is both), so each shows once
   const once = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
   if (!once.length) return null
   // folding away one or two would save nothing
   const long = once.length > FEW + 2
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <div ref={start} className="mt-3 flex flex-wrap items-center gap-2">
       {(long && !all ? once.slice(0, FEW) : once).map((t) =>
         t.href ? (
           <Link key={t.label} href={t.href} className={chipClass()}>
@@ -248,7 +249,7 @@ function Tags({ tags }: { tags: Tag[] }) {
         ),
       )}
       {long && (
-        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={chipClass()}>
+        <button type="button" aria-expanded={all} onClick={toggle} className={chipClass()}>
           {all ? 'Show fewer' : `+${once.length - FEW} more`}
         </button>
       )}

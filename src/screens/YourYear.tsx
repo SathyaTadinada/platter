@@ -1,5 +1,5 @@
 import { Share, SlidersHorizontal } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { ChartsSheet } from '../components/ChartsSheet'
 import { Cover } from '../components/Cover'
@@ -14,10 +14,11 @@ import { useCurrency } from '../hooks/prices'
 import { useHousehold } from '../hooks/household'
 import { useSignedIn } from '../hooks/session'
 import { useFieldMatches } from '../hooks/useFields'
+import { useFold } from '../hooks/useFold'
 import { fieldId } from '../lib/fields'
 import { discogsCollection, hoursText, plural } from '../lib/format'
 import { libraryItems } from '../lib/masters'
-import { replaceAddress } from '../lib/nav'
+import { rememberPage, replaceAddress, savedPage } from '../lib/nav'
 import { DAYS, formatDay, localDate } from '../lib/time'
 import { formatMoney } from '../lib/value'
 import { yearLayout, type YearKey } from '../lib/statsLayout'
@@ -187,29 +188,35 @@ function Review({ r, currency, username }: { r: YearReview; currency: string; us
   )
 }
 
+type Kept = { all: boolean }
+
 // The newest few covers, with the rest a tap away
 function NewRecords({ added, year }: { added: LibraryItem[]; year: number }) {
-  const [all, setAll] = useState(false)
+  // still open when coming back from one of the records
+  const { all, toggle, start } = useFold<HTMLDivElement>(savedPage<Kept>()?.all)
+  useEffect(() => rememberPage({ all } satisfies Kept), [all])
   const newest = [...added].reverse()
   return (
-    <Section title={`New in ${year}`}>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {(all ? newest : newest.slice(0, COVERS)).map((item) => (
-          <Link key={item.instanceId} href={`/collection/${item.instanceId}`} title={`${item.title} · ${item.artist}`}>
-            <Cover item={item} small className="aspect-square w-full rounded-lg" />
-          </Link>
-        ))}
-      </div>
-      {added.length > COVERS && (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-          className="-my-3 min-h-11 px-1 text-sm font-medium text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
-        >
-          {all ? 'Show fewer' : `Show all ${added.length.toLocaleString()}`}
-        </button>
-      )}
-    </Section>
+    <div ref={start}>
+      <Section title={`New in ${year}`}>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {(all ? newest : newest.slice(0, COVERS)).map((item) => (
+            <Link key={item.instanceId} href={`/collection/${item.instanceId}`} title={`${item.title} · ${item.artist}`}>
+              <Cover item={item} small className="aspect-square w-full rounded-lg" />
+            </Link>
+          ))}
+        </div>
+        {added.length > COVERS && (
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={toggle}
+            className="-my-3 min-h-11 px-1 text-sm font-medium text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+          >
+            {all ? 'Show fewer' : `Show all ${added.length.toLocaleString()}`}
+          </button>
+        )}
+      </Section>
+    </div>
   )
 }
