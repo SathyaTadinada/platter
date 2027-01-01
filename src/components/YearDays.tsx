@@ -6,7 +6,7 @@ import { formatDay, localDate } from '../lib/time'
 import { dayShades, type DayPlays } from '../lib/yearReview'
 import { Sheet } from './Sheet'
 import { RecordRow } from './stats'
-import { List, wordsClass } from './ui'
+import { List } from './ui'
 
 // none, then the palest to the strongest
 const SHADES = ['bg-stone-200/70 dark:bg-stone-800', 'bg-accent/35', 'bg-accent/55', 'bg-accent/75', 'bg-accent']
@@ -26,18 +26,15 @@ function weekStart(): number {
 const daysOf = (year: number, month: number) =>
   Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, d) => localDate(new Date(year, month, d + 1).getTime()))
 
-function dayText(day: string, played?: DayPlays): string {
-  const date = new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-  if (!played) return `${date} · No plays`
-  // the rest of a record started the day before has hours, but isn't another play
-  return [date, played.plays > 0 && plural(played.plays, 'play'), `${hoursText(played.seconds / 3600)} hours`].filter(Boolean).join(' · ')
-}
+const dayName = (day: string) =>
+  new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 // A year as twelve small months, each day shaded by how much was played next to the year's other days.
-// Pointing at a day says what was played on it, and clicking it lists the records.
+// The line above is the whole year's until a day is pointed at, and clicking a day lists its records.
 export function YearDays({ year, plays }: { year: number; plays: Map<string, DayPlays> }) {
   const grid = useRef<HTMLDivElement>(null)
   const [picked, setPicked] = useState<string | null>(null)
+  const [stays, setStays] = useState(false) // picked by a finger or a key, so it's still there to open from the line above
   const [open, setOpen] = useState<string | null>(null)
   const pressed = useRef<string | null>(null) // what was picked before this press
   const start = weekStart()
@@ -48,7 +45,15 @@ export function YearDays({ year, plays }: { year: number; plays: Map<string, Day
   // another year starts with nothing picked
   const day = picked?.startsWith(String(year)) ? picked : null
   const played = day ? plays.get(day) : undefined
-  const counted = [...plays.values()].filter((d) => d.plays > 0)
+  const all = [...plays.values()]
+  const shown = day
+    ? { plays: played?.plays ?? 0, seconds: played?.seconds ?? 0, when: dayName(day) }
+    : {
+        plays: all.reduce((n, d) => n + d.plays, 0),
+        seconds: all.reduce((n, d) => n + d.seconds, 0),
+        when: plural(all.filter((d) => d.plays > 0).length, 'day'),
+      }
+  const opens = stays && !!played
 
   // The day under the pointer, or the closest one: they're too small for a finger
   function dayAt(e: { clientX: number; clientY: number }): string | null {
@@ -71,12 +76,14 @@ export function YearDays({ year, plays }: { year: number; plays: Map<string, Day
     if (e.type === 'pointerdown') pressed.current = day
     const at = dayAt(e)
     if (at || e.pointerType === 'mouse') setPicked(at)
+    setStays(e.pointerType !== 'mouse')
   }
 
   function onKeyDown(e: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
     if (step) {
       e.preventDefault()
+      setStays(true)
       const days = months.flat().filter((d) => d <= today)
       const from = day ? days.indexOf(day) : -1
       // starts from the last day played
@@ -87,24 +94,24 @@ export function YearDays({ year, plays }: { year: number; plays: Map<string, Day
 
   return (
     <>
-      <p className="mb-3 flex h-5 items-center text-sm" aria-live="polite">
-        {!day ? (
-          <span className="text-stone-500">
-            {plural(
-              counted.reduce((n, d) => n + d.plays, 0),
-              'play',
-            )}{' '}
-            on {plural(counted.length, 'day')}
-          </span>
-        ) : played ? (
-          <button type="button" onClick={() => setOpen(day)} className={`${wordsClass} inline-flex items-center gap-1 font-medium`}>
-            {dayText(day, played)}
-            <ChevronRight size={16} className="text-stone-400" />
-          </button>
-        ) : (
-          <span className="font-medium">{dayText(day)}</span>
+      <div className="relative mb-3 flex flex-wrap items-center justify-between gap-x-3" aria-live="polite">
+        <p className="font-semibold whitespace-nowrap">{shown.when}</p>
+        <p className="flex items-center gap-x-3 text-sm whitespace-nowrap text-stone-500 tabular-nums">
+          {/* the rest of a record started the day before has hours, but isn't another play */}
+          {shown.plays > 0 && <span className="font-medium text-stone-900 dark:text-stone-100">{plural(shown.plays, 'play')}</span>}
+          {shown.seconds > 0 && <span>{hoursText(shown.seconds / 3600)} hours</span>}
+          {!shown.plays && !shown.seconds && 'No plays'}
+          {opens && <ChevronRight size={16} className="-ml-2 text-stone-400" />}
+        </p>
+        {opens && (
+          <button
+            type="button"
+            aria-label={`Records played ${dayName(day!)}`}
+            onClick={() => setOpen(day)}
+            className="absolute -inset-x-2 -inset-y-2"
+          />
         )}
-      </p>
+      </div>
       <div
         ref={grid}
         role="group"
