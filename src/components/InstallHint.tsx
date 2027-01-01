@@ -2,7 +2,7 @@ import { Share } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getSetting, setSetting } from '../db/db'
 import { isInstalled } from '../lib/deviceName'
-import { Button, Card } from './ui'
+import { Button, Card, wordsClass } from './ui'
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
@@ -70,7 +70,7 @@ export function InstallHint() {
           Install
         </Button>
       )}
-      <button type="button" className="text-sm text-stone-500 underline" onClick={dismiss}>
+      <button type="button" className={`${wordsClass} text-sm text-stone-500 underline`} onClick={dismiss}>
         Not now
       </button>
     </Card>

@@ -7,7 +7,7 @@ import { plural } from '../lib/format'
 import { copyable, type CopyDetails } from '../lib/profile'
 import { enqueueTheirs, waitingInBatch, type Theirs } from '../lib/queue'
 import { Sheet } from './Sheet'
-import { Button, ToggleChip, cardClass } from './ui'
+import { Button, cardClass, linkClass, ToggleChip } from './ui'
 
 type Picked = Theirs & { copy?: CopyDetails }
 type Asking = { picked: Picked[]; owned: number; waiting: number }
@@ -107,7 +107,7 @@ function AddSheet({ picked, owned, waiting, onAdded, onClose }: Asking & { onAdd
                       !all,
                     )
                   }
-                  className="shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
+                  className={linkClass}
                 >
                   {all ? 'Select none' : 'Select all'}
                 </button>

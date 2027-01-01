@@ -5,7 +5,7 @@ import type { Identifier, SearchResult } from '../api/discogs/types'
 import { useSignedIn } from '../hooks/session'
 import { confidence, rankByRunout, runoutCandidates, type Ranked, type RunoutResult } from '../lib/runout'
 import { canTakePhoto, ReadPhotoButton } from './ReadPhotoButton'
-import { Card, chipClass, fieldClass, IconButton, tagShape } from './ui'
+import { Card, chipClass, fieldClass, IconButton, tagShape, wordsClass } from './ui'
 
 const SIDE_NAMES = ['Side A', 'Side B', 'Side C', 'Side D']
 
@@ -111,7 +111,11 @@ export function RunoutPanel({
         </label>
       ))}
       {sides.length < 4 && (
-        <button type="button" onClick={() => setSides([...sides, ''])} className="inline-flex items-center gap-1 text-sm font-medium">
+        <button
+          type="button"
+          onClick={() => setSides([...sides, ''])}
+          className={`${wordsClass} inline-flex items-center gap-1 text-sm font-medium`}
+        >
           <Plus size={16} aria-hidden /> Another side
         </button>
       )}

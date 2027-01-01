@@ -1,6 +1,7 @@
 import type { LibraryItem } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { checkPrices, usePriceCheck } from '../hooks/prices'
+import { wordsClass } from './ui'
 
 const STAGES = { years: 'Getting album years', lengths: 'Getting record lengths', prices: 'Getting prices' }
 
@@ -29,7 +30,7 @@ export function PriceCoverage({ items, prices, currency }: { items: LibraryItem[
                 ? `Prices for ${priced} of ${ids.length} records.`
                 : 'No prices yet.'}
           </span>
-          <button type="button" onClick={() => checkPrices(client, ids, currency)} className="shrink-0 font-semibold">
+          <button type="button" onClick={() => checkPrices(client, ids, currency)} className={`${wordsClass} shrink-0 font-semibold`}>
             {check.error ? 'Try again' : priced ? 'Get the rest' : 'Get prices'}
           </button>
         </>

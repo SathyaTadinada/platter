@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
-import { Card } from '../components/ui'
+import { Card, wordsClass } from '../components/ui'
 import { getSetting, setSetting } from '../db/db'
 import { useSignedIn } from '../hooks/session'
 import { useAsync } from '../hooks/useAsync'
@@ -26,8 +26,8 @@ export function FieldNudge({ className = '' }: { className?: string }) {
   return (
     <Card className={`flex items-center justify-between gap-3 py-3 ${className}`}>
       <p className="text-sm">{plural(missing, 'collection field')} not set up</p>
-      <span className="flex shrink-0 items-center gap-1">
-        <Link href="/setup" className="text-sm font-semibold underline">
+      <span className="flex shrink-0 items-center gap-4">
+        <Link href="/setup" className={`${wordsClass} text-sm font-semibold underline`}>
           Set up
         </Link>
         <button
@@ -37,7 +37,7 @@ export function FieldNudge({ className = '' }: { className?: string }) {
             setDismissed(true)
             setSetting(DISMISSED, true)
           }}
-          className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+          className="relative rounded-full p-1.5 text-stone-500 after:absolute after:-inset-2 hover:bg-stone-100 dark:hover:bg-stone-800"
         >
           <X size={16} />
         </button>

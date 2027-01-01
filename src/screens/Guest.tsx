@@ -2,6 +2,7 @@ import { Disc3, SearchX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Asked, GuestRecord, GuestState } from '../../worker/guests'
 import { Cover } from '../components/Cover'
+import { RecordRow } from '../components/stats'
 import { DiscogsCredit } from '../components/ReleaseCardView'
 import { Sheet } from '../components/Sheet'
 import { SortPill } from '../components/SortPill'
@@ -146,19 +147,11 @@ function Records({ code, reader }: { code: string; reader: GuestReader }) {
             {yours.map((a) => {
               const r = byId.get(a.record)!
               return (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setPicked(r)}
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800/50"
-                >
-                  <Cover item={r} small className="size-11 shrink-0 rounded-md" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{r.title}</span>
-                    <span className="block truncate text-xs text-stone-500">{r.artist}</span>
-                  </span>
-                  <span className="shrink-0 text-sm text-stone-500">{a.state === 'waiting' ? 'Waiting' : says(a)}</span>
-                </button>
+                <li key={r.id}>
+                  <RecordRow item={{ ...r, instanceId: r.id }} onClick={() => setPicked(r)}>
+                    <span className="text-sm text-stone-500">{a.state === 'waiting' ? 'Waiting' : says(a)}</span>
+                  </RecordRow>
+                </li>
               )
             })}
           </List>

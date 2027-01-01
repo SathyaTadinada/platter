@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'wouter'
 import { useHousehold } from '../../hooks/household'
 import { Cover, DiscogsCredit } from '../../components/ReleaseCardView'
-import { cardClass, headingClass, linkClass, tagShape } from '../../components/ui'
+import { cardClass, headingClass, linkClass, tagShape, wordsClass } from '../../components/ui'
 import { db } from '../../db/db'
 import { useCurrency, usePrice } from '../../hooks/prices'
 import { useSignedIn } from '../../hooks/session'
@@ -96,7 +96,7 @@ function ShopRow({ barcode }: { barcode: string }) {
           <span className="block font-medium">Couldn’t look it up</span>
           <span className="block truncate text-stone-500">{lookup.error.message}</span>
         </span>
-        <button type="button" onClick={lookup.reload} className="shrink-0 text-sm font-semibold">
+        <button type="button" onClick={lookup.reload} className={`${wordsClass} shrink-0 text-sm font-semibold`}>
           Try again
         </button>
       </li>

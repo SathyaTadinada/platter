@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter'
 import { Disc3 } from 'lucide-react'
 import { startOAuth } from '../auth/oauthFlow'
 import { PlatterSignIn } from '../components/PlatterSignIn'
-import { Button, Card, ExternalLink, fieldClass, Notice } from '../components/ui'
+import { Button, Card, ExternalLink, fieldClass, Notice, wordsClass } from '../components/ui'
 import { useLogoSpin } from '../hooks/logoSpin'
 import { useSession } from '../hooks/session'
 import { signInWithToken, tokenProblem } from '../lib/signIn'
@@ -69,17 +69,17 @@ export function Welcome({ error }: { error?: string }) {
                     Use your Platter account
                   </Button>
                 )}
-                <p className="flex items-center justify-center gap-2 py-1 text-sm text-stone-500">
+                <p className="flex items-center justify-center gap-2 py-2 text-sm text-stone-500">
                   <button
                     type="button"
                     data-form="token"
                     onClick={() => setForm('token')}
-                    className="py-1 hover:text-stone-700 dark:hover:text-stone-300"
+                    className={`${wordsClass} hover:text-stone-700 dark:hover:text-stone-300`}
                   >
                     Use a personal access token
                   </button>
                   <span aria-hidden>·</span>
-                  <button type="button" onClick={tryDemo} className="py-1 hover:text-stone-700 dark:hover:text-stone-300">
+                  <button type="button" onClick={tryDemo} className={`${wordsClass} hover:text-stone-700 dark:hover:text-stone-300`}>
                     Try the demo
                   </button>
                 </p>

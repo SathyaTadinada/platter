@@ -8,7 +8,8 @@ import { Sheet } from './Sheet'
 import { Button, IconButton, Spinner } from './ui'
 import { ZoomImage } from './ZoomImage'
 
-const round = 'rounded-full bg-stone-100 p-2 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700'
+const round =
+  'relative rounded-full after:absolute after:-inset-1 bg-stone-100 p-2 hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700'
 
 // Every photo Discogs has for a release: a grid, and one at a time at full size once you tap it, to
 // zoom into (labels and runouts are hard to read small). On your own copy, any of them can be its

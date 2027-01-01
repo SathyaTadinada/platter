@@ -19,7 +19,7 @@ export function RenameForm({
   const [name, setName] = useState(before)
   return (
     <form
-      className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap"
+      className="flex w-full flex-wrap gap-2 sm:flex-nowrap"
       onSubmit={(e) => {
         e.preventDefault()
         if (name.trim()) onSave(name.trim())

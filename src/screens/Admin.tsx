@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, Redirect } from 'wouter'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Menu } from '../components/Menu'
-import { List, Notice, Row, Screen, SearchField, Section, Spinner, cardClass, HeaderButton } from '../components/ui'
+import { cardClass, HeaderButton, List, Notice, Row, Screen, SearchField, Section, Spinner, tagShape } from '../components/ui'
 import { Sheet } from '../components/Sheet'
 import { useCloud } from '../hooks/cloud'
 import { CloudError, whyNot, type Badge, type Member } from '../lib/cloudApi'
@@ -20,11 +20,7 @@ function Chip({ children, tone = 'plain' }: { children: ReactNode; tone?: 'plain
     plain: 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300',
     warn: 'bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200',
   }
-  return (
-    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${tones[tone]}`}>
-      {children}
-    </span>
-  )
+  return <span className={`whitespace-nowrap ${tagShape} ${tones[tone]}`}>{children}</span>
 }
 
 // How each member can get in: Discogs once their account is tied to it, then a password and passkeys

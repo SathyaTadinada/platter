@@ -26,7 +26,7 @@ import { discogsCollection } from '../lib/format'
 import { replaceAddress } from '../lib/nav'
 import { DETAILS, FORMATS, GENRES, type Detail } from '../lib/search'
 import { clearSearches, RECENT_SEARCHES_KEY, type RecentSearch } from '../lib/recent'
-import { Cover } from '../components/Cover'
+import { RecordRow } from '../components/stats'
 import { Select } from '../components/Select'
 import { readChoice, writePref } from '../lib/prefs'
 import { People } from './search/People'
@@ -354,16 +354,7 @@ function RecentlyAdded() {
         <List>
           {items.map((i) => (
             <li key={i.instanceId}>
-              <Link
-                href={`/collection/${i.instanceId}`}
-                className="flex items-center gap-3 px-3 py-2 hover:bg-stone-50 dark:hover:bg-stone-800/50"
-              >
-                <Cover item={i} small className="size-10 shrink-0 rounded-md" />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{i.title}</span>
-                  <span className="block truncate text-xs text-stone-500">{i.artist}</span>
-                </span>
-              </Link>
+              <RecordRow item={i} />
             </li>
           ))}
         </List>

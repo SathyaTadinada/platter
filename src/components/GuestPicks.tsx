@@ -125,7 +125,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
           {items.length > 0 && (
             <List>
               {items.map((i) => (
-                <div key={i.instanceId} className="flex items-center gap-1 py-2 pr-2 pl-3">
+                <li key={i.instanceId} className="flex items-center gap-1 py-2 pr-2 pl-3">
                   <Link
                     href={recordHref(i)}
                     onClick={() => showGuests('closed')}
@@ -146,7 +146,7 @@ function Open({ api, session, shown }: { api: CloudApi; session: GuestSession; s
                       Play<span className="sr-only"> {i.title}</span>
                     </span>
                   </Button>
-                </div>
+                </li>
               ))}
             </List>
           )}

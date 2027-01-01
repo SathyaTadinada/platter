@@ -310,9 +310,11 @@ export function Screen({
   )
 }
 
+// A line of words that's tapped like a button: takes taps a little above and below it
+export const wordsClass = 'relative after:absolute after:-inset-x-2 after:-inset-y-3'
+
 // Words to tap beside a title
-export const linkClass =
-  'relative shrink-0 text-sm text-stone-500 after:absolute after:-inset-x-2 after:-inset-y-3 hover:text-stone-900 dark:hover:text-stone-100'
+export const linkClass = `${wordsClass} shrink-0 text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100`
 const sectionLink = `ml-auto ${linkClass}`
 
 // info: a note about the section, behind an (i) next to the title. Or the section shows more

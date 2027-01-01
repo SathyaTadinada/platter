@@ -79,7 +79,8 @@ function Status({ item, online, onTakeOver }: Pick<RowProps, 'item' | 'online' |
   }
 }
 
-const iconButton = 'rounded-full p-2 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
+const iconButton =
+  'flex size-11 shrink-0 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800'
 
 function metaSummary(m: Metadata, currency: string): string {
   const cond = [shortGrade(m.mediaCondition), shortGrade(m.sleeveCondition)].filter(Boolean).join('/')
@@ -142,7 +143,7 @@ export function Row({
         {(dupe || ownedExact || ownedOther || atHome || wanted || item.source === 'csv') && !added && (
           <div className="mt-1 flex flex-wrap gap-1">
             {ownedExact && !item.fill && <Badge tone="warn">Already in collection</Badge>}
-            {ownedOther && <Badge tone="plain">Own another pressing</Badge>}
+            {ownedOther && <Badge tone="plain">You own another pressing</Badge>}
             {atHome && !item.fill && <Badge tone="plain">{atHome}</Badge>}
             {wanted && <Badge tone="good">On your wantlist</Badge>}
             {dupe && <Badge tone="warn">Scanned twice</Badge>}
@@ -154,7 +155,7 @@ export function Row({
   )
 
   return (
-    <li className="flex items-center gap-1 pr-2">
+    <li className="flex items-center pr-1">
       {onResolve ? (
         <button
           type="button"
