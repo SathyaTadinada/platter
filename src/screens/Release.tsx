@@ -21,7 +21,7 @@ import { sentences } from '../lib/format'
 import { wantFromRelease } from '../lib/items'
 import { editWant, sendUnsent } from '../lib/unsent'
 import { factsOf } from './release/facts'
-import { OwnedPill } from './release/OwnedPill'
+import { WhoHasIt } from './release/WhoHasIt'
 import { TheirCopy, useTheirCopy } from './release/TheirCopy'
 
 // A Discogs release you looked up: everything the record page shows, plus adding it
@@ -135,16 +135,12 @@ export function Release({ id }: { id: string }) {
         tags={facts.tags.map((label) => ({ label }))}
         extra={
           <>
+            {theirs && <PlayButton item={theirs} tracklist={r && (r.tracklist ?? [])} failed={Boolean(release.error)} />}
             {(copyCount > 0 || someones) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {theirs ? (
-                  <OwnedPill icon={House}>{copyCount ? `You and ${theirs.owner} have this` : `${theirs.owner} has this`}</OwnedPill>
-                ) : (
-                  copyCount > 0 && <OwnedPill icon={Check}>{copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}</OwnedPill>
-                )}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* there when wanted, beside the record, rather than a form in the way of their copy */}
                 {theirs && mine && shared && (
-                  <Button variant="secondary" size="sm" onClick={() => setCopying(true)}>
+                  <Button variant="tinted" size="sm" onClick={() => setCopying(true)}>
                     <Copy size={16} aria-hidden />
                     Copy details to mine
                   </Button>
@@ -152,14 +148,18 @@ export function Release({ id }: { id: string }) {
                 {/* one you both have isn't there to be added again */}
                 {someones && r && !(theirs && copyCount) && (
                   // stands out from the tags and listen links around it, unless you already have the record or can play it at home
-                  <Button variant={copyCount || theirs ? 'secondary' : 'primary'} size="sm" onClick={() => setAdding(true)}>
+                  <Button variant={copyCount || theirs ? 'tinted' : 'primary'} size="sm" onClick={() => setAdding(true)}>
                     <Plus size={16} aria-hidden />
                     {copyCount ? 'Add another copy' : 'Add to my collection'}
                   </Button>
                 )}
+                {theirs ? (
+                  <WhoHasIt icon={House}>{copyCount ? `You and ${theirs.owner} have this` : `${theirs.owner} has this`}</WhoHasIt>
+                ) : (
+                  copyCount > 0 && <WhoHasIt icon={Check}>{copyCount > 1 ? `You own ${copyCount} copies` : 'You own this'}</WhoHasIt>
+                )}
               </div>
             )}
-            {theirs && <PlayButton item={theirs} tracklist={r && (r.tracklist ?? [])} failed={Boolean(release.error)} />}
           </>
         }
         url={url}

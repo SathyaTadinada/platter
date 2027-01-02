@@ -7,6 +7,7 @@ import { hasPage } from '../lib/discography'
 import { cleanArtist, joiner, plural } from '../lib/format'
 import { useOthersWith } from '../hooks/library'
 import { useFold } from '../hooks/useFold'
+import { useOneLine } from '../hooks/useOneLine'
 import { useStickyColumn } from '../hooks/useStickyColumn'
 import { Cover } from './Cover'
 import { Credits, hasSongCredits, SongBy, SongCredits, type Others } from './Credits'
@@ -15,7 +16,7 @@ import { ListenLinks } from './ListenLinks'
 import { PhotosSheet } from './PhotosSheet'
 import { DiscogsCredit } from './ReleaseCardView'
 import { RecordRow } from './stats'
-import { cardClass, chipClass, endsPage, listClass, Notice, Section, Spinner, tagClass } from './ui'
+import { cardClass, chipClass, chipFill, endsPage, listClass, Notice, Section, Spinner, tagClass, tagShape } from './ui'
 
 export type Tag = { label: string; href?: string }
 
@@ -226,18 +227,28 @@ export function YourCopies({
   )
 }
 
-const FEW = 8 // tags shown before the rest fold away
-
+// One line of them, with the rest a tap away
 function Tags({ tags }: { tags: Tag[] }) {
   const { all, toggle, start } = useFold<HTMLDivElement>()
   // a genre can also be one of its styles ("Classical" is both), so each shows once
   const once = tags.filter((t, i) => tags.findIndex((o) => o.label === t.label) === i)
+  const { line, fits } = useOneLine<HTMLDivElement>(once.length)
   if (!once.length) return null
-  // folding away one or two would save nothing
-  const long = once.length > FEW + 2
+  // as tall as the tags beside it, which are smaller when they can't be tapped
+  const more = once.some((t) => t.href) ? chipClass() : `relative after:absolute after:inset-x-0 after:-inset-y-2.5 ${tagShape} ${chipFill}`
   return (
-    <div ref={start} className="mt-3 flex flex-wrap items-center gap-2">
-      {(long && !all ? once.slice(0, FEW) : once).map((t) =>
+    <div ref={start} className="relative mt-3 flex flex-wrap items-center gap-2">
+      <div className="absolute inset-x-0 top-0 h-0 overflow-hidden" aria-hidden>
+        <div ref={line} className="invisible relative flex w-max items-center gap-2">
+          {once.map((t) => (
+            <span key={t.label} className={t.href ? chipClass() : tagClass}>
+              {t.label}
+            </span>
+          ))}
+          <span className={more}>+{once.length} more</span>
+        </div>
+      </div>
+      {(all ? once : once.slice(0, fits)).map((t) =>
         t.href ? (
           <Link key={t.label} href={t.href} className={chipClass()}>
             {t.label}
@@ -248,9 +259,9 @@ function Tags({ tags }: { tags: Tag[] }) {
           </span>
         ),
       )}
-      {long && (
-        <button type="button" aria-expanded={all} onClick={toggle} className={chipClass()}>
-          {all ? 'Show fewer' : `+${once.length - FEW} more`}
+      {fits < once.length && (
+        <button type="button" aria-expanded={all} onClick={toggle} className={more}>
+          {all ? 'Show fewer' : `+${once.length - fits} more`}
         </button>
       )}
     </div>

@@ -1,43 +1,43 @@
-// What each condition means, in short, going by Discogs' own guide (the Goldmine standard):
+import { shortGrade } from './format'
+
+// What Discogs' guide says about each condition, cut down to a line:
 // https://support.discogs.com/hc/en-us/articles/360001566193-How-To-Grade-Items
-// It describes G+ and G together, and F and P.
+// It describes G+ and G together, and F and P, and leaves out No Cover, so what sets those apart is ours.
 const MEDIA: Record<string, string> = {
-  M: 'Perfect, and never played',
-  NM: 'Looks and sounds new',
-  'VG+': 'Light marks that don’t affect the sound',
-  VG: 'Light scratches you can hear in the quiet parts',
-  'G+': 'Scratched and noisy, but doesn’t skip',
-  G: 'Heavy wear and constant noise, but doesn’t skip',
-  F: 'Damaged, and skips or repeats',
-  P: 'Cracked or badly warped, and may not play at all',
+  M: 'Perfect in every way, and never played',
+  NM: 'Nearly perfect, with no obvious signs of wear',
+  'VG+': 'Slight scuffs that don’t affect the sound',
+  VG: 'Light scratches, with noise in soft passages',
+  'G+': 'Scratched and noisy, but plays without skipping',
+  G: 'Heavily worn and noisy, but still doesn’t skip',
+  F: 'Cracked or badly warped, and skips or repeats',
+  P: 'Badly damaged, and may not play at all',
 }
 
 const SLEEVE: Record<string, string> = {
-  M: 'Perfect, with no wear at all',
-  NM: 'Looks new, with no creases or split seams',
-  'VG+': 'A little wear, like a bent corner or a small split',
+  M: 'Perfect in every way',
+  NM: 'No creases, folds, split seams, or cut-outs',
+  'VG+': 'Slight wear, bent corners, or a small split',
   VG: 'More wear, or some writing, tape, or stickers',
-  'G+': 'Split seams, with ring wear, writing, or tape',
-  G: 'Big splits and heavy wear, but holds together',
-  F: 'Badly torn, stained, or water damaged',
+  'G+': 'Split seams, with tape, writing, or ring wear',
+  G: 'Large splits and heavy wear, but still intact',
+  F: 'Water damaged, or split on all three seams',
   P: 'Falling apart, and barely holds the record',
-  Generic: 'A plain or company sleeve, not made for this release',
+  Generic: 'A plain or standard company sleeve',
+  'No Cover': 'The record has no sleeve',
 }
 
-// "Near Mint (NM or M-)" is "Near Mint" and "NM"
-const parse = (option: string) => {
-  const m = /^(.*?) \(([^)\s]+)(?: or [^)]+)?\)$/.exec(option)
-  return m && m[2] in MEDIA ? { name: m[1], grade: m[2] } : undefined
+// "Near Mint (NM or M-)" is NM
+const gradeIn = (option: string) => {
+  const short = shortGrade(option)
+  return short !== option && short in MEDIA ? short : undefined
 }
 
-export type Grade = { value: string; name: string; short?: string; meaning?: string }
+export type Grade = { value: string; meaning?: string }
 
 // A dropdown's options with what they mean, when it's a condition. Undefined for any other dropdown.
 export function gradesOf(field: string, options: string[]): Grade[] | undefined {
-  if (!options.some(parse)) return undefined
+  if (!options.some(gradeIn)) return undefined
   const words = /sleeve|cover|jacket/i.test(field) ? SLEEVE : MEDIA
-  return options.map((value) => {
-    const g = parse(value)
-    return { value, name: g?.name ?? value, short: g?.grade, meaning: words[g?.grade ?? value] }
-  })
+  return options.map((value) => ({ value, meaning: words[gradeIn(value) ?? value] }))
 }

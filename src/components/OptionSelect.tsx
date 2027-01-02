@@ -26,7 +26,8 @@ export function OptionSelect({
   const grades = gradesOf(label, options)
   if (!grades) return <Select label={label} value={value} onChange={onChange} quiet={quiet} options={[...first, ...options]} />
 
-  const rows = [...first.map((f) => ({ value: f.value, name: f.label, short: undefined, meaning: undefined })), ...grades]
+  // named just as Discogs has them, like everywhere else a grade is spelled out
+  const rows = [...first.map((f) => ({ ...f, meaning: undefined })), ...grades.map((g) => ({ ...g, label: g.value }))]
   const shown = first.find((f) => f.value === value)?.label ?? value
   return (
     <>
@@ -55,10 +56,7 @@ export function OptionSelect({
                 className="flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left hover:bg-stone-50 active:bg-stone-100 dark:hover:bg-stone-800/50 dark:active:bg-stone-800"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">
-                    {r.name}
-                    {r.short && <span className="ml-1.5 font-normal text-stone-500">{r.short}</span>}
-                  </span>
+                  <span className="block font-medium">{r.label}</span>
                   {r.meaning && <span className="block text-sm text-stone-500">{r.meaning}</span>}
                 </span>
                 {r.value === value && <Check size={18} className="shrink-0 text-accent" aria-hidden />}

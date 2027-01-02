@@ -37,7 +37,7 @@ export const chipClass = (on = false) => `${chipShape} px-3 text-sm ${on ? chipO
 export const tagShape = 'rounded-full px-2 py-1 text-xs leading-4 font-medium'
 export const tagClass = `${tagShape} bg-stone-900/5 text-stone-600 dark:bg-white/5 dark:text-stone-400`
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'danger'
+type Variant = 'primary' | 'secondary' | 'tinted' | 'ghost' | 'destructive' | 'danger'
 
 // Hovering or pressing only ever fades colors, here and everywhere else. Fading opacity or size makes Safari
 // draw the button on its own until it's done, up to a pixel off, so it jumps.
@@ -46,6 +46,8 @@ const variants: Record<Variant, string> = {
     'bg-stone-900 text-white dark:bg-accent dark:text-accent-fg hover:bg-stone-900/90 active:bg-stone-900/80 dark:hover:bg-accent/90 dark:active:bg-accent/80',
   secondary:
     'bg-stone-200 text-stone-900 dark:bg-stone-800 dark:text-stone-100 hover:bg-stone-200/90 active:bg-stone-200/80 dark:hover:bg-stone-800/90 dark:active:bg-stone-800/80',
+  // secondary on a record's page, where the cover's colors behind it would hide a plain gray
+  tinted: `text-stone-900 dark:text-stone-100 ${chipFill}`,
   ghost: 'text-stone-700 dark:text-stone-300 active:bg-stone-200 hover:bg-stone-100 dark:active:bg-stone-800 dark:hover:bg-stone-900',
   // red text for anything that removes or leaves; solid red only for the final yes in a confirmation
   destructive:
